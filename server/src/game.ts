@@ -5,6 +5,7 @@ import { RATING_TRACKS, isDomain, type DomainId, type RatingTrack } from './doma
 import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type Slot, type SlotInit } from './duel/Duel';
 import { computeRatingUpdates } from './duel/results';
 import { buildBotDuel, buildGhostDuel, recordRound } from './ghost';
+import { freshRound, seenBy, seenByAll } from './freshness';
 import { leagueFor } from './leagues';
 import { capture } from './analytics';
 import { Matchmaker, type QueueEntry } from './matchmaking';
@@ -171,7 +172,7 @@ export class GameServer {
     this.rooms.leave(user.id);
     const rng = createRng();
     const me = this.humanSlot(user.id);
-    const { opponent, plans } = buildBotDuel(me.ratings.general.rating, rng, [domain, domain, domain]);
+    const { opponent, plans } = buildBotDuel(me.ratings.general.rating, rng, [domain, domain, domain], seenBy(user.id));
     this.launch([me, opponent], plans, { mode: 'practice' }, { rated: false, practice: domain });
   }
 
@@ -374,9 +375,10 @@ export class GameServer {
 
   private startHumanDuel(a: QueueEntry, b: QueueEntry) {
     const rng = createRng();
+    const seen = seenByAll(a.userId, b.userId);
     const plans: RoundPlan[] = pickDomains(rng, 3, this.allowedFor(a.userId, b.userId)).map((domain) => ({
       domain,
-      content: getMode(domain).generateRound(rng),
+      content: freshRound(domain, rng, seen),
       scripts: [null, null],
     }));
     const now = Date.now();
@@ -389,9 +391,10 @@ export class GameServer {
   /** Private room: two friends, same rounds as a normal duel, no rating change. */
   private startFriendDuel(hostId: number, guestId: number, onEnd: (winner: 0 | 1 | null) => void, allowed?: readonly DomainId[]) {
     const rng = createRng();
+    const seen = seenByAll(hostId, guestId);
     const plans: RoundPlan[] = friendDomains(rng, allowed).map((domain) => ({
       domain,
-      content: getMode(domain).generateRound(rng),
+      content: freshRound(domain, rng, seen),
       scripts: [null, null],
     }));
     this.launch([this.humanSlot(hostId), this.humanSlot(guestId)], plans, { mode: 'friend' }, {
@@ -411,7 +414,7 @@ export class GameServer {
     } catch (e) {
       console.error('[ghost] failed, falling back to bot', e);
     }
-    const { opponent, plans } = built ?? buildBotDuel(myGeneral, rng, pickDomains(rng, 3, this.allowedFor(a.userId)));
+    const { opponent, plans } = built ?? buildBotDuel(myGeneral, rng, pickDomains(rng, 3, this.allowedFor(a.userId)), seenBy(a.userId));
     if (opponent.kind === 'ghost' && opponent.userId !== null) {
       const g = getUserById(opponent.userId);
       opponent.avatar = g?.avatar_icon ?? null;

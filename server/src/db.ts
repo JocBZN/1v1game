@@ -419,3 +419,9 @@ const stmtGhostRecordings = db.prepare(`
 export function getGhostRecordings(ghostUserId: number, domain: DomainId, viewerId: number) {
   return stmtGhostRecordings.all(ghostUserId, domain, viewerId) as RecordingRow[];
 }
+
+/** A player's most recent rounds (domain + content), to avoid giving them the same questions again. */
+const stmtRecentContent = db.prepare('SELECT domain, content FROM round_recordings WHERE user_id = ? ORDER BY id DESC LIMIT ?');
+export function getRecentContent(userId: number, limit = 300) {
+  return stmtRecentContent.all(userId, limit) as { domain: string; content: string }[];
+}

@@ -7,6 +7,7 @@ import type { RatingSnap, RoundPlan, RoundRecording, SlotInit } from './duel/Due
 import { RARER, availableDomains, getMode, pickDomains } from './modes';
 import type { RoundContent } from './modes/types';
 import type { Rng } from './rng';
+import { freshRound, noteSeen, overlap, seenBy } from './freshness';
 
 export function contentKey(content: RoundContent): string {
   return crypto.createHash('sha1').update(JSON.stringify(content)).digest('hex');
@@ -14,6 +15,7 @@ export function contentKey(content: RoundContent): string {
 
 /** Store a round a real human just played, so it can be replayed later as a ghost. */
 export function recordRound(userId: number, ratings: Record<RatingTrack, RatingSnap>, rec: RoundRecording) {
+  noteSeen(userId, rec.domain, rec.content);
   saveRecording({
     user_id: userId,
     domain: rec.domain,
@@ -41,12 +43,13 @@ function uniformRatings(rating: number, rd: number): Record<RatingTrack, RatingS
 }
 
 /** Pure bot opponent: rating close to the player's, accuracy/speed derived from it. */
-export function buildBotDuel(myGeneral: number, rng: Rng, domains?: DomainId[]): { opponent: SlotInit; plans: RoundPlan[] } {
+export function buildBotDuel(myGeneral: number, rng: Rng, domains?: DomainId[], seen: ReadonlySet<string> = new Set()): { opponent: SlotInit; plans: RoundPlan[] } {
   const rating = Math.round(myGeneral + rng.int(-60, 60));
   const opponent: SlotInit = { kind: 'bot', userId: null, name: rng.pick(BOT_NAMES), ratings: uniformRatings(rating, 150) };
   const plans = (domains ?? pickDomains(rng)).map((domain) => {
     const mode = getMode(domain);
-    const content = mode.generateRound(rng);
+    // Same games are fine, the same questions again are not: avoid what this player already had.
+    const content = freshRound(domain, rng, seen);
     return { domain, content, scripts: [null, mode.simulateBot(content, rating, rng)] as RoundPlan['scripts'] };
   });
   return { opponent, plans };
@@ -59,6 +62,7 @@ export function buildBotDuel(myGeneral: number, rng: Rng, domains?: DomainId[]):
  */
 export function buildGhostDuel(viewerId: number, myGeneral: number, rng: Rng, banned: ReadonlySet<DomainId> = new Set()): { opponent: SlotInit; plans: RoundPlan[] } | null {
   const playable = availableDomains().filter((d) => !banned.has(d));
+  const seen = seenBy(viewerId);
   const candidates = getGhostCandidates(viewerId)
     .map((c) => ({ ...c, snap: getRecordingById(c.last_id)! }))
     .filter((c) => c.snap)
@@ -94,8 +98,12 @@ export function buildGhostDuel(viewerId: number, myGeneral: number, rng: Rng, ba
     const plans: RoundPlan[] = ordered.map((domain) => {
       const recs = unseen.get(domain);
       if (recs) {
-        // Closest-rated recording of this ghost in this domain (newest first on ties).
-        const rec = [...recs].sort((a, b) => Math.abs(a.general_rating - myGeneral) - Math.abs(b.general_rating - myGeneral))[0];
+        // Fewest questions the viewer has already had, then the closest-rated recording (newest first on ties).
+        const rec = [...recs].sort(
+          (a, b) =>
+            overlap(domain, JSON.parse(a.content), seen) - overlap(domain, JSON.parse(b.content), seen) ||
+            Math.abs(a.general_rating - myGeneral) - Math.abs(b.general_rating - myGeneral),
+        )[0];
         ratings[domain] = { rating: rec.rating, rd: rec.rd, vol: 0.06 };
         return {
           domain,
@@ -104,7 +112,7 @@ export function buildGhostDuel(viewerId: number, myGeneral: number, rng: Rng, ba
         };
       }
       const mode = getMode(domain);
-      const content = mode.generateRound(rng);
+      const content = freshRound(domain, rng, seen);
       return { domain, content, scripts: [null, mode.simulateBot(content, general.rating, rng)] };
     });
 
