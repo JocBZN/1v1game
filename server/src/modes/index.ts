@@ -7,6 +7,7 @@ import { flagsMode } from './flags';
 import { followersMode, opinionMode, photoMode, priceMode, yearMode } from './estimate';
 import { globeMode } from './globe';
 import { vehiclesMode } from './vehicles';
+import { whereMode } from './where';
 import { golfMode } from './golf';
 import { splitMode } from './split';
 import { timelineMode } from './timeline';
@@ -14,7 +15,7 @@ import { triviaMode } from './trivia';
 import type { GameMode } from './types';
 
 /** Registry of playable domains. Add new modes here. */
-const REGISTERED: GameMode<any>[] = [triviaMode, chessMode, flagsMode, cubeMode, splitMode, colorMode, golfMode, timelineMode, opinionMode, yearMode, priceMode, followersMode, globeMode, photoMode, vehiclesMode];
+const REGISTERED: GameMode<any>[] = [triviaMode, chessMode, flagsMode, cubeMode, splitMode, colorMode, golfMode, timelineMode, opinionMode, yearMode, priceMode, followersMode, globeMode, photoMode, vehiclesMode, whereMode];
 
 /** For automated tests only: ROUND_TIME_SCALE=0.2 makes every round 5× shorter. */
 const SCALE = Number(process.env.ROUND_TIME_SCALE ?? 1);

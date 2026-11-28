@@ -20,6 +20,7 @@ import { attachSockets } from './socket';
 import { serveImage, warmImageCache } from './images';
 import './modes/photos';
 import './modes/vehicles';
+import './modes/where';
 
 const PORT = Number(process.env.PORT ?? 3001);
 /** Built client (`npm run build`). In production the server hosts it, so everything is on one origin. */

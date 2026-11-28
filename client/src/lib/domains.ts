@@ -1,6 +1,6 @@
-import { Box, Brain, Camera, CarFront, Earth, CalendarRange, Castle, Flag, History, LandPlot, Lightbulb, Palette, Scissors, Tag, Users, type LucideIcon } from 'lucide-react';
+import { Box, Brain, Camera, CarFront, Earth, MapPinned, CalendarRange, Castle, Flag, History, LandPlot, Lightbulb, Palette, Scissors, Tag, Users, type LucideIcon } from 'lucide-react';
 
-export type DomainId = 'trivia' | 'chess' | 'flags' | 'cube' | 'split' | 'color' | 'golf' | 'timeline' | 'opinion' | 'year' | 'price' | 'followers' | 'globe' | 'photo' | 'vehicles';
+export type DomainId = 'trivia' | 'chess' | 'flags' | 'cube' | 'split' | 'color' | 'golf' | 'timeline' | 'opinion' | 'year' | 'price' | 'followers' | 'globe' | 'photo' | 'vehicles' | 'where';
 
 export interface DomainMeta {
   id: DomainId;
@@ -37,10 +37,11 @@ export const DOMAINS: Record<DomainId, DomainMeta> = {
   globe: { id: 'globe', name: 'Pin the country', short: 'Globe', icon: Earth, ...CYAN, tagline: '5 countries · drop a pin on the globe' },
   photo: { id: 'photo', name: 'Photo year', short: 'Photo', icon: Camera, ...ORANGE, tagline: '3 photos · 60 seconds each · guess the year' },
   vehicles: { id: 'vehicles', name: 'Vehicles', short: 'Vehicles', icon: CarFront, ...SLATE, tagline: '5 cars, planes, bikes and boats · 30 seconds each' },
+  where: { id: 'where', name: 'Guess the country', short: 'Country', icon: MapPinned, ...RED, tagline: '5 photos · which country is it?' },
 };
 
 export const DOMAIN_LIST: DomainMeta[] = [
-  DOMAINS.trivia, DOMAINS.chess, DOMAINS.flags, DOMAINS.cube, DOMAINS.split, DOMAINS.color, DOMAINS.golf, DOMAINS.timeline, DOMAINS.opinion, DOMAINS.year, DOMAINS.price, DOMAINS.followers, DOMAINS.globe, DOMAINS.photo, DOMAINS.vehicles,
+  DOMAINS.trivia, DOMAINS.chess, DOMAINS.flags, DOMAINS.cube, DOMAINS.split, DOMAINS.color, DOMAINS.golf, DOMAINS.timeline, DOMAINS.opinion, DOMAINS.year, DOMAINS.price, DOMAINS.followers, DOMAINS.globe, DOMAINS.photo, DOMAINS.vehicles, DOMAINS.where,
 ];
 
 /** Games that come up in normal matches (the Rubik’s Cube is private-room only). */

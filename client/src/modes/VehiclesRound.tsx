@@ -34,7 +34,8 @@ export function VehiclesRound(props: ModeProps<VehicleData>) {
           <div className="-mt-2 flex flex-col">
             <div className="label flex items-center justify-center gap-2">{item.data.q} <Stars n={item.data.stars ?? 3} size={11} className="text-orange-strong" /></div>
             <Photo src={item.data.img} className="h-[24vh] min-h-36 sm:h-[34vh]" />
-            <div className="mt-1 h-4 text-center">
+            <div className="mt-1 min-h-4 text-center">
+              {fb && typeof fb.place === 'string' && <div className="text-sm font-semibold text-text">{fb.place}</div>}
               {fb && isCredit(fb.credit) && (
                 <a href={fb.credit.url} target="_blank" rel="noopener" className="text-[11px] text-muted/80 underline-offset-2 hover:underline">
                   Photo: {fb.credit.text} · Wikimedia Commons

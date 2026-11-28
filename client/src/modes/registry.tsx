@@ -43,6 +43,7 @@ export const MODE_COMPONENTS: Partial<Record<DomainId, ComponentType<ModeProps>>
   globe: GlobeRound,
   photo: EstimateRound,
   vehicles: VehiclesRound,
+  where: VehiclesRound,
   price: EstimateRound,
   followers: EstimateRound,
 };
