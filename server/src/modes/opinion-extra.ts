@@ -187,7 +187,7 @@ const POP_CITIES: [string, number][] = [
 export const EXTRA_OPINION: Fact[] = [
   ...COUNTS,
   ...many(ELEMENTS, (n) => `How many protons does an atom of ${n} have?`),
-  ...many(AGES, (n) => `How old was ${n} when they died?`),
+  ...many(AGES, (n) => `How old was ${n} at the time of death?`),
   ...many(MOUNTAINS, (n) => `How many metres high is ${n}?`),
   ...BUILDINGS.map(([n, v, note]): Fact => [`How many metres tall is ${n}?`, v, note]),
   ...many(LENGTHS_KM, (n) => `How many kilometres long is ${n}?`, 'approximate'),
