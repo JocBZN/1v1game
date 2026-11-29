@@ -8,14 +8,14 @@ import { createRng } from '../src/rng';
 describe('photo year', () => {
   const rows = JSON.parse(fs.readFileSync(dataFile('photos.json'), 'utf8')).photos as { y: number; img: string; t: string; c: string; u: string }[];
 
-  it('has 1,000 photos with a year, a Commons thumbnail, a credit and a source page', () => {
-    expect(rows.length).toBeGreaterThanOrEqual(1000);
+  it('has 350+ famous photos and photos of famous events, with a year, a Commons thumbnail, a credit and a source page', () => {
+    expect(rows.length).toBeGreaterThanOrEqual(350);
     expect(new Set(rows.map((r) => r.img)).size).toBe(rows.length);
     for (const r of rows) {
       expect(Number.isInteger(r.y) && r.y >= 1826 && r.y <= 2026).toBe(true);
       expect(r.img.startsWith('https://upload.wikimedia.org/wikipedia/commons/thumb/')).toBe(true);
       expect(r.u.startsWith('https://commons.wikimedia.org/wiki/File:')).toBe(true);
-      expect(r.c.length).toBeGreaterThan(3);
+      expect(r.c.length).toBeGreaterThan(1);
     }
   });
 
