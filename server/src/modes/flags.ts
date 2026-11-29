@@ -37,9 +37,9 @@ const EASY = new Set(['RO', 'MD', 'FR', 'DE', 'IT', 'ES', 'GB', 'US', 'CA', 'JP'
 export const flagsMode: GameMode<FlagsContent> = {
   id: 'flags',
   name: 'Flags',
-  itemTimeLimit: 6_000,
+  itemTimeLimit: 30_000,
   feedbackDelay: 1_000,
-  timeLimit: FLAGS_PER_ROUND * (6_000 + 1_000) + 1_000,
+  timeLimit: FLAGS_PER_ROUND * (30_000 + 1_000) + 1_000,
 
   generateRound(rng) {
     const all = loadCountries();
@@ -77,6 +77,6 @@ export const flagsMode: GameMode<FlagsContent> = {
   scoreRound: sumScore,
 
   simulateBot(content, rating, rng) {
-    return simulateChoiceBot(content, rating, rng, this.itemTimeLimit!, this.feedbackDelay);
+    return simulateChoiceBot(content, rating, rng, this.itemTimeLimit!, this.feedbackDelay, 6_000); // bots keep the pace they had with the old, shorter timer
   },
 };

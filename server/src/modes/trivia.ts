@@ -90,9 +90,9 @@ export function toItem(q: Question, rng: Rng): TriviaItem {
 export const triviaMode: GameMode<TriviaContent> = {
   id: 'trivia',
   name: 'Trivia',
-  itemTimeLimit: 10_000,
+  itemTimeLimit: 30_000,
   feedbackDelay: 1_300,
-  timeLimit: TRIVIA_QUESTIONS_PER_ROUND * (10_000 + 1_300) + 1_000,
+  timeLimit: TRIVIA_QUESTIONS_PER_ROUND * (30_000 + 1_300) + 1_000,
 
   generateRound(rng) {
     const all = rankedQuestions();
@@ -126,6 +126,6 @@ export const triviaMode: GameMode<TriviaContent> = {
   scoreRound: sumScore,
 
   simulateBot(content, rating, rng) {
-    return simulateChoiceBot(content, rating, rng, this.itemTimeLimit!, this.feedbackDelay);
+    return simulateChoiceBot(content, rating, rng, this.itemTimeLimit!, this.feedbackDelay, 10_000); // bots keep the pace they had with the old, shorter timer
   },
 };

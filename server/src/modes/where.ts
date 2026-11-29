@@ -33,7 +33,7 @@ export interface WhereItem extends ChoiceItem {
 export type WhereContent = RoundContent<WhereItem>;
 
 export const WHERE_ITEMS = 5;
-export const WHERE_ITEM_MS = 15_000;
+export const WHERE_ITEM_MS = 30_000;
 const FEEDBACK_MS = 2_200;
 const RARE_PER_ROUND = 2;
 /** Well-known countries are easier. */
@@ -104,6 +104,6 @@ export const whereMode: GameMode<WhereContent> = {
   scoreRound: sumScore,
 
   simulateBot(content, rating, rng) {
-    return simulateChoiceBot(content, rating, rng, this.itemTimeLimit!, this.feedbackDelay);
+    return simulateChoiceBot(content, rating, rng, this.itemTimeLimit!, this.feedbackDelay, 15_000); // bots keep the pace they had with the old, shorter timer
   },
 };

@@ -22,12 +22,12 @@ const CYAN = { color: '#15788c', soft: '#d2f0ef', base: '#00b9be' };
 const SLATE = { color: '#46425e', soft: '#e8e4ea', base: '#46425e' };
 
 export const DOMAINS: Record<DomainId, DomainMeta> = {
-  trivia: { id: 'trivia', name: 'Trivia', short: 'Trivia', icon: Brain, ...ORANGE, tagline: '5 questions · 10 seconds each' },
+  trivia: { id: 'trivia', name: 'Trivia', short: 'Trivia', icon: Brain, ...ORANGE, tagline: '5 questions · 30 seconds each' },
   chess: { id: 'chess', name: 'Chess puzzles', short: 'Chess', icon: Castle, ...CYAN, tagline: '5 puzzles in 30 seconds · one mistake = puzzle lost' },
-  flags: { id: 'flags', name: 'Flags', short: 'Flags', icon: Flag, ...SLATE, tagline: '8 flags · 6 seconds each' },
+  flags: { id: 'flags', name: 'Flags', short: 'Flags', icon: Flag, ...SLATE, tagline: '8 flags · 30 seconds each' },
   cube: { id: 'cube', name: 'Rubik’s Cube', short: 'Cube', icon: Box, ...ORANGE, tagline: '3 minutes · make one face or a cross' },
   split: { id: 'split', name: 'Split the shape', short: 'Split', icon: Scissors, ...RED, tagline: '5 shapes · one cut as close to 50/50' },
-  color: { id: 'color', name: 'Guess the color', short: 'Color', icon: Palette, ...CYAN, tagline: '4 colors · 15 seconds each' },
+  color: { id: 'color', name: 'Guess the color', short: 'Color', icon: Palette, ...CYAN, tagline: '4 colors · 30 seconds each' },
   golf: { id: 'golf', name: 'One-shot golf', short: 'Golf', icon: LandPlot, ...SLATE, tagline: '3 holes · up to 3 shots each' },
   timeline: { id: 'timeline', name: 'Timeline', short: 'Timeline', icon: History, ...RED, tagline: '3 rounds · put 4 events in order' },
   opinion: { id: 'opinion', name: 'Opinion', short: 'Opinion', icon: Lightbulb, ...ORANGE, tagline: '4 wild questions · closest guess wins' },

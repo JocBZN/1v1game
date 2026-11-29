@@ -13,7 +13,7 @@ import { isNum, simulateItemBot } from './sim';
 import { sumScore, type GameMode, type RoundContent } from './types';
 
 export const GLOBE_ITEMS = 5;
-export const GLOBE_ITEM_MS = 20_000;
+export const GLOBE_ITEM_MS = 30_000;
 const FEEDBACK_MS = 2_600;
 const EARTH_KM = 6371;
 /** Distance from the border at which a pin stops scoring. */

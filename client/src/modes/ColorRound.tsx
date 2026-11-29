@@ -10,7 +10,7 @@ interface ColorData {
   total: number;
 }
 
-const GRACE_MS = 700; // the server allows a little extra; the player sees the plain 15 s
+const GRACE_MS = 700; // the server allows a little extra; the player sees the plain 30 s
 const css = (c: readonly number[]) => `rgb(${c[0]} ${c[1]} ${c[2]})`;
 const hex = (c: readonly number[]) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 
@@ -35,7 +35,7 @@ export function ColorRound({ item, feedback, onAnswer, waiting }: ModeProps<Colo
     setSent(false);
     sentRef.current = false;
     if (!item?.endsAt) return;
-    // Auto-submit whatever is set when the visible 15 s run out.
+    // Auto-submit whatever is set when the visible 30 s run out.
     const t = setTimeout(() => submit(), Math.max(0, item.endsAt - GRACE_MS - performance.now()));
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

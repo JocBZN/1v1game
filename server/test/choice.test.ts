@@ -70,7 +70,7 @@ describe('trivia mode', () => {
   it('scores correct answers by speed, wrong ones 0, and reveals the right option after answering', () => {
     const it0 = content.items[0];
     const ok = triviaMode.validateAnswer(content, 0, it0.answer, ctx(2_000));
-    expect(ok).toMatchObject({ correct: true, points: speedPoints(true, 2_000, 10_000, it0.stars), itemDone: true });
+    expect(ok).toMatchObject({ correct: true, points: speedPoints(true, 2_000, 30_000, it0.stars), itemDone: true });
     const wrongIdx = (it0.answer + 1) % 4;
     const bad = triviaMode.validateAnswer(content, 0, wrongIdx, ctx(2_000));
     expect(bad).toMatchObject({ correct: false, points: 0, itemDone: true });
@@ -133,9 +133,9 @@ describe('flags mode', () => {
       expect(Object.keys(pub).sort()).toEqual(['flag', 'index', 'options', 'stars', 'total']);
     }
   });
-  it('uses a 6 s timer for the speed bonus', () => {
+  it('uses a 30 s timer for the speed bonus', () => {
     const content = flagsMode.generateRound(createRng(3));
     const r = flagsMode.validateAnswer(content, 0, content.items[0].answer, ctx(3_000));
-    expect(r.points).toBe(speedPoints(true, 3_000, 6_000, content.items[0].stars));
+    expect(r.points).toBe(speedPoints(true, 3_000, 30_000, content.items[0].stars));
   });
 });

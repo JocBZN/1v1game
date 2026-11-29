@@ -8,7 +8,7 @@ export type GolfContent = RoundContent<Course>;
 
 export const GOLF_HOLES = 3;
 export const GOLF_STROKES = 3;
-export const GOLF_ITEM_MS = 25_000;
+export const GOLF_ITEM_MS = 30_000;
 const FEEDBACK_MS = 1_800;
 /** After the ball stops: time for the win effect (holed) or to see where it ended. */
 const AFTER_HOLED_MS = 1_200;

@@ -9,7 +9,7 @@ export interface SplitItem {
 export type SplitContent = RoundContent<SplitItem>;
 
 export const SPLIT_ITEMS = 5;
-export const SPLIT_ITEM_MS = 10_000;
+export const SPLIT_ITEM_MS = 30_000;
 const FEEDBACK_MS = 2_200;
 
 /** 50/50 = 1000 points, 45/55 = 750, 40/60 = 500, 30/70 or worse = 0. */

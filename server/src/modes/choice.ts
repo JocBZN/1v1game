@@ -36,15 +36,17 @@ export function simulateChoiceBot(
   rng: Rng,
   limitMs: number,
   feedbackDelay: number,
+  /** the time a question "normally" takes, which sets the bot's pace (defaults to the time limit) */
+  paceMs = limitMs,
 ): { events: ReplayEvent[]; durationMs: number } {
   const events: ReplayEvent[] = [];
   const acc = botAccuracy(rating);
   const speed = botSpeedFactor(rating);
   let start = 0;
   content.items.forEach((item, i) => {
-    // 1500 rating ≈ answers in 40–60% of the item time (4–6 s on a 10 s question).
+    // 1500 rating ≈ answers in 40–60% of the pace time (4–6 s on a 10 s pace).
     const stars = itemStars(item);
-    const reaction = clamp(rng.normal(limitMs * (0.4 + stars * 0.04) * speed, limitMs * 0.1), limitMs * 0.15, limitMs * 1.05);
+    const reaction = clamp(rng.normal(paceMs * (0.4 + stars * 0.04) * speed, paceMs * 0.1), paceMs * 0.15, limitMs * 1.05);
     const p = clamp(acc + (3 - stars) * 0.09, 0.08, 0.98);
     if (reaction >= limitMs) {
       events.push({ t: Math.round(start + limitMs), item: i, points: 0, correct: false, done: true });

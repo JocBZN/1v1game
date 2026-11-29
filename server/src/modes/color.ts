@@ -8,7 +8,7 @@ export interface ColorItem {
 export type ColorContent = RoundContent<ColorItem>;
 
 export const COLOR_ITEMS = 4;
-export const COLOR_ITEM_MS = 15_000;
+export const COLOR_ITEM_MS = 30_000;
 const FEEDBACK_MS = 2_500;
 /** A little grace on the server so an auto-submit at the buzzer still counts. */
 const SERVER_ITEM_MS = COLOR_ITEM_MS + 700;

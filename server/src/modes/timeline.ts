@@ -139,7 +139,7 @@ export interface TimelineItem {
 export type TimelineContent = RoundContent<TimelineItem>;
 
 export const TIMELINE_ITEMS = 3;
-export const TIMELINE_ITEM_MS = 25_000;
+export const TIMELINE_ITEM_MS = 30_000;
 const FEEDBACK_MS = 3_000;
 const MIN_GAP = 3;
 

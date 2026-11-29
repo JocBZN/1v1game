@@ -121,26 +121,26 @@ import { photoQuestions } from './photos';
 
 export const opinionMode = makeEstimateMode({
   id: 'opinion', name: 'Opinion', questions: opinionQuestions,
-  input: { kind: 'log', min: 1, max: 1e20 }, perRound: 4, itemMs: 20_000, zeroAt: 30, thinkMs: 13_000,
+  input: { kind: 'log', min: 1, max: 1e20 }, perRound: 4, itemMs: 30_000, zeroAt: 30, thinkMs: 13_000,
 });
 export const yearMode = makeEstimateMode({
   id: 'year', name: 'Release year', questions: yearQuestions,
   // Negative years are BC. The slider is denser for recent years; players can also type the year.
-  input: { kind: 'year', min: -3000, max: 2026 }, perRound: 5, itemMs: 15_000, thinkMs: 8_000,
+  input: { kind: 'year', min: -3000, max: 2026 }, perRound: 5, itemMs: 30_000, thinkMs: 8_000,
 });
 /** Consoles, phones and Apple products (the "The right price" list has a lot of them). */
 export const GADGETS =
   /iPhone|iPad|Mac(Book| mini| Pro|intosh)|iMac|Apple|AirPods|iPod|HomePod|PlayStation|Xbox|Nintendo|\bWii\b|Game ?Boy|GameCube|Sega|\bPSP\b|PS Vita|\bNES\b|Switch|Steam Deck|Galaxy|Pixel|phone|console|Dreamcast|Atari|Virtual Boy|Genesis/i;
 export const priceMode = makeEstimateMode({
   id: 'price', name: 'The right price', questions: priceQuestions,
-  input: { kind: 'log', min: 0.1, max: 1e12, prefix: '$' }, perRound: 5, itemMs: 15_000, zeroAt: 5, thinkMs: 9_000,
+  input: { kind: 'log', min: 0.1, max: 1e12, prefix: '$' }, perRound: 5, itemMs: 30_000, zeroAt: 5, thinkMs: 9_000,
   // Gadgets are over a third of the list: at most one console, phone or Apple product per round.
   // Things sold at auction / privately are most of the list: at most 3 per round, so everyday prices still come up.
   cap: [{ re: GADGETS, max: 1 }, { re: /, sold in \d{4}/, max: 3 }],
 });
 export const followersMode = makeEstimateMode({
   id: 'followers', name: 'Followers', questions: followerQuestions,
-  input: { kind: 'log', min: 1_000, max: 1e11 }, perRound: 5, itemMs: 15_000, zeroAt: 10, thinkMs: 9_000,
+  input: { kind: 'log', min: 1_000, max: 1e11 }, perRound: 5, itemMs: 30_000, zeroAt: 10, thinkMs: 9_000,
 });
 export const photoMode = makeEstimateMode({
   id: 'photo', name: 'Photo year', questions: photoQuestions,
