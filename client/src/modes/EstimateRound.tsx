@@ -255,22 +255,28 @@ export const isCredit = (x: unknown): x is { text: string; url: string } =>
 
 /** The photo to date: fits the screen whatever its shape; a soft placeholder while it loads. */
 export function Photo({ src, className = 'h-[27vh] min-h-40 sm:h-[38vh]' }: { src: string; className?: string }) {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [full, setFull] = useState(false);
   // Tries in turn: the thumbnail, then the original file (?alt=1), then the thumbnail once more after
   // a pause (Wikimedia sometimes refuses a request it serves fine a second later).
-  const [attempt, setAttempt] = useState(0);
   const tries = [src, `${src}?alt=1`, `${src}?retry=1`];
-  useEffect(() => {
-    setLoaded(false);
-    setFailed(false);
-    setFull(false);
-    setAttempt(0);
-  }, [src]);
+  // State belongs to one photo: a cached picture can load before an effect would reset it, so
+  // keep which src it is for instead of resetting.
+  const [st, setSt] = useState({ src, attempt: 0, loadedUrl: '', failed: false });
+  const cur = st.src === src ? st : { src, attempt: 0, loadedUrl: '', failed: false };
+  const url = tries[cur.attempt];
+  const loaded = cur.loadedUrl === url;
+  const failed = cur.failed;
+  useEffect(() => setFull(false), [src]);
+  const onLoad = () => setSt({ ...cur, loadedUrl: url });
   const onError = () => {
-    if (attempt + 1 >= tries.length) return setFailed(true);
-    setTimeout(() => setAttempt((a) => a + 1), attempt === 0 ? 0 : 1_500);
+    if (cur.attempt + 1 >= tries.length) return setSt({ ...cur, failed: true });
+    const next = { ...cur, attempt: cur.attempt + 1 };
+    setTimeout(() => setSt((s) => (s.src === src && s.attempt === cur.attempt ? next : s)), cur.attempt === 0 ? 0 : 1_500);
+    if (st.src !== src) setSt(cur);
+  };
+  // Already in the browser cache: complete before React saw a load event.
+  const imgRef = (el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth > 0 && !loaded) queueMicrotask(onLoad);
   };
   return (
     <>
@@ -285,14 +291,15 @@ export function Photo({ src, className = 'h-[27vh] min-h-40 sm:h-[38vh]' }: { sr
           <span className="text-sm text-muted">The photo didn’t load. Take your best guess.</span>
         ) : (
           <img
-            key={tries[attempt]}
-            src={tries[attempt]}
+            key={url}
+            ref={imgRef}
+            src={url}
             alt="A photo to date"
             referrerPolicy="no-referrer"
             fetchPriority="high"
             decoding="async"
             draggable={false}
-            onLoad={() => setLoaded(true)}
+            onLoad={onLoad}
             onError={onError}
             className={`max-h-full max-w-full select-none object-contain transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
           />
@@ -303,7 +310,7 @@ export function Photo({ src, className = 'h-[27vh] min-h-40 sm:h-[38vh]' }: { sr
           </span>
         )}
       </button>
-      {full && <FullScreenPhoto src={src} shown={tries[attempt]} onClose={() => setFull(false)} />}
+      {full && <FullScreenPhoto src={src} shown={url} onClose={() => setFull(false)} />}
     </>
   );
 }
