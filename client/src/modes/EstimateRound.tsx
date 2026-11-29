@@ -258,11 +258,20 @@ export function Photo({ src, className = 'h-[27vh] min-h-40 sm:h-[38vh]' }: { sr
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [full, setFull] = useState(false);
+  // Tries in turn: the thumbnail, then the original file (?alt=1), then the thumbnail once more after
+  // a pause (Wikimedia sometimes refuses a request it serves fine a second later).
+  const [attempt, setAttempt] = useState(0);
+  const tries = [src, `${src}?alt=1`, `${src}?retry=1`];
   useEffect(() => {
     setLoaded(false);
     setFailed(false);
     setFull(false);
+    setAttempt(0);
   }, [src]);
+  const onError = () => {
+    if (attempt + 1 >= tries.length) return setFailed(true);
+    setTimeout(() => setAttempt((a) => a + 1), attempt === 0 ? 0 : 1_500);
+  };
   return (
     <>
       <button
@@ -276,15 +285,15 @@ export function Photo({ src, className = 'h-[27vh] min-h-40 sm:h-[38vh]' }: { sr
           <span className="text-sm text-muted">The photo didn’t load. Take your best guess.</span>
         ) : (
           <img
-            key={src}
-            src={src}
+            key={tries[attempt]}
+            src={tries[attempt]}
             alt="A photo to date"
             referrerPolicy="no-referrer"
             fetchPriority="high"
             decoding="async"
             draggable={false}
             onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
+            onError={onError}
             className={`max-h-full max-w-full select-none object-contain transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
           />
         )}
@@ -294,13 +303,13 @@ export function Photo({ src, className = 'h-[27vh] min-h-40 sm:h-[38vh]' }: { sr
           </span>
         )}
       </button>
-      {full && <FullScreenPhoto src={src} onClose={() => setFull(false)} />}
+      {full && <FullScreenPhoto src={src} shown={tries[attempt]} onClose={() => setFull(false)} />}
     </>
   );
 }
 
 /** The photo over the whole screen (sharper 960 px version once it arrives); the X button or Esc closes it. */
-function FullScreenPhoto({ src, onClose }: { src: string; onClose: () => void }) {
+function FullScreenPhoto({ src, shown, onClose }: { src: string; shown: string; onClose: () => void }) {
   const [big, setBig] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -310,7 +319,7 @@ function FullScreenPhoto({ src, onClose }: { src: string; onClose: () => void })
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 animate-[fade-in_150ms_ease-out]" style={{ background: 'rgb(12 11 18)' }} role="dialog" aria-label="Photo, full screen" onClick={onClose}>
       {/* the small picture is already loaded: show it at once, swap in the large one when it's ready */}
-      <img src={src} alt="" onClick={(e) => e.stopPropagation()} className={`absolute inset-2 h-[calc(100%-1rem)] w-[calc(100%-1rem)] select-none object-contain ${big ? 'opacity-0' : ''}`} draggable={false} />
+      <img src={shown} alt="" onClick={(e) => e.stopPropagation()} className={`absolute inset-2 h-[calc(100%-1rem)] w-[calc(100%-1rem)] select-none object-contain ${big ? 'opacity-0' : ''}`} draggable={false} />
       <img
         src={`${src}?size=large`}
         alt="A photo to date, full screen"

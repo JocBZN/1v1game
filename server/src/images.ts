@@ -54,21 +54,25 @@ function originalOf(thumb: string): string | null {
   return m ? `${m[1]}/${m[2]}` : null;
 }
 
-let pausedUntil = 0;
+/**
+ * One quick try. Commons often throttles cloud servers (429); then the browser is sent to Commons
+ * directly (see serveImage), which works from people's own connections. After a 429 the server
+ * skips Commons for 10 s only (it used to be a minute, which with the background warm-up kept it
+ * paused all the time).
+ */
+let throttledUntil = 0;
 async function fetchCommons(url: string): Promise<Buffer | null> {
-  if (Date.now() < pausedUntil) return null;
-  const r = await fetch(url, { headers: { 'User-Agent': UA } });
-  if (r.status === 429) {
-    pausedUntil = Date.now() + 60_000; // Commons asks us to slow down
-    return null;
-  }
-  if (!r.ok) {
-    const orig = r.status >= 400 && r.status < 500 ? originalOf(url) : null;
-    if (!orig) return null;
-    const o = await fetch(orig, { headers: { 'User-Agent': UA } });
-    return o.ok ? Buffer.from(await o.arrayBuffer()) : null;
-  }
-  return Buffer.from(await r.arrayBuffer());
+  // Just told to slow down: for a few seconds, send browsers straight to Commons without waiting.
+  if (Date.now() < throttledUntil) return null;
+  const get = (u: string) => fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(4_000) });
+  const r = await get(url);
+  if (r.ok) return Buffer.from(await r.arrayBuffer());
+  if (r.status === 429) throttledUntil = Date.now() + 10_000;
+  // Commons refuses a thumbnail wider than the original: use the original file.
+  const orig = r.status >= 400 && r.status < 500 && r.status !== 429 ? originalOf(url) : null;
+  if (!orig) return null;
+  const o = await get(orig);
+  return o.ok ? Buffer.from(await o.arrayBuffer()) : null;
 }
 
 const fileOf = (id: string) => path.join(CACHE_DIR, `${id}.img`);
@@ -114,7 +118,6 @@ export function warmImageCache({ delayMs = 1_500, startAfterMs = 20_000 } = {}) 
     for (const l of loaders) l();
     for (const id of [...urls.keys()]) {
       if (await onDisk(id)) continue;
-      while (Date.now() < pausedUntil) await new Promise((r) => setTimeout(r, 5_000));
       await get(id);
       await new Promise((r) => setTimeout(r, delayMs));
     }
@@ -128,6 +131,8 @@ export async function serveImage(req: Request, res: Response) {
   const base = String(req.params.id);
   const small = urls.get(base);
   if (!small) return res.status(404).end();
+  // ?alt=1: the browser's second try (the thumbnail didn't load): straight to the original file.
+  if (req.query.alt === '1') return res.redirect(302, originalOf(small) ?? small);
   // ?size=large: the 960 px version, for the full-screen view.
   const large = req.query.size === 'large';
   const url = large ? small.replace(/\/(lossy-page1-)?500px-/, '/$1960px-') : small;
