@@ -35,7 +35,8 @@ export function imagePath(url: string): string {
   return `/api/photo/${id}`;
 }
 
-const CACHE_DIR = path.join(os.tmpdir(), 'duel-photos');
+// IMAGE_CACHE_DIR: put it on a persistent volume (Railway: Volumes) so pictures survive a deploy.
+const CACHE_DIR = process.env.IMAGE_CACHE_DIR || path.join(os.tmpdir(), 'duel-photos');
 const UA = '1v1game.net image cache/1.0 (https://1v1game.net; fetches each picture once, then serves it from disk)';
 const inflight = new Map<string, Promise<Buffer | null>>();
 
