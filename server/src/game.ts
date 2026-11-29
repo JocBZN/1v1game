@@ -6,6 +6,12 @@ import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type Slot, typ
 import { computeRatingUpdates } from './duel/results';
 import { buildBotDuel, buildGhostDuel, recordRound } from './ghost';
 import { freshRound, seenBy, seenByAll } from './freshness';
+import { onlineCount } from './socket';
+
+/** Recorded ("async") opponents are on hold: Play gives a live player or a bot. ASYNC_OPPONENTS=1 brings them back. */
+const ASYNC_OPPONENTS = process.env.ASYNC_OPPONENTS === '1';
+/** Search time before a bot: none when the site is quiet (3 people or fewer), 7 s when more are online. */
+export const searchTimeMs = () => (process.env.GHOST_AFTER_MS ? Number(process.env.GHOST_AFTER_MS) : onlineCount() > 3 ? 7_000 : 0);
 import { leagueFor } from './leagues';
 import { capture } from './analytics';
 import { Matchmaker, type QueueEntry } from './matchmaking';
@@ -83,6 +89,7 @@ export class GameServer {
     this.mm = new Matchmaker(
       (a, b) => this.startHumanDuel(a, b),
       (a) => this.startGhostDuel(a),
+      { botAfterMs: searchTimeMs },
     );
     this.mm.start();
     refreshLiveStars();
@@ -403,13 +410,16 @@ export class GameServer {
     });
   }
 
-  /** Nobody live after 5 s: replay a real player's recorded rounds (ghost), or a bot if there are none. */
+  /**
+   * Nobody live in time: a bot. Replaying a real player's recorded rounds (ghost / "async") is on hold
+   * and only used when ASYNC_OPPONENTS=1.
+   */
   private startGhostDuel(a: QueueEntry) {
     const rng = createRng();
     const me = this.humanSlot(a.userId);
     const myGeneral = me.ratings.general.rating;
     let built: ReturnType<typeof buildGhostDuel> = null;
-    try {
+    if (ASYNC_OPPONENTS) try {
       built = buildGhostDuel(a.userId, myGeneral, rng, new Set(availableDomains().filter((d) => !this.allowedFor(a.userId).includes(d))));
     } catch (e) {
       console.error('[ghost] failed, falling back to bot', e);

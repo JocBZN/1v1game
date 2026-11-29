@@ -5,8 +5,8 @@ export interface QueueEntry {
 }
 
 export interface MatchmakerOptions {
-  /** After this long with no live opponent the player gets a ghost/bot. */
-  ghostAfterMs: number;
+  /** How long a lone player waits for a live opponent before getting a bot (asked on every check). */
+  botAfterMs: () => number;
   tickMs: number;
   baseWindow: number;
   windowGrowthPerSec: number;
@@ -14,7 +14,7 @@ export interface MatchmakerOptions {
 }
 
 export const DEFAULT_MM: MatchmakerOptions = {
-  ghostAfterMs: Number(process.env.GHOST_AFTER_MS ?? 5000),
+  botAfterMs: () => Number(process.env.GHOST_AFTER_MS ?? 5000),
   tickMs: 200,
   baseWindow: 100,
   windowGrowthPerSec: 75,
@@ -22,7 +22,7 @@ export const DEFAULT_MM: MatchmakerOptions = {
 
 /**
  * In-memory queue. Two queued players are matched when their general ratings are within a window
- * that widens the longer they wait; after `ghostAfterMs` a lone player is handed to the ghost path.
+ * that widens the longer they wait; after `botAfterMs()` a lone player is handed to the bot path.
  */
 export class Matchmaker {
   private queue = new Map<number, QueueEntry>();
@@ -100,9 +100,10 @@ export class Matchmaker {
       }
     }
 
+    const wait = this.opts.botAfterMs();
     for (const a of waiting) {
       if (matched.has(a.userId) || !this.queue.has(a.userId)) continue;
-      if (now - a.joinedAt >= this.opts.ghostAfterMs) {
+      if (now - a.joinedAt >= wait) {
         this.queue.delete(a.userId);
         this.onGhost(a);
       }
