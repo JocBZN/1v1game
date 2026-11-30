@@ -1,11 +1,11 @@
 /**
- * Private stats dashboard at /admin (HTTP Basic auth, any username, password = ADMIN_TOKEN).
+ * Private stats dashboard at /admin (login form, password = ADMIN_TOKEN; Basic auth also works).
  * Disabled (404) when ADMIN_TOKEN is not set. JSON version at /admin/stats.json.
  * The page reloads itself every 10 s (no inline script, so the CSP stays strict).
  * "Today" means since midnight in Romania (Europe/Bucharest).
  */
 import crypto from 'node:crypto';
-import type express from 'express';
+import express from 'express';
 import { db } from './db';
 import { liveGameState, onlineCount, onlineHistory, onlineUserIds } from './socket';
 import { FREE_DAILY_DUELS, utcDay } from './premium';
@@ -168,27 +168,46 @@ export function computeStats(now = Date.now()) {
   };
 }
 
+const sha = (v: string) => crypto.createHash('sha256').update(v).digest();
+/** Cookie value: a hash of the token, so the token itself never sits in the browser. */
+const sessionValue = (token: string) => crypto.createHmac('sha256', token.trim()).update('1v1game-admin').digest('hex');
+const COOKIE = 'admin_session';
+
+function cookie(req: express.Request, name: string): string {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(v.join('='));
+  }
+  return '';
+}
+
 function authorized(req: express.Request): boolean {
   const token = process.env.ADMIN_TOKEN;
   if (!token) return false;
+  const c = cookie(req, COOKIE);
+  if (c && crypto.timingSafeEqual(sha(c), sha(sessionValue(token)))) return true;
+  // Basic auth still works (scripts, curl): the token in either field.
   const h = req.headers.authorization ?? '';
   if (!h.startsWith('Basic ')) return false;
   const raw = Buffer.from(h.slice(6), 'base64').toString('utf8');
   const i = raw.indexOf(':');
-  // Forgiving: the token in either field, spaces from copy-paste ignored.
-  const tries = [raw.slice(i + 1).trim(), raw.slice(0, Math.max(0, i)).trim()];
-  const b = crypto.createHash('sha256').update(token.trim()).digest();
-  return tries.some((p) => crypto.timingSafeEqual(crypto.createHash('sha256').update(p).digest(), b));
+  const b = sha(token.trim());
+  return [raw.slice(i + 1).trim(), raw.slice(0, Math.max(0, i)).trim()].some((p) => crypto.timingSafeEqual(sha(p), b));
 }
+
+const loginPage = (wrong: boolean) => `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>1v1game · admin</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#ffeecc;color:#46425e;font:16px/1.5 Inter,system-ui,sans-serif}form{background:#fff8e6;padding:28px;border-radius:24px;width:min(340px,90vw);box-shadow:0 20px 50px -30px rgba(70,66,94,.6)}
+h1{margin:0 0 16px;font-size:22px}input{box-sizing:border-box;width:100%;padding:12px 14px;border-radius:14px;border:2px solid #ecd9b4;font:inherit;background:#fff}button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:14px;background:#15788c;color:#ffeecc;font:inherit;font-weight:700;cursor:pointer}.e{color:#ff6973;font-size:14px;margin-top:8px}</style></head>
+<body><form method="post" action="/admin/login"><h1>Statistici 1v1game</h1><input type="password" name="password" placeholder="Parola" autofocus autocomplete="current-password">${wrong ? '<div class="e">Parolă greșită</div>' : ''}<button type="submit">Intră</button></form></body></html>`;
 
 function guard(req: express.Request, res: express.Response, next: express.NextFunction) {
   if (!process.env.ADMIN_TOKEN) return res.status(404).send('Not found');
-  if (!authorized(req)) {
-    res.setHeader('WWW-Authenticate', 'Basic realm="1v1game admin", charset="UTF-8"');
-    return res.status(401).send('Authentication required');
-  }
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex');
+  if (!authorized(req)) {
+    if (req.path.endsWith('.json')) return res.status(401).json({ error: 'unauthorized' });
+    return res.status(401).type('html').send(loginPage(req.query.wrong === '1'));
+  }
   next();
 }
 
@@ -287,6 +306,14 @@ ${tile('Players', s.totals.users)}${tile('Accounts', s.totals.registered, `${s.t
 }
 
 export function mountAdmin(app: express.Express) {
+  app.post('/admin/login', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
+    const token = process.env.ADMIN_TOKEN;
+    if (!token) return res.status(404).send('Not found');
+    const pass = String(req.body?.password ?? '').trim();
+    if (!crypto.timingSafeEqual(sha(pass), sha(token.trim()))) return res.redirect(303, '/admin?wrong=1');
+    res.cookie(COOKIE, sessionValue(token), { httpOnly: true, secure: req.secure, sameSite: 'strict', path: '/admin', maxAge: 90 * 86_400_000 });
+    res.redirect(303, '/admin');
+  });
   app.get('/admin', guard, (_req, res) => res.type('html').send(page(computeStats())));
   app.get('/admin/stats.json', guard, (_req, res) => res.json(computeStats()));
 }

@@ -30,6 +30,18 @@ describe('/admin stats dashboard', () => {
     expect((await fetch(base + '/admin', { headers: basic('wrong') })).status).toBe(401);
   });
 
+  it('logs in with the form and remembers it in a cookie', async () => {
+    const login = (p: string) => fetch(base + '/admin/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'password=' + encodeURIComponent(p) });
+    expect((await login('nope')).headers.get('location')).toBe('/admin?wrong=1');
+    const ok = await login(' admin-test-pass ');
+    expect(ok.headers.get('location')).toBe('/admin');
+    const cookie = ok.headers.get('set-cookie')!.split(';')[0];
+    expect(cookie).not.toContain('admin-test-pass');
+    const page = await fetch(base + '/admin', { headers: { cookie } });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('Live right now');
+  });
+
   it('renders the page and the JSON with every section', async () => {
     const page = await fetch(base + '/admin', { headers: basic('admin-test-pass') });
     expect(page.status).toBe(200);
