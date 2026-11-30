@@ -1,7 +1,7 @@
 import { capture } from './analytics';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { authenticate, changePassword, createGuest, login, register } from './auth';
-import { getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame } from './db';
+import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame } from './db';
 import { FREE_DAILY_DUELS, PREMIUM_PRICE, getFrame, nextUtcMidnight, utcDay } from './premium';
 import { checkoutEnabled, checkoutUrl } from './payments';
 import { PROFILE_ICONS, getProfileIcon } from './icons';
@@ -106,6 +106,7 @@ export function createApi() {
   });
 
   api.get('/me', requireAuth, (req: AuthedRequest, res) => {
+    touchLastSeen(req.user!.id);
     res.json(me(req.user!));
   });
 

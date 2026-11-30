@@ -16,8 +16,9 @@ export interface MatchmakerOptions {
 export const DEFAULT_MM: MatchmakerOptions = {
   botAfterMs: () => Number(process.env.GHOST_AFTER_MS ?? 5000),
   tickMs: 200,
-  baseWindow: 100,
-  windowGrowthPerSec: 75,
+  // Close ratings first, but anyone searching meets anyone else within ~4 s: a person beats a bot.
+  baseWindow: 250,
+  windowGrowthPerSec: 400,
 };
 
 /**

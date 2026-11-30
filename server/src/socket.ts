@@ -1,13 +1,23 @@
 import type http from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { authenticate } from './auth';
-import type { User } from './db';
+import { touchLastSeen, type User } from './db';
 import { GameServer } from './game';
 import { capture, posthogEnabled } from './analytics';
 
 let online = () => 0;
+let onlineIds = (): number[] => [];
+let live: (() => ReturnType<GameServer['liveState']>) | null = null;
 /** Players with at least one open tab right now. */
 export const onlineCount = () => online();
+/** Their user ids. */
+export const onlineUserIds = () => onlineIds();
+/** Duels, queue and what each online player is doing (null before the server starts). */
+export const liveGameState = () => live?.() ?? null;
+
+/** Players online, sampled every minute for the last 24 h (in memory: resets on deploy). */
+const history: { t: number; n: number }[] = [];
+export const onlineHistory = () => history;
 
 export function attachSockets(server: http.Server) {
   const io = new Server(server, { cors: { origin: '*' }, // Phones on mobile data lag now and then: don't drop them after 5 s of silence.
@@ -21,6 +31,14 @@ export function attachSockets(server: http.Server) {
    */
   const sockets = new Map<number, Set<Socket>>();
   online = () => sockets.size;
+  onlineIds = () => [...sockets.keys()];
+  live = () => game.liveState();
+  const sample = () => {
+    history.push({ t: Date.now(), n: sockets.size });
+    while (history.length > 24 * 60) history.shift();
+  };
+  sample();
+  setInterval(sample, 60_000).unref();
   // Concurrent players over time (a chart of "players online" in PostHog).
   if (posthogEnabled()) {
     setInterval(() => capture('server', 'players_online', { online: sockets.size, $process_person_profile: false }), 5 * 60_000).unref();
@@ -39,6 +57,7 @@ export function attachSockets(server: http.Server) {
     if (!set) sockets.set(user.id, (set = new Set()));
     set.add(socket);
     socket.join(`user:${user.id}`);
+    touchLastSeen(user.id);
 
     // No duel on the server → tell this tab, so it drops any stale duel screen (e.g. after a restart).
     if (!game.onConnect(user)) socket.emit('duel:none');

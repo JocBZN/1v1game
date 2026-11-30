@@ -6,12 +6,12 @@ import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type Slot, typ
 import { computeRatingUpdates } from './duel/results';
 import { buildBotDuel, buildGhostDuel, recordRound } from './ghost';
 import { freshRound, seenBy, seenByAll } from './freshness';
-import { onlineCount } from './socket';
 
 /** Recorded ("async") opponents are on hold: Play gives a live player or a bot. ASYNC_OPPONENTS=1 brings them back. */
 const ASYNC_OPPONENTS = process.env.ASYNC_OPPONENTS === '1';
 /** Search time before a bot: none when the site is quiet (3 people or fewer), 7 s when more are online. */
-export const searchTimeMs = () => (process.env.GHOST_AFTER_MS ? Number(process.env.GHOST_AFTER_MS) : onlineCount() > 3 ? 7_000 : 0);
+/** Search for a real person for 15 s before handing out a bot (GHOST_AFTER_MS overrides, e.g. in tests). */
+export const searchTimeMs = () => (process.env.GHOST_AFTER_MS ? Number(process.env.GHOST_AFTER_MS) : 15_000);
 import { leagueFor } from './leagues';
 import { capture } from './analytics';
 import { Matchmaker, type QueueEntry } from './matchmaking';
@@ -78,6 +78,8 @@ export class GameServer {
   private mm: Matchmaker;
   /** Active duel per user (humans only). */
   private duels = new Map<number, Duel>();
+  /** Kind of each running duel (live dashboard). */
+  private duelModes = new WeakMap<Duel, DuelMeta['mode']>();
   readonly rooms: Rooms;
 
   constructor(private io: Server) {
@@ -121,6 +123,19 @@ export class GameServer {
 
   /** Game each queued player banned for their next duel (null = no ban). */
   private bans = new Map<number, DomainId | null>();
+
+  /** What everyone is doing right now (for /admin). */
+  liveState() {
+    const running = new Set(this.duels.values());
+    const modes: Record<string, number> = {};
+    for (const d of running) {
+      const m = this.duelModes.get(d) ?? 'live';
+      modes[m] = (modes[m] ?? 0) + 1;
+    }
+    const status = (userId: number): 'duel' | 'searching' | 'room' | 'home' =>
+      this.duels.has(userId) ? 'duel' : this.mm.has(userId) ? 'searching' : this.rooms.roomOf(userId) ? 'room' : 'home';
+    return { duels: running.size, playersInDuels: this.duels.size, searching: this.mm.size, modes, status };
+  }
 
   joinQueue(user: User, ban?: unknown) {
     this.bans.set(user.id, isDomain(ban) ? ban : null);
@@ -326,6 +341,7 @@ export class GameServer {
       },
     });
     for (const u of humans) this.duels.set(u, duel);
+    this.duelModes.set(duel, meta.mode);
     duel.start();
     return duel;
   }

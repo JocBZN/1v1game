@@ -123,6 +123,8 @@ addColumn('users', 'coins', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'premium', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'premium_at', 'INTEGER');
 addColumn('users', 'avatar_frame', 'TEXT');
+// Last time the app was open (for "visitors today" in /admin, not only players).
+addColumn('users', 'last_seen', 'INTEGER');
 db.exec(`
 CREATE TABLE IF NOT EXISTS purchases (
   order_id    TEXT PRIMARY KEY,           -- st_<payment intent> (webhooks can arrive twice)
@@ -255,6 +257,16 @@ const stmtDailyPrune = db.prepare('DELETE FROM daily_duels WHERE day < ?');
 
 const stmtGetPurchase = db.prepare('SELECT user_id, status FROM purchases WHERE order_id = ?');
 export const getPurchase = (orderId: string) => stmtGetPurchase.get(orderId) as { user_id: number; status: string } | undefined;
+
+const stmtSeen = db.prepare('UPDATE users SET last_seen = ? WHERE id = ?');
+const lastWrite = new Map<number, number>();
+/** Marks the user as seen now (written at most once a minute per user). */
+export function touchLastSeen(userId: number, now = Date.now()) {
+  if (now - (lastWrite.get(userId) ?? 0) < 60_000) return;
+  lastWrite.set(userId, now);
+  if (lastWrite.size > 50_000) lastWrite.clear();
+  stmtSeen.run(now, userId);
+}
 
 export const setAvatarFrame = (userId: number, frame: string | null) => void stmtSetFrame.run(frame, userId);
 
