@@ -36,7 +36,7 @@ describe('/admin stats dashboard', () => {
     const html = await page.text();
     expect(html).toContain('Live right now');
     expect(html).toContain('http-equiv="refresh"');
-    const s = await (await fetch(base + '/admin/stats.json', { headers: basic('admin-test-pass') })).json();
+    const s = (await (await fetch(base + '/admin/stats.json', { headers: basic('admin-test-pass') })).json()) as any;
     expect(s.today.visitors).toBe(1);
     expect(s.today.newVisitors).toBe(1);
     expect(s.today.hours).toHaveLength(24);

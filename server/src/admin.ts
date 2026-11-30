@@ -173,10 +173,12 @@ function authorized(req: express.Request): boolean {
   if (!token) return false;
   const h = req.headers.authorization ?? '';
   if (!h.startsWith('Basic ')) return false;
-  const pass = Buffer.from(h.slice(6), 'base64').toString('utf8').split(':').slice(1).join(':');
-  const a = crypto.createHash('sha256').update(pass).digest();
-  const b = crypto.createHash('sha256').update(token).digest();
-  return crypto.timingSafeEqual(a, b);
+  const raw = Buffer.from(h.slice(6), 'base64').toString('utf8');
+  const i = raw.indexOf(':');
+  // Forgiving: the token in either field, spaces from copy-paste ignored.
+  const tries = [raw.slice(i + 1).trim(), raw.slice(0, Math.max(0, i)).trim()];
+  const b = crypto.createHash('sha256').update(token.trim()).digest();
+  return tries.some((p) => crypto.timingSafeEqual(crypto.createHash('sha256').update(p).digest(), b));
 }
 
 function guard(req: express.Request, res: express.Response, next: express.NextFunction) {
