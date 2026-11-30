@@ -16,11 +16,12 @@
 - **Politica de confidențialitate** (`/privacy`) are acum secțiunile „Premium and payments” și „Advertising”.
 
 ### Ce trebuie să facă utilizatorul (fără asta, Premium arată „Coming very soon” și nu apar reclame)
-1. **Stripe** (crearea contului o face utilizatorul: date de identitate, cont bancar): https://dashboard.stripe.com/register/managed_payments , țara Romania. Apoi Claude poate face restul în dashboard:
-   - produs „1v1game Premium”, **$6.99, one-time**, cu Managed Payments activ;
-   - **Payment Link** pentru produs, cu *After payment → Redirect* la `https://1v1game.net/?premium=thanks#/premium`;
-   - Developers → Webhooks → endpoint `https://1v1game.net/api/webhooks/stripe`, evenimente `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`;
-   - pe Railway (serviciul **duel**) → Variables: `STRIPE_PAYMENT_LINK` (https://buy.stripe.com/…) și `STRIPE_WEBHOOK_SECRET` (whsec_…).
+1. **Stripe: făcut pe 30 nov** (contul, produsul, linkul și webhook-ul le-a făcut utilizatorul; sesiunea lui Stripe nu ajungea în browserele pe care le folosește Claude).
+   - Payment Link: `https://buy.stripe.com/8x2dRb6P75T09TWdzbfIs00` (după plată → `https://1v1game.net/?premium=thanks#/premium`).
+   - Webhook `https://1v1game.net/api/webhooks/stripe` cu `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`.
+   - Railway: `STRIPE_PAYMENT_LINK` (setat de Claude) și `STRIPE_WEBHOOK_SECRET` (setat de utilizator, secret).
+   - Verificat live: linkul răspunde 200; webhook-ul respinge cererile nesemnate cu 400 `bad_signature` (deci secretul e activ).
+   - De verificat: dacă produsul are **Managed Payments** pornit (altfel TVA-ul nu e gestionat de Stripe). Utilizatorul nu are firmă: contul e de persoană fizică; veniturile se declară în Declarația unică (de întrebat un contabil).
 2. **AdSense: făcut pe 30 nov (de Claude, în Chrome)**
    - Contul AdMob existent (aplicația Daily History, `pub-2338557822432313`) a fost extins la AdSense pentru site-uri.
    - Site-ul 1v1game.net: **verificat prin ads.txt**, **examinarea a fost cerută** (status „Se pregătește”; durează câteva zile până la 2 săptămâni).
