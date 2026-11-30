@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, CircleDollarSign as Coin, KeyRound, Lock, Pencil, X } from 'lucide-react';
+import { Check, CircleDollarSign as Coin, Crown, KeyRound, Lock, Pencil, X } from 'lucide-react';
+import { FRAMES } from '../../../server/src/premium';
 import { api, ApiError, setToken, type IconState, type Me } from '../lib/api';
 import { IconAvatar, PROFILE_ICONS, TIER_COLORS, TIER_LABEL, TIER_PRICE, getProfileIcon, type IconTier } from '../lib/icons';
 import { updateSocketToken } from '../lib/socket';
@@ -7,10 +8,10 @@ import { Avatar } from './ui';
 
 /** Current icon with an edit badge; opens the icon picker. */
 export function IconButton({ me, onOpen }: { me: Me; onOpen: () => void }) {
-  if (me.user.guest) return <Avatar name={me.user.nickname} icon={me.user.avatar} size={56} />;
+  if (me.user.guest) return <Avatar name={me.user.nickname} icon={me.user.avatar} frame={me.user.frame} size={56} />;
   return (
     <button type="button" onClick={onOpen} className="group relative block shrink-0 rounded-full" aria-label="Choose a profile icon" title="Choose an icon">
-      <Avatar name={me.user.nickname} icon={me.user.avatar} size={72} />
+      <Avatar name={me.user.nickname} icon={me.user.avatar} frame={me.user.frame} size={72} />
       <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-teal text-cream shadow ring-2 ring-[var(--color-bg)] transition group-hover:scale-110">
         <Pencil size={13} strokeWidth={2.4} />
       </span>
@@ -18,11 +19,11 @@ export function IconButton({ me, onOpen }: { me: Me; onOpen: () => void }) {
   );
 }
 
-const TIERS: IconTier[] = ['free', 'common', 'rare', 'epic', 'legendary'];
+const TIERS: IconTier[] = ['premium', 'free', 'common', 'rare', 'epic', 'legendary'];
 
 /** Rarity colour for small text on cream (the bright cyan is too light there, so it uses teal-ish). */
-const tierText = (t: IconTier) => (t === 'common' ? '#0a8f94' : t === 'legendary' ? '#d94a55' : TIER_COLORS[t].bg);
-const tierDot = (t: IconTier) => (t === 'legendary' ? 'linear-gradient(135deg, #15788c, #00b9be, #ff6973)' : TIER_COLORS[t].bg);
+const tierText = (t: IconTier) => (t === 'common' ? '#0a8f94' : t === 'legendary' || t === 'premium' ? '#d94a55' : TIER_COLORS[t].bg);
+const tierDot = (t: IconTier) => (t === 'legendary' || t === 'premium' ? 'linear-gradient(135deg, #15788c, #00b9be, #ff6973)' : TIER_COLORS[t].bg);
 
 function Coins({ n, className = '' }: { n: number; className?: string }) {
   return (
@@ -33,7 +34,7 @@ function Coins({ n, className = '' }: { n: number; className?: string }) {
 }
 
 /** Pick a profile icon: free ones and bought ones can be used, the rest cost coins. */
-export function IconPicker({ me, onChange, onClose }: { me: Me; onChange: (icon: string | null) => void; onClose: () => void }) {
+export function IconPicker({ me, onChange, onFrame, onClose }: { me: Me; onChange: (icon: string | null) => void; onFrame?: (frame: string | null) => void; onClose: () => void }) {
   const [state, setState] = useState<IconState | null>(null);
   const [chosen, setChosen] = useState<string | null>(me.user.avatar ?? null);
   const [busy, setBusy] = useState(false);
@@ -87,6 +88,7 @@ export function IconPicker({ me, onChange, onClose }: { me: Me; onChange: (icon:
                   {TIER_LABEL[tier]}
                 </span>
                 {TIER_PRICE[tier] > 0 && <Coins n={TIER_PRICE[tier]} className="text-xs text-muted" />}
+                {tier === 'premium' && !me.user.premium && <span className="flex items-center gap-1 text-xs text-muted"><Crown size={12} /> with Premium</span>}
               </h3>
               <div className="grid grid-cols-5 gap-2.5">
                 {PROFILE_ICONS.filter((i) => i.tier === tier).map((i) => {
@@ -100,7 +102,7 @@ export function IconPicker({ me, onChange, onClose }: { me: Me; onChange: (icon:
                       className={`relative flex flex-col items-center gap-1 rounded-2xl p-1.5 transition ${sel ? 'bg-surface ring-2 ring-teal' : 'hover:bg-surface'}`}
                       title={i.name}
                     >
-                      <IconAvatar icon={i} size={48} />
+                      <Avatar name={me.user.nickname} icon={i.id} size={48} />
                       {!has && (
                         <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-muted shadow-sm">
                           <Lock size={11} strokeWidth={2.6} />
@@ -117,12 +119,13 @@ export function IconPicker({ me, onChange, onClose }: { me: Me; onChange: (icon:
               </div>
             </section>
           ))}
+          {state && !me.user.guest && <FramePicker me={me} onFrame={onFrame} />}
         </div>
 
         <footer className="border-t border-line px-5 py-4 safe-bottom">
           {pick ? (
             <div className="flex items-center gap-3">
-              <IconAvatar icon={pick} size={44} />
+              <Avatar name={me.user.nickname} icon={pick.id} size={44} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold">{pick.name}</div>
                 <div className="text-xs font-semibold" style={{ color: tierText(pick.tier) }}>{TIER_LABEL[pick.tier]}{canUse ? (pick.price ? ' · owned' : '') : ''}</div>
@@ -135,6 +138,10 @@ export function IconPicker({ me, onChange, onClose }: { me: Me; onChange: (icon:
                   className="btn btn-primary px-5 py-3"
                 >
                   {inUse ? 'In use' : 'Use'}
+                </button>
+              ) : pick.tier === 'premium' ? (
+                <button type="button" onClick={() => { location.hash = '/premium'; }} className="btn px-4 py-3 bg-red text-white">
+                  <Crown size={15} /> Get Premium
                 </button>
               ) : (
                 <button
@@ -150,7 +157,7 @@ export function IconPicker({ me, onChange, onClose }: { me: Me; onChange: (icon:
           ) : (
             <p className="text-center text-sm text-muted">Tap an icon to see it.</p>
           )}
-          {pick && !canUse && state && state.coins < pick.price && (
+          {pick && !canUse && pick.tier !== 'premium' && state && state.coins < pick.price && (
             <p className="mt-2 text-xs text-muted">You have {state.coins} coins. Ways to earn coins are coming soon.</p>
           )}
           {error && <p className="mt-2 text-sm font-medium text-red">{error}</p>}
@@ -239,5 +246,65 @@ export function PasswordCard({ onChanged }: { onChanged: (me: Me) => void }) {
       </div>
       <p className="text-xs text-muted">You stay logged in here. Other phones and computers will need the new password.</p>
     </form>
+  );
+}
+
+/** Avatar borders: two free, the rest with Premium. */
+function FramePicker({ me, onFrame }: { me: Me; onFrame?: (frame: string | null) => void }) {
+  const [current, setCurrent] = useState<string>(me.user.frame ?? 'none');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const choose = async (id: string, locked: boolean) => {
+    if (locked) {
+      location.hash = '/premium';
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const m = await api.setFrame(id);
+      setCurrent(m.user.frame ?? 'none');
+      onFrame?.(m.user.frame ?? null);
+    } catch {
+      setError('Couldn’t change the border.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="mt-6">
+      <h3 className="label mb-2 flex items-center justify-between">
+        <span className="flex items-center gap-1.5" style={{ color: '#d94a55' }}>
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: 'linear-gradient(135deg, #15788c, #00b9be, #ff6973)' }} />
+          Borders
+        </span>
+        {!me.user.premium && <span className="flex items-center gap-1 text-xs text-muted"><Crown size={12} /> 8 with Premium</span>}
+      </h3>
+      <div className="grid grid-cols-5 gap-2.5">
+        {FRAMES.map((fr) => {
+          const locked = fr.premium && !me.user.premium;
+          const sel = current === fr.id;
+          return (
+            <button
+              key={fr.id}
+              type="button"
+              disabled={busy}
+              onClick={() => void choose(fr.id, locked)}
+              className={`relative flex flex-col items-center gap-1 rounded-2xl p-1.5 transition ${sel ? 'bg-surface ring-2 ring-teal' : 'hover:bg-surface'}`}
+              title={fr.name}
+            >
+              <Avatar name={me.user.nickname} icon={me.user.avatar} frame={fr.id === 'none' ? null : fr.id} ring="#15788c" size={38} />
+              <span className="max-w-full truncate text-[10px] font-medium text-muted">{fr.name}</span>
+              {locked && (
+                <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-muted shadow-sm">
+                  <Lock size={11} strokeWidth={2.6} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {error && <p className="mt-2 text-sm font-medium text-red">{error}</p>}
+    </section>
   );
 }

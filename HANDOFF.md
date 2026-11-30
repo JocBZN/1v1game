@@ -1,10 +1,28 @@
-# HANDOFF: unde am rămas (26 nov 2026)
+# HANDOFF: unde am rămas (30 nov 2026)
 
 > **Pentru Claude pe celălalt PC:** citește întâi fișierul ăsta, apoi `README.md` și `seo/PATCHES.md`. Utilizatorul vorbește română.
-> **Reguli de lucru cu utilizatorul:** întreabă înainte de fiecare `git push` (dacă nu ți-a cerut explicit push), verifică mereu output-ul push-ului, fără bucle lungi de așteptare, fără emoji în UI.
+> **Reguli de lucru cu utilizatorul:** **push automat pe `main` când termini** (fără să mai întrebi; din 26 nov), dar numai după ce `npm test` și `npm run build` trec. Verifică mereu output-ul push-ului, fără bucle lungi de așteptare, fără emoji în UI.
 
 ## Proiectul pe scurt
 - **1v1game.net** („Duel”): duel 1v1 în browser, 3 runde pe jocuri alese la întâmplare din **12**: trivia, steaguri, șah, cub Rubik, Split the shape, Guess the color, One-shot golf, Timeline, Opinion, Release year, The right price, Followers. Câștigi 2 din 3.
+
+## 30 nov: Premium ($6.99 o singură dată) + limită zilnică + reclame (cod gata, conturile le face utilizatorul)
+- **Limită:** conturile free au **5 dueluri ranked pe zi** (UTC, reset la 02:00 ora României). Duelurile cu prietenii și „Practice a game” nu se numără. Contorul e în tabelul `daily_duels`, verificarea e în `server/src/game.ts` → `joinQueue` (evenimentul `queue:limit`, clientul arată `LimitSheet`).
+- **Premium** (`server/src/premium.ts`, `server/src/payments.ts`): plată unică prin **Lemon Squeezy** (merchant of record: el încasează și plătește TVA-ul UE).
+  - Ce primești: dueluri nelimitate, **12 caractere** (`client/src/components/Characters.tsx`, tier `premium` în `server/src/icons.ts`), **10 bordere** (2 gratis, 8 Premium; `client/src/components/Frame.tsx`), nume colorat + insigna PRO, efecte la victorie, VS auriu, statistici detaliate în profil, fără reclame.
+  - Webhook: `POST /api/webhooks/lemonsqueezy` (semnătură HMAC verificată; `order_created` pornește Premium, `order_refunded` îl oprește). Tabelul `purchases`, coloanele `users.premium`, `premium_at`, `avatar_frame`.
+  - Doar conturile înregistrate pot cumpăra (guest → signup întâi).
+- **Reclame:** Google AdSense, bannere responsive, **doar pe Home și pe ecranul de rezultat**, niciodată în duel, niciodată pentru Premium (`client/src/components/AdSlot.tsx`). CSP-ul permite Google doar când `ADSENSE_CLIENT` e setat. `/ads.txt` se generează din `ADSENSE_CLIENT`.
+- **Politica de confidențialitate** (`/privacy`) are acum secțiunile „Premium and payments” și „Advertising”.
+
+### Ce trebuie să facă utilizatorul (fără asta, Premium arată „Coming very soon” și nu apar reclame)
+1. **Lemon Squeezy** (lemonsqueezy.com): cont + store, verificare identitate și payout. Produs „1v1game Premium”, **$6.99, single payment**.
+   - La produs: *Confirmation modal / redirect* → `https://1v1game.net/?premium=thanks#/premium`.
+   - Settings → Webhooks → URL `https://1v1game.net/api/webhooks/lemonsqueezy`, evenimente `order_created` și `order_refunded`, un signing secret.
+   - Pe Railway (serviciul **duel**) → Variables: `LEMON_CHECKOUT_URL` (linkul „Share” al produsului, ex. `https://<store>.lemonsqueezy.com/buy/<uuid>`), `LEMON_WEBHOOK_SECRET`, opțional `LEMON_VARIANT_ID`.
+2. **AdSense** (adsense.google.com): adaugă site-ul 1v1game.net, apoi pe Railway `ADSENSE_CLIENT=ca-pub-…` (ca `/ads.txt` să fie corect pentru verificare). După aprobare: creează 2 unități *Display, responsive* și pune id-urile în `ADSENSE_SLOT_HOME` și `ADSENSE_SLOT_RESULT`.
+   - **Obligatoriu în UE:** AdSense → Privacy & messaging → mesajul de consimțământ GDPR (CMP-ul Google), altfel Google nu servește reclame în UE.
+3. Pentru un test fără bani: Lemon Squeezy are *Test mode* (carduri de test); webhook-ul de test trebuie să aibă același secret.
 
 ## 27 nov: golf cu crosă și teren de minigolf real (`client/src/modes/GolfRound.tsx`)
 - **Crosa:** cât tragi (de oriunde), un putter văzut de sus apare în spatele mingii, pe direcția loviturii, și se îndepărtează cu cât tragi mai tare (avânt maxim 11 unități, `BACKSWING`). La eliberare, crosa vine în minge (110 ms), lovitura se trimite la contact, odată cu sunetul `putt`, apoi crosa trece puțin de minge și dispare (170 ms). Cu „reduced motion”, lovitura pleacă imediat.

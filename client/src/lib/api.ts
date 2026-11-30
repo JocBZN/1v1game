@@ -16,9 +16,17 @@ export interface League {
 }
 
 export interface Me {
-  user: { id: number; nickname: string; guest: boolean; avatar?: string | null };
+  user: { id: number; nickname: string; guest: boolean; avatar?: string | null; premium?: boolean; frame?: string | null };
   ratings: Record<RatingTrack, TrackStats>;
   league: League;
+  /** Ranked duels today; limit null = Premium (unlimited). */
+  daily?: { used: number; limit: number | null; resetsAt: number };
+}
+
+/** Public settings from the server: Premium price, ads. */
+export interface PublicConfig {
+  premium: { price: string; enabled: boolean; freeDailyDuels: number };
+  ads: { client: string; slots: { home: string | null; result: string | null } } | null;
 }
 
 const TOKEN_KEY = 'duel.token';
@@ -97,6 +105,9 @@ export const api = {
   buyIcon: (id: string) => request<IconState>(`/icons/${encodeURIComponent(id)}/buy`, { method: 'POST', body: '{}' }),
   selectIcon: (id: string) => request<IconState>(`/icons/${encodeURIComponent(id)}/select`, { method: 'POST', body: '{}' }),
   clearIcon: () => request<IconState>('/icons/selected', { method: 'DELETE' }),
+  config: () => request<PublicConfig>('/config'),
+  checkout: () => request<{ url: string }>('/premium/checkout'),
+  setFrame: (id: string) => request<Me>(`/frame/${encodeURIComponent(id)}`, { method: 'POST', body: '{}' }),
   changePassword: (current: string, next: string) =>
     request<Me & { token: string }>('/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
 };
@@ -113,6 +124,8 @@ export interface LeaderboardEntry {
   userId: number;
   nickname: string;
   avatar?: string | null;
+  premium?: boolean;
+  frame?: string | null;
   rating: number;
   wins: number;
   losses: number;

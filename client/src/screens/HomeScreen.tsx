@@ -10,6 +10,8 @@ import { useInstallPrompt } from '../lib/pwa';
 import { Avatar, LeagueIcon, TopicIcon, useAnimatedNumber } from '../components/ui';
 import { FloatingShapes, GameMarquee, MysteryAvatar, VsBubble } from '../components/Fun';
 import { track } from '../lib/analytics';
+import { AdSlot } from '../components/AdSlot';
+import { PlayerName } from '../components/Frame';
 
 /** "Beat one person at ___" with the game name rolling. */
 function RollingTitle({ big }: { big?: boolean }) {
@@ -59,9 +61,9 @@ function FaceOff({ me, onProfile }: { me: Me; onProfile: () => void }) {
         className="flex min-w-0 flex-1 items-center gap-3 rounded-3xl bg-surface/80 p-3 text-left shadow-[0_10px_30px_-18px_rgb(70_66_94/0.5)] backdrop-blur"
         aria-label="Open your profile"
       >
-        <Avatar name={me.user.nickname} icon={me.user.avatar} size={40} ring={league.color} />
+        <Avatar name={me.user.nickname} icon={me.user.avatar} frame={me.user.frame} size={40} ring={league.color} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-muted">{me.user.nickname}</div>
+          <PlayerName name={me.user.nickname} premium={me.user.premium} badge={false} className="truncate text-xs font-semibold text-muted" />
           <div className="font-display text-2xl font-bold tabular-nums leading-none">{rating}</div>
           <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold" style={{ color: league.color }}>
             <LeagueIcon league={me.league.id} size={12} /> {league.name}
@@ -167,6 +169,30 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
     </div>
   );
 
+  // Free duels left today, or the Premium badge.
+  const daily = me.daily;
+  const left = daily && daily.limit !== null ? Math.max(0, daily.limit - daily.used) : null;
+  const premiumLine = me.user.premium ? (
+    <button onClick={() => onNavigate('premium')} className="flex items-center justify-center gap-2 rounded-full bg-slate px-4 py-2 text-xs font-bold text-cream">
+      <Crown size={13} /> Premium · unlimited duels
+    </button>
+  ) : left !== null ? (
+    <button
+      onClick={() => onNavigate('premium')}
+      className="flex items-center justify-between gap-3 rounded-full bg-surface/85 py-1.5 pl-4 pr-1.5 text-left text-xs shadow-[0_10px_30px_-20px_rgb(70_66_94/0.5)]"
+    >
+      <span className="flex items-center gap-2">
+        <span className="flex gap-1" aria-hidden>
+          {Array.from({ length: daily!.limit! }, (_, i) => (
+            <span key={i} className={`h-2 w-2 rounded-full ${i < left ? 'bg-teal' : 'bg-line'}`} />
+          ))}
+        </span>
+        <span className="font-semibold">{left} of {daily!.limit} free duels left today</span>
+      </span>
+      <span className="flex items-center gap-1 rounded-full bg-red px-3 py-1.5 font-bold text-white"><Crown size={12} /> Unlimited</span>
+    </button>
+  ) : null;
+
   const secondary = (
     <div className="grid grid-cols-2 gap-3">
       {[
@@ -246,6 +272,7 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
         <motion.div {...enter(2)}><FaceOff me={me} onProfile={() => onNavigate('profile')} /></motion.div>
         <motion.div {...enter(3)}><PlayButton onPlay={onPlay} connected={connected} /></motion.div>
         <motion.div {...enter(4)}>{secondary}</motion.div>
+        {premiumLine}
         {guestLine}
         <motion.div {...enter(5)} className="mt-1">
           <div className="mb-2.5 flex items-baseline justify-between">
@@ -256,10 +283,11 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
         </motion.div>
         <motion.div {...enter(6)} className="mt-1">{steps}</motion.div>
         {install_}
+        <AdSlot me={me} where="home" />
       </div>
 
       {/* ---------- PC: one big square ---------- */}
-      <div className="relative hidden min-h-full items-center justify-center p-8 lg:flex">
+      <div className="relative hidden min-h-full flex-col items-center justify-center gap-5 p-8 lg:flex">
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -278,6 +306,7 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
             <FaceOff me={me} onProfile={() => onNavigate('profile')} />
             <PlayButton onPlay={onPlay} connected={connected} big />
             {secondary}
+            {premiumLine}
             {guestLine}
             {install_}
           </div>
@@ -293,6 +322,7 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
             <div>{steps}</div>
           </div>
         </motion.div>
+        <AdSlot me={me} where="home" className="w-[max(820px,min(94vw,92vh,1060px))]" />
       </div>
     </div>
   );

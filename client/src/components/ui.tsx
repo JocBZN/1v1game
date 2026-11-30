@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { IconAvatar, getProfileIcon } from '../lib/icons';
 import { ArrowLeft, Star as StarIcon, type LucideIcon } from 'lucide-react';
+import { CharacterAvatar, isCharacter } from './Characters';
+import { AvatarFrame } from './Frame';
 import { LEAGUE_META } from '../lib/leagues';
 import { DOMAINS, type DomainId } from '../lib/domains';
 import { C } from '../lib/theme';
@@ -65,7 +67,16 @@ const AVATAR_GRADIENTS: [string, string, string][] = [
   ['#ffe1de', '#ff6973', '#46425e'],
 ];
 
-export function Avatar({ name, size = 44, ring, icon }: { name: string; size?: number; ring?: string; icon?: string | null }) {
+/** Player avatar: a Premium character, a profile icon or the first letter, inside an optional border. */
+export function Avatar({ name, size = 44, ring, icon, frame }: { name: string; size?: number; ring?: string; icon?: string | null; frame?: string | null }) {
+  if (frame && frame !== 'none') {
+    return (
+      <AvatarFrame frame={frame} size={size} color={ring}>
+        <Avatar name={name} size={size} icon={icon} />
+      </AvatarFrame>
+    );
+  }
+  if (isCharacter(icon)) return <CharacterAvatar id={icon!} size={size} ring={ring} />;
   const pic = getProfileIcon(icon);
   if (pic) return <IconAvatar icon={pic} size={size} ring={ring} />;
   let h = 0;

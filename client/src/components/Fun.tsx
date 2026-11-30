@@ -34,9 +34,24 @@ export function FloatingShapes({ calm }: { calm?: boolean }) {
 }
 
 /** The pulsing coral VS bubble; optional content underneath (e.g. the round score). */
-export function VsBubble({ size = 48, children, still: forceStill }: { size?: number; children?: ReactNode; still?: boolean }) {
+export function VsBubble({ size = 48, children, still: forceStill, gold }: { size?: number; children?: ReactNode; still?: boolean; gold?: boolean }) {
   const reduce = useReducedMotion();
   const still = reduce || forceStill;
+  // Premium: the bubble sits inside a spinning gold ring.
+  if (gold) {
+    return (
+      <span className="relative z-10 flex shrink-0 items-center justify-center rounded-full" style={{ width: size + 10, height: size + 10 }}>
+        <motion.span
+          aria-hidden
+          className="absolute inset-0 rounded-full"
+          style={{ background: 'conic-gradient(#f6d365, #c9922e, #fff3b0, #c9922e, #f6d365)' }}
+          animate={reduce ? undefined : { rotate: 360 }}
+          transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
+        />
+        <VsBubble size={size} still={forceStill}>{children}</VsBubble>
+      </span>
+    );
+  }
   return (
     <motion.div
       className="z-10 flex shrink-0 flex-col items-center justify-center rounded-full bg-red font-display font-bold leading-none text-white shadow-[0_8px_20px_-8px_#ff6973]"

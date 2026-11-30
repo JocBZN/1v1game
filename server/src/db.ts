@@ -119,6 +119,29 @@ addColumn('users', 'pass_hash', 'TEXT');
 // Profile icon (see icons.ts) and coins to buy icons with; null icon = the letter avatar.
 addColumn('users', 'avatar_icon', 'TEXT');
 addColumn('users', 'coins', 'INTEGER NOT NULL DEFAULT 0');
+// Premium (one payment, forever) and the avatar border it unlocks.
+addColumn('users', 'premium', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('users', 'premium_at', 'INTEGER');
+addColumn('users', 'avatar_frame', 'TEXT');
+db.exec(`
+CREATE TABLE IF NOT EXISTS purchases (
+  order_id    TEXT PRIMARY KEY,           -- Lemon Squeezy order id (webhooks can arrive twice)
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider    TEXT NOT NULL,
+  status      TEXT NOT NULL,              -- 'paid' | 'refunded'
+  total_cents INTEGER,
+  currency    TEXT,
+  email       TEXT,
+  created_at  INTEGER NOT NULL
+);
+-- Ranked duels started per UTC day (free accounts are limited).
+CREATE TABLE IF NOT EXISTS daily_duels (
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day      TEXT NOT NULL,
+  n        INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day)
+);
+`);
 db.exec(`
 CREATE TABLE IF NOT EXISTS user_icons (
   user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -138,6 +161,9 @@ export interface User {
   pass_hash: string | null;
   avatar_icon?: string | null;
   coins?: number;
+  premium?: number;
+  premium_at?: number | null;
+  avatar_frame?: string | null;
 }
 
 const stmtInsertUser = db.prepare('INSERT INTO users (nickname, token, created_at, is_guest, pass_hash) VALUES (?, ?, ?, ?, ?)');
@@ -212,6 +238,44 @@ export function setPassword(userId: number, passHash: string, token: string) {
   stmtSetPassword.run(passHash, token, userId);
 }
 
+// ---------- premium ----------
+
+const stmtSetPremium = db.prepare('UPDATE users SET premium = ?, premium_at = ? WHERE id = ?');
+const stmtSetFrame = db.prepare('UPDATE users SET avatar_frame = ? WHERE id = ?');
+const stmtPurchase = db.prepare(`
+  INSERT INTO purchases (order_id, user_id, provider, status, total_cents, currency, email, created_at)
+  VALUES (@order_id, @user_id, @provider, @status, @total_cents, @currency, @email, @created_at)
+  ON CONFLICT(order_id) DO UPDATE SET status = excluded.status`);
+const stmtPaidOrders = db.prepare("SELECT COUNT(*) AS n FROM purchases WHERE user_id = ? AND status = 'paid'");
+const stmtDailyGet = db.prepare('SELECT n FROM daily_duels WHERE user_id = ? AND day = ?');
+const stmtDailyInc = db.prepare(`
+  INSERT INTO daily_duels (user_id, day, n) VALUES (?, ?, 1)
+  ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1`);
+const stmtDailyPrune = db.prepare('DELETE FROM daily_duels WHERE day < ?');
+
+export const setAvatarFrame = (userId: number, frame: string | null) => void stmtSetFrame.run(frame, userId);
+
+/** Record an order and turn Premium on (paid) or off (refunded, unless another paid order exists). */
+export const recordPurchase = db.transaction((p: {
+  orderId: string; userId: number; provider: string; status: 'paid' | 'refunded';
+  totalCents?: number | null; currency?: string | null; email?: string | null;
+}) => {
+  stmtPurchase.run({
+    order_id: p.orderId, user_id: p.userId, provider: p.provider, status: p.status,
+    total_cents: p.totalCents ?? null, currency: p.currency ?? null, email: p.email ?? null, created_at: Date.now(),
+  });
+  const paid = (stmtPaidOrders.get(p.userId) as { n: number }).n > 0;
+  stmtSetPremium.run(paid ? 1 : 0, paid ? Date.now() : null, p.userId);
+});
+
+/** For tests and manual grants. */
+export const setPremium = (userId: number, on: boolean) => void stmtSetPremium.run(on ? 1 : 0, on ? Date.now() : null, userId);
+
+export const dailyDuels = (userId: number, day: string) => ((stmtDailyGet.get(userId, day) as { n: number } | undefined)?.n ?? 0);
+export const countDailyDuel = (userId: number, day: string) => void stmtDailyInc.run(userId, day);
+/** Old counters are useless after a day; keep the table small. */
+export const pruneDailyDuels = (beforeDay: string) => stmtDailyPrune.run(beforeDay).changes;
+
 // ---------- ratings ----------
 
 export interface RatingRow {
@@ -267,6 +331,8 @@ export interface LeaderboardRow {
   user_id: number;
   nickname: string;
   avatar_icon: string | null;
+  premium: number;
+  avatar_frame: string | null;
   rating: number;
   wins: number;
   losses: number;
@@ -275,7 +341,7 @@ export interface LeaderboardRow {
 }
 
 const stmtTop = db.prepare(`
-  SELECT r.user_id, u.nickname, u.avatar_icon, r.rating, r.wins, r.losses, r.draws, r.games
+  SELECT r.user_id, u.nickname, u.avatar_icon, u.premium, u.avatar_frame, r.rating, r.wins, r.losses, r.draws, r.games
   FROM ratings r JOIN users u ON u.id = r.user_id
   WHERE r.track = ? AND r.games > 0 AND u.is_guest = 0
   ORDER BY r.rating DESC, r.games DESC, u.id ASC

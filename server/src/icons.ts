@@ -5,10 +5,11 @@
  * Shared with the client (which draws them), so keep this file free of server-only imports.
  */
 
-export type IconTier = 'free' | 'common' | 'rare' | 'epic' | 'legendary';
+export type IconTier = 'free' | 'common' | 'rare' | 'epic' | 'legendary' | 'premium';
 
-export const TIER_PRICE: Record<IconTier, number> = { free: 0, common: 100, rare: 300, epic: 750, legendary: 2000 };
-export const TIER_LABEL: Record<IconTier, string> = { free: 'Free', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
+/** Premium characters cost no coins: they come with Premium. */
+export const TIER_PRICE: Record<IconTier, number> = { free: 0, common: 100, rare: 300, epic: 750, legendary: 2000, premium: 0 };
+export const TIER_LABEL: Record<IconTier, string> = { free: 'Free', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', premium: 'Premium' };
 
 /** One colour per rarity, from the site palette: background, glyph, soft accent. */
 export const TIER_COLORS: Record<IconTier, { bg: string; fg: string; soft: string }> = {
@@ -17,6 +18,7 @@ export const TIER_COLORS: Record<IconTier, { bg: string; fg: string; soft: strin
   rare: { bg: '#15788c', fg: '#ffeecc', soft: '#00b9be' }, // teal
   epic: { bg: '#ff6973', fg: '#ffeecc', soft: '#ffb0a3' }, // coral
   legendary: { bg: '#46425e', fg: '#ffeecc', soft: '#ffb0a3' }, // drawn with a teal→coral gradient
+  premium: { bg: '#46425e', fg: '#ffeecc', soft: '#ffb0a3' }, // characters, drawn with their own colours
 };
 
 export interface ProfileIcon {
@@ -46,6 +48,10 @@ const DEFS: [string, string, IconTier][] = [
   ['wand', 'Magic wand', 'epic'], ['telescope', 'Telescope', 'epic'],
   // legendary (2)
   ['rainbow', 'Rainbow', 'legendary'], ['orbit', 'Orbit', 'legendary'],
+  // premium characters (12): unlocked by Premium, drawn by client/src/components/Characters.tsx
+  ['char-fox', 'Fox', 'premium'], ['char-cat', 'Cat', 'premium'], ['char-robot', 'Robot', 'premium'], ['char-ninja', 'Ninja', 'premium'],
+  ['char-astro', 'Astronaut', 'premium'], ['char-owl', 'Owl', 'premium'], ['char-dino', 'Dino', 'premium'], ['char-alien', 'Alien', 'premium'],
+  ['char-bear', 'Bear', 'premium'], ['char-bunny', 'Bunny', 'premium'], ['char-ghost', 'Ghost', 'premium'], ['char-dragon', 'Dragon', 'premium'],
 ];
 
 export const PROFILE_ICONS: ProfileIcon[] = DEFS.map(([id, name, tier]) => ({

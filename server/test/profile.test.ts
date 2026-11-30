@@ -31,11 +31,12 @@ const call = (path: string, token: string, init: RequestInit = {}) =>
 describe('profile icons', () => {
   const post = (path: string, token: string) => call(path, token, { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } });
 
-  it('there are 50 icons with unique ids, 8 of them free', async () => {
+  it('there are 50 coin icons (8 free) and 12 Premium characters, all with unique ids', async () => {
     const { PROFILE_ICONS } = await import('../src/icons');
-    expect(PROFILE_ICONS).toHaveLength(50);
-    expect(new Set(PROFILE_ICONS.map((i) => i.id)).size).toBe(50);
-    expect(PROFILE_ICONS.filter((i) => i.price === 0)).toHaveLength(8);
+    expect(PROFILE_ICONS).toHaveLength(62);
+    expect(new Set(PROFILE_ICONS.map((i) => i.id)).size).toBe(62);
+    expect(PROFILE_ICONS.filter((i) => i.tier === 'free')).toHaveLength(8);
+    expect(PROFILE_ICONS.filter((i) => i.tier === 'premium')).toHaveLength(12);
   });
 
   it('free icons can be used right away and show in /me', async () => {
