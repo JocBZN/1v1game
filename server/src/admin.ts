@@ -9,9 +9,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import express from 'express';
-import { geoContains } from 'd3-geo';
-import { feature } from 'topojson-client';
-import type { Topology } from 'topojson-specification';
 import { db } from './db';
 import { liveGameState, liveVisitors, onlineHistory, onlineUserIds } from './socket';
 import { FREE_DAILY_DUELS, utcDay } from './premium';
@@ -199,39 +196,18 @@ export function computeStats(now = Date.now()) {
 }
 
 // ---------------------------------------------------------------- globe data
-let landDots: number[] | null = null;
-/** Points on a sphere that fall on land (lat, lon pairs), computed once. */
-function land(): number[] {
-  if (landDots) return landDots;
-  const topo = require('world-atlas/land-110m.json') as Topology;
-  const shape = feature(topo, topo.objects.land) as unknown as GeoJSON.FeatureCollection;
-  const out: number[] = [];
-  const N = 14_000;
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (i / (N - 1)) * 2;
-    const lat = (Math.asin(y) * 180) / Math.PI;
-    const lon = ((((i * golden * 180) / Math.PI) % 360) + 540) % 360 - 180;
-    if (lat < -60) continue;
-    if (shape.features.some((f) => geoContains(f, [lon, lat]))) out.push(Math.round(lat * 10) / 10, Math.round(lon * 10) / 10);
-  }
-  landDots = out;
-  return out;
-}
-
 function globeData(now = Date.now()) {
   fillSpots();
   const online = liveVisitors().hashes;
-  const midnight = roMidnight(now);
-  const rows = q<{ ip_hash: string; lat: number; lon: number; first_seen: number }>('SELECT ip_hash, lat, lon, first_seen FROM visitors WHERE lat IS NOT NULL');
-  // [lat, lon, state] — state 2 = online now, 1 = new today, 0 = seen before
-  const people = rows.map((r) => [round1(r.lat), round1(r.lon), online.has(r.ip_hash) ? 2 : r.first_seen >= midnight ? 1 : 0]);
-  return { land: land(), people };
+  const rows = q<{ ip_hash: string; lat: number; lon: number; last_seen: number }>('SELECT ip_hash, lat, lon, last_seen FROM visitors WHERE lat IS NOT NULL');
+  // [lat, lon, state] — state 2 = online now, 1 = here in the last 48 h, 0 = earlier
+  const people = rows.map((r) => [round1(r.lat), round1(r.lon), online.has(r.ip_hash) ? 2 : r.last_seen >= now - 2 * DAY ? 1 : 0]);
+  return { people };
 }
 
 // ---------------------------------------------------------------- page
 const CSS = `
-:root{--bg:#07080f;--ink:#eceaf6;--mute:#6f7394;--line:#171a2c;--mint:#5ef2c7;--pink:#ff5fa2;--violet:#8b7bff;--amber:#ffc56b}
+:root{--bg:#ffffff;--ink:#14151a;--mute:#8a8d99;--line:#eeeff3;--mint:#10b981;--pink:#ef4444;--violet:#6366f1;--amber:#f59e0b}
 *{box-sizing:border-box}html{background:var(--bg)}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
 .top{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
@@ -243,9 +219,10 @@ main{max-width:1120px;margin:0 auto;padding:28px 20px 80px}
 .hero .n{font-size:clamp(64px,12vw,128px);font-weight:800;line-height:.9;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 .hero .t{color:var(--mute);margin-top:6px}.hero .t b{color:var(--ink);font-weight:600}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
-.dot.pink{background:var(--pink);box-shadow:0 0 0 0 rgba(255,95,162,.6);animation:pulse 1.6s infinite}
+.dot.pink{background:var(--pink);box-shadow:0 0 0 0 rgba(239,68,68,.55);animation:pulse 1.6s infinite}
 .dot.mint{background:var(--mint)}.dot.amber{background:var(--amber)}
-@keyframes pulse{to{box-shadow:0 0 0 10px rgba(255,95,162,0)}}
+@keyframes pulse{to{box-shadow:0 0 0 10px rgba(239,68,68,0)}}
+.dot.white{background:#fff;border:1px solid #c9ccd6}
 .legend{position:absolute;left:20px;bottom:20px;display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:12px;pointer-events:none}
 .side{position:absolute;right:20px;top:24px;text-align:right;color:var(--mute);font-size:12px;line-height:1.9;pointer-events:none}
 .side b{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums;margin-left:6px}
@@ -264,7 +241,7 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
 .bars{display:flex;align-items:flex-end;gap:3px;height:86px}
 .bars i{position:relative;flex:1;border-radius:3px 3px 1px 1px;min-height:2px;transform:scaleY(0);transform-origin:bottom;transition:transform .9s cubic-bezier(.2,.8,.2,1),height .6s}
 .bars.in i{transform:scaleY(1)}
-.bars i:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#1b1e33;color:var(--ink);font-size:11px;padding:3px 7px;border-radius:6px;margin-bottom:6px;font-style:normal}
+.bars i:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:#fff;font-size:11px;padding:3px 7px;border-radius:6px;margin-bottom:6px;font-style:normal}
 .axis{display:flex;justify-content:space-between;color:var(--mute);font-size:11px;margin-top:6px}
 .rows{display:grid;grid-template-columns:1fr;gap:0 40px}@media(min-width:760px){.rows{grid-template-columns:1fr 1fr}}
 .r{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
@@ -282,12 +259,12 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
 `;
 
 const page = () => `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#07080f"><title>1v1game · statistici</title><style>${CSS}</style></head><body><main>
+<meta name="robots" content="noindex"><meta name="theme-color" content="#ffffff"><title>1v1game · statistici</title><style>${CSS}</style></head><body><main>
 <div class="top"><b>1v1game</b><span id="clock"></span></div>
 <div class="stage"><canvas id="globe"></canvas>
 <div class="hero"><div class="n" data-k="live.people">0</div><div class="t"><span class="dot pink"></span><b>oameni online acum</b> · <span id="livesub"></span></div></div>
 <div class="side" id="side"></div>
-<div class="legend"><span><span class="dot pink"></span>online acum</span><span><span class="dot amber"></span>nou azi</span><span><span class="dot mint"></span>a fost pe site</span><span id="dotsN"></span></div>
+<div class="legend"><span><span class="dot pink"></span>online acum</span><span><span class="dot white"></span>au fost în ultimele 48 h</span><span id="dotsN"></span></div>
 </div>
 <div id="sections"></div>
 <p class="note" id="note"></p>

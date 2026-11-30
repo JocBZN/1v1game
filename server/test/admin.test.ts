@@ -61,7 +61,7 @@ describe('/admin stats dashboard', () => {
     expect(s.live).toHaveProperty('people');
     const g = (await (await fetch(base + '/admin/globe.json', { headers: basic('admin-test-pass') })).json()) as any;
     expect(g.people).toHaveLength(2);
-    expect(g.land.length).toBeGreaterThan(1000);
+
     expect((await fetch(base + '/admin/vendor/three.module.js', { headers: basic('admin-test-pass') })).status).toBe(200);
     expect((await fetch(base + '/admin/app.js', { headers: basic('admin-test-pass') })).status).toBe(200);
   });

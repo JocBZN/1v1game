@@ -2,7 +2,6 @@
 import * as THREE from '/admin/vendor/three.module.js';
 
 const $ = (s) => document.querySelector(s);
-const C = { mint: 0x5ef2c7, pink: 0xff5fa2, amber: 0xffc56b, land: 0x4a5190, violet: 0x8b7bff };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const num = (v, d = 0) => Number(v || 0).toLocaleString('ro-RO', { maximumFractionDigits: d, minimumFractionDigits: d });
 
@@ -21,15 +20,17 @@ function tween(el, to, fmt) {
   requestAnimationFrame(step);
 }
 
-// ------------------------------------------------------------------ globe
+// ------------------------------------------------------------------ globe (satellite)
 const canvas = $('#globe');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
 camera.position.set(0, 0, 5.2);
 const world = new THREE.Group();
-world.rotation.x = 0.35;
+world.rotation.x = 0.3;
+world.rotation.y = -1.9; // Europe facing us at the start
 scene.add(world);
 
 const R = 1.35;
@@ -39,74 +40,80 @@ const toVec = (lat, lon, r = R) => {
   return new THREE.Vector3(-r * Math.sin(phi) * Math.cos(th), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(th));
 };
 
-// dark core + atmosphere rim (fresnel)
-world.add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.995, 64, 64), new THREE.MeshBasicMaterial({ color: 0x0b0d1c })));
+// NASA Blue Marble (public domain), served with CORS by unpkg.
+const EARTH = 'https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg';
+const earthMat = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 8, specular: 0x223344 });
+world.add(new THREE.Mesh(new THREE.SphereGeometry(R, 96, 96), earthMat));
+scene.add(new THREE.AmbientLight(0xffffff, 2.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(-3, 2, 4);
+scene.add(sun);
+
+// soft blue atmosphere around the edge
 const rim = new THREE.Mesh(
-  new THREE.SphereGeometry(R * 1.18, 64, 64),
+  new THREE.SphereGeometry(R * 1.12, 64, 64),
   new THREE.ShaderMaterial({
-    transparent: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false,
-    uniforms: { c: { value: new THREE.Color(C.violet) } },
+    transparent: true, side: THREE.BackSide, depthWrite: false,
+    uniforms: { c: { value: new THREE.Color(0x6fb6ff) } },
     vertexShader: 'varying vec3 n; varying vec3 v; void main(){ n = normalize(normalMatrix*normal); vec4 p = modelViewMatrix*vec4(position,1.); v = normalize(-p.xyz); gl_Position = projectionMatrix*p; }',
-    fragmentShader: 'uniform vec3 c; varying vec3 n; varying vec3 v; void main(){ float f = pow(clamp(-dot(n, v), 0., 1.), 2.5); gl_FragColor = vec4(c, f*.55); }',
+    fragmentShader: 'uniform vec3 c; varying vec3 n; varying vec3 v; void main(){ float f = pow(clamp(-dot(n, v), 0., 1.), 3.); gl_FragColor = vec4(c, f*.7); }',
   }),
 );
 scene.add(rim);
 
-// soft round sprite for points
-function dotTexture() {
+function radial(stops) {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
   const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.35, 'rgba(255,255,255,.9)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  for (const [o, col] of stops) grd.addColorStop(o, col);
   g.fillStyle = grd;
   g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
-const sprite = dotTexture();
+const whiteDot = radial([[0, 'rgba(255,255,255,1)'], [0.32, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']]);
+const redDot = radial([[0, 'rgba(255,40,40,1)'], [0.32, 'rgba(255,40,40,1)'], [0.45, 'rgba(255,255,255,.7)'], [1, 'rgba(255,255,255,0)']]);
+const soft = radial([[0, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,0)']]);
 
-let landPts = null;
-const people = { 0: null, 1: null, 2: null };
+// 2 = online now (red), 1 = here in the last 48 h (white)
+const layers = { white: null, red: null, halo: null };
 let intro = 0;
-let ready = false; // the intro starts once the globe data is in
+let ready = 0;
 
-function pointsFrom(list, color, size, r) {
+function pointsFrom(list, size, map, color = 0xffffff) {
   const pos = new Float32Array(list.length * 3);
-  list.forEach(([lat, lon], i) => toVec(lat, lon, r).toArray(pos, i * 3));
+  list.forEach(([lat, lon], i) => toVec(lat, lon, R * 1.004).toArray(pos, i * 3));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const m = new THREE.PointsMaterial({ color, size, map: sprite, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, opacity: 0 });
-  return new THREE.Points(g, m);
+  return new THREE.Points(g, new THREE.PointsMaterial({ size, map, color, transparent: true, depthWrite: false, sizeAttenuation: true, opacity: 0 }));
 }
 
 async function loadGlobe() {
   try {
     const d = await (await fetch('/admin/globe.json', { cache: 'no-store' })).json();
-    if (!landPts) {
-      const l = [];
-      for (let i = 0; i < d.land.length; i += 2) l.push([d.land[i], d.land[i + 1]]);
-      landPts = pointsFrom(l, C.land, 0.042, R);
-      landPts.material.blending = THREE.NormalBlending;
-      world.add(landPts);
-      ready = performance.now();
-    }
-    const groups = { 0: [], 1: [], 2: [] };
-    // tiny jitter so people in one spot spread a little
-    for (const [lat, lon, s] of d.people) groups[s].push([lat, lon]);
-    for (const s of [0, 1, 2]) {
-      if (people[s]) { world.remove(people[s]); people[s].geometry.dispose(); }
-      people[s] = pointsFrom(groups[s], s === 2 ? C.pink : s === 1 ? C.amber : C.mint, s === 2 ? 0.13 : 0.09, R * 1.006);
-      people[s].material.opacity = intro >= 1 ? 1 : 0;
-      world.add(people[s]);
-    }
-    $('#dotsN').textContent = `${num(d.people.length)} puncte = câte un om (IP), pus la întâmplare în țara lui`;
+    const g1 = [], g2 = [];
+    for (const [lat, lon, s] of d.people) (s === 2 ? g2 : s === 1 ? g1 : []).push([lat, lon]);
+    for (const k of Object.keys(layers)) if (layers[k]) { world.remove(layers[k]); layers[k].geometry.dispose(); }
+    layers.white = pointsFrom(g1, 0.075, whiteDot);
+    layers.halo = pointsFrom(g2, 0.3, soft, 0xff2a2a);
+    layers.red = pointsFrom(g2, 0.095, redDot);
+    world.add(layers.white, layers.halo, layers.red);
+    $('#dotsN').textContent = `${num(g2.length)} online · ${num(g1.length)} în ultimele 48 h · un punct = un om (IP), pus în țara lui`;
   } catch {}
 }
 
+new THREE.TextureLoader().load(EARTH, (tex) => {
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  earthMat.map = tex;
+  earthMat.needsUpdate = true;
+  ready = performance.now();
+}, undefined, () => (ready = performance.now()));
+
 // drag to spin, auto-rotate otherwise
-let vel = 0.0016, dragging = false, lastX = 0, lastY = 0, idle = 0;
+let vel = 0.0012, dragging = false, lastX = 0, lastY = 0, idle = 0;
 canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => {
   if (!dragging) return;
@@ -124,7 +131,6 @@ function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // keep the globe a bit to the right on wide screens, centred on phones
   camera.setViewOffset(w, h, w > 820 ? -w * 0.12 : 0, w > 820 ? 0 : -h * 0.06, w, h);
   camera.updateProjectionMatrix();
 }
@@ -135,22 +141,26 @@ let last = performance.now();
 renderer.setAnimationLoop((t) => {
   const dt = Math.min(0.05, (t - last) / 1000);
   last = t;
-  if (!ready) world.scale.setScalar(0.7), rim.scale.setScalar(0.7);
+  if (!ready) world.scale.setScalar(0.8), rim.scale.setScalar(0.8);
   else if (intro < 1) {
     intro = Math.min(1, (t - ready) / 1600);
     const e = 1 - Math.pow(1 - intro, 3);
-    world.scale.setScalar(0.7 + 0.3 * e);
-    rim.scale.setScalar(0.7 + 0.3 * e);
-    if (landPts) landPts.material.opacity = e * 0.9;
-    for (const s of [0, 1, 2]) if (people[s]) people[s].material.opacity = Math.max(0, (intro - 0.4) / 0.6);
+    world.scale.setScalar(0.8 + 0.2 * e);
+    rim.scale.setScalar(0.8 + 0.2 * e);
+  }
+  const fade = Math.max(0, (intro - 0.4) / 0.6);
+  if (layers.white) layers.white.material.opacity = fade * 0.95;
+  if (layers.red) layers.red.material.opacity = fade;
+  if (layers.halo) {
+    const k = (t % 1600) / 1600; // expanding red ping
+    layers.halo.material.size = 0.12 + 0.38 * k;
+    layers.halo.material.opacity = fade * 0.75 * (1 - k);
   }
   if (!dragging) {
     idle += dt;
-    vel += (0.0016 - vel) * Math.min(1, dt * (idle > 1.5 ? 1.2 : 0.4));
+    vel += (0.0012 - vel) * Math.min(1, dt * (idle > 1.5 ? 1.2 : 0.4));
     world.rotation.y += vel;
   }
-  if (people[2]) people[2].material.size = 0.1 + 0.05 * Math.sin(t / 260);
-  if (people[1]) people[1].material.opacity = intro >= 1 ? 0.75 + 0.25 * Math.sin(t / 700) : people[1].material.opacity;
   renderer.render(scene, camera);
 });
 
@@ -239,7 +249,7 @@ function buildSections() {
     ${chart('newPeople', 'Oameni noi pe zi', 'prima vizită în ziua aia')}
     ${chart('duels', 'Meciuri pe zi', 'dueluri terminate în fiecare zi')}
     ${chart('money', 'Încasări pe zi', 'bani din Premium, în dolari')}
-    <div class="ch"><div class="k">Meciuri azi, pe ore</div><div class="e">ora României · bara albă = ora asta</div><div class="bars" id="c-hours"></div><div class="axis"><span>00</span><span>12</span><span>23</span></div></div>
+    <div class="ch"><div class="k">Meciuri azi, pe ore</div><div class="e">ora României · bara neagră = ora asta</div><div class="bars" id="c-hours"></div><div class="axis"><span>00</span><span>12</span><span>23</span></div></div>
     <div class="ch"><div class="k">Online, ultimele 24 h</div><div class="e">câți erau conectați, un punct pe minut</div><svg class="spark" id="spark" viewBox="0 0 300 86" preserveAspectRatio="none"></svg></div>
   </div>
   <h2>Țări</h2><div class="rows" id="countries"></div>
@@ -284,33 +294,33 @@ function render(s) {
   $('#side').innerHTML = `azi<b>${num(s.today.people)}</b><br>de la început<b>${num(s.ever.people)}</b><br>țări<b>${num(s.ever.countries)}</b><br>meciuri azi<b>${num(s.today.duels)}</b>`;
 
   const L = s.days.keys.map((d) => d.slice(8) + '.' + d.slice(5, 7));
-  const last = (c) => (i) => (i === L.length - 1 ? '#ffffff' : c);
-  bars($('#c-people'), s.days.people, last('#5ef2c7'), L);
-  bars($('#c-newPeople'), s.days.newPeople, last('#ffc56b'), L);
-  bars($('#c-duels'), s.days.duels, last('#ff5fa2'), L);
-  bars($('#c-money'), s.days.money, last('#8b7bff'), L, money);
+  const last = (c) => (i) => (i === L.length - 1 ? '#14151a' : c);
+  bars($('#c-people'), s.days.people, last('#10b981'), L);
+  bars($('#c-newPeople'), s.days.newPeople, last('#f59e0b'), L);
+  bars($('#c-duels'), s.days.duels, last('#ef4444'), L);
+  bars($('#c-money'), s.days.money, last('#6366f1'), L, money);
   for (const id of ['people', 'newPeople', 'duels', 'money']) $('#a-' + id).textContent = L[0];
   const hourNow = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Bucharest', hour: '2-digit', hour12: false })) % 24;
-  bars($('#c-hours'), s.hours, (i) => (i === hourNow ? '#ffffff' : '#ff5fa2'), s.hours.map((_, i) => String(i).padStart(2, '0') + ':00'));
+  bars($('#c-hours'), s.hours, (i) => (i === hourNow ? '#14151a' : '#ef4444'), s.hours.map((_, i) => String(i).padStart(2, '0') + ':00'));
 
   const h = s.history;
   if (h.length > 1) {
     const hm = Math.max(1, ...h);
     const pts = h.map((v, i) => ((i / (h.length - 1)) * 300).toFixed(1) + ',' + (82 - (v / hm) * 76).toFixed(1)).join(' ');
-    $('#spark').innerHTML = `<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ef2c7" stop-opacity=".35"/><stop offset="1" stop-color="#5ef2c7" stop-opacity="0"/></linearGradient></defs><polygon points="0,86 ${pts} 300,86" fill="url(#sg)"/><polyline points="${pts}" fill="none" stroke="#5ef2c7" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
-  } else $('#spark').innerHTML = '<text x="0" y="46" font-size="11" fill="#6f7394">Se adună, un punct pe minut…</text>';
+    $('#spark').innerHTML = `<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10b981" stop-opacity=".35"/><stop offset="1" stop-color="#10b981" stop-opacity="0"/></linearGradient></defs><polygon points="0,86 ${pts} 300,86" fill="url(#sg)"/><polyline points="${pts}" fill="none" stroke="#10b981" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  } else $('#spark').innerHTML = '<text x="0" y="46" font-size="11" fill="#8a8d99">Se adună, un punct pe minut…</text>';
 
-  rows($('#countries'), s.countries.slice(0, 30).map((c) => ({ k: c.name, v: c.people, now: c.now, label: `${num(c.people)} <span style="color:var(--mute);font-weight:400">· ${num(c.visits)} intrări</span>` })), '#5ef2c7');
-  rows($('#g-today'), s.games.today.map((g) => ({ k: g.k, v: g.v })), '#ff5fa2');
-  rows($('#g-30'), s.games.d30.map((g) => ({ k: g.k, v: g.v })), '#8b7bff');
+  rows($('#countries'), s.countries.slice(0, 30).map((c) => ({ k: c.name, v: c.people, now: c.now, label: `${num(c.people)} <span style="color:var(--mute);font-weight:400">· ${num(c.visits)} intrări</span>` })), '#10b981');
+  rows($('#g-today'), s.games.today.map((g) => ({ k: g.k, v: g.v })), '#ef4444');
+  rows($('#g-30'), s.games.d30.map((g) => ({ k: g.k, v: g.v })), '#6366f1');
   const ot = s.opponents.human + s.opponents.ghost + s.opponents.bot || 1;
   rows($('#opp'), [
     { k: 'om live', v: s.opponents.human, label: p((100 * s.opponents.human) / ot) },
     { k: 'fantomă (runde reale înregistrate)', v: s.opponents.ghost, label: p((100 * s.opponents.ghost) / ot) },
     { k: 'bot', v: s.opponents.bot, label: p((100 * s.opponents.bot) / ot) },
-  ], '#ffc56b');
-  rows($('#top-today'), s.top.today.map((t) => ({ k: t.name, v: t.played, label: `${t.played} · ${t.wins}` })), '#5ef2c7');
-  rows($('#top-rating'), s.top.rating.map((t) => ({ k: t.name, v: t.rating, label: num(t.rating) })), '#8b7bff');
+  ], '#f59e0b');
+  rows($('#top-today'), s.top.today.map((t) => ({ k: t.name, v: t.played, label: `${t.played} · ${t.wins}` })), '#10b981');
+  rows($('#top-rating'), s.top.rating.map((t) => ({ k: t.name, v: t.rating, label: num(t.rating) })), '#6366f1');
 
   $('#who').innerHTML = s.online.map((u) => `<span class="chip ${u.status}">${esc(u.name)}${statusTxt[u.status] ? ' · ' + statusTxt[u.status] : ''}${u.premium ? '<b>PRO</b>' : ''}</span>`).join('') || '<span style="color:var(--mute)">Nimeni acum.</span>';
   $('#note').textContent = (s.since ? `Oamenii (IP) se numără de pe ${new Date(s.since).toLocaleDateString('ro-RO')}. ` : '') + 'Se actualizează singur la 5 secunde.';
