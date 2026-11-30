@@ -27,7 +27,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-camera.position.set(0, 0, 5.2);
+camera.position.set(0, 0, 4.6);
 const world = new THREE.Group();
 world.rotation.x = 0.3;
 world.rotation.y = -1.9; // Europe facing us at the start
@@ -102,7 +102,7 @@ async function loadGlobe() {
     world.add(layers.white, layers.halo, layers.red);
     countryStats = d.stats ?? {};
     drawOverlay();
-    $('#dotsN').textContent = `${num(g2.length)} online · ${num(g1.length)} în ultimele 48 h · un punct = un om (IP), pus în țara lui`;
+    $('#dotsN').textContent = 'dă hover pe o țară';
   } catch {}
 }
 
@@ -250,7 +250,10 @@ function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.setViewOffset(w, h, w > 820 ? -w * 0.12 : 0, w > 820 ? 0 : -h * 0.06, w, h);
+  // a full-screen globe: closer on phones so it fills the width
+  // globe diameter = 74% of the shorter side
+  camera.position.z = (R / ((w < 760 ? 0.94 : 0.74) * Math.tan((17.5 * Math.PI) / 180))) * Math.max(1, h / w);
+  camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -410,7 +413,8 @@ function render(s) {
   }
   const modes = Object.entries(s.live.modes).map(([k, v]) => `${v} ${k}`).join(', ');
   $('#livesub').textContent = `${s.live.inDuel} în meci · ${s.live.searching} caută` + (modes ? ` · ${modes}` : '');
-  $('#side').innerHTML = `azi<b>${num(s.today.people)}</b><br>de la început<b>${num(s.ever.people)}</b><br>țări<b>${num(s.ever.countries)}</b><br>meciuri azi<b>${num(s.today.duels)}</b>`;
+  $('#side').innerHTML = [['oameni azi', s.today.people], ['de la început', s.ever.people], ['țări', s.ever.countries], ['meciuri azi', s.today.duels], ['încasat', null]]
+    .map(([k, v]) => `<div class="it"><span>${k}</span><b>${v === null ? money(s.ever.revenue) : num(v)}</b></div>`).join('');
 
   const L = s.days.keys.map((d) => d.slice(8) + '.' + d.slice(5, 7));
   const last = (c) => (i) => (i === L.length - 1 ? '#14151a' : c);
