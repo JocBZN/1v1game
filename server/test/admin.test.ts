@@ -13,6 +13,10 @@ beforeAll(async () => {
   const db = await import('../src/db');
   const g = auth.createGuest();
   db.touchLastSeen(g.id);
+  const v = await import('../src/visitors');
+  v.recordVisit('86.120.1.1');
+  v.recordVisit('86.120.1.1');
+  v.recordVisit('8.8.8.8');
   const { mountAdmin } = await import('../src/admin');
   const app = express();
   mountAdmin(app);
@@ -39,20 +43,22 @@ describe('/admin stats dashboard', () => {
     expect(cookie).not.toContain('admin-test-pass');
     const page = await fetch(base + '/admin', { headers: { cookie } });
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('Live right now');
+    expect(await page.text()).toContain('oameni online acum');
   });
 
   it('renders the page and the JSON with every section', async () => {
     const page = await fetch(base + '/admin', { headers: basic('admin-test-pass') });
     expect(page.status).toBe(200);
     const html = await page.text();
-    expect(html).toContain('Live right now');
-    expect(html).toContain('http-equiv="refresh"');
+    expect(html).toContain('oameni online acum');
+    expect(html).toContain('data-c="RO"');
     const s = (await (await fetch(base + '/admin/stats.json', { headers: basic('admin-test-pass') })).json()) as any;
-    expect(s.today.visitors).toBe(1);
-    expect(s.today.newVisitors).toBe(1);
-    expect(s.today.hours).toHaveLength(24);
-    expect(s.days.length).toBeGreaterThanOrEqual(29);
-    expect(s.live).toHaveProperty('online');
+    expect(s.ever.people).toBe(2);
+    expect(s.ever.visits).toBe(3);
+    expect(s.today.people).toBe(2);
+    expect(s.countries.map((c: any) => c.code).sort()).toEqual(['RO', 'US']);
+    expect(s.days).toHaveLength(30);
+    expect(s.now).toHaveProperty('people');
+    expect((await fetch(base + '/admin/app.js', { headers: basic('admin-test-pass') })).status).toBe(200);
   });
 });

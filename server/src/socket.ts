@@ -2,6 +2,7 @@ import type http from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { authenticate } from './auth';
 import { touchLastSeen, type User } from './db';
+import { clientIp, recordVisit } from './visitors';
 import { GameServer } from './game';
 import { capture, posthogEnabled } from './analytics';
 
@@ -19,6 +20,10 @@ export const liveGameState = () => live?.() ?? null;
 const history: { t: number; n: number }[] = [];
 export const onlineHistory = () => history;
 
+/** Who is connected right now, by IP: distinct people and their countries. */
+let visitorsNow = (): { people: number; countries: Record<string, number> } => ({ people: 0, countries: {} });
+export const liveVisitors = () => visitorsNow();
+
 export function attachSockets(server: http.Server) {
   const io = new Server(server, { cors: { origin: '*' }, // Phones on mobile data lag now and then: don't drop them after 5 s of silence.
     pingInterval: 10_000, pingTimeout: 20_000, perMessageDeflate: false });
@@ -31,6 +36,14 @@ export function attachSockets(server: http.Server) {
    */
   const sockets = new Map<number, Set<Socket>>();
   online = () => sockets.size;
+  const seen = new Map<Socket, { ipHash: string; country: string }>();
+  visitorsNow = () => {
+    const people = new Map<string, string>();
+    for (const v of seen.values()) people.set(v.ipHash, v.country);
+    const countries: Record<string, number> = {};
+    for (const c of people.values()) countries[c] = (countries[c] ?? 0) + 1;
+    return { people: people.size, countries };
+  };
   onlineIds = () => [...sockets.keys()];
   live = () => game.liveState();
   const sample = () => {
@@ -58,6 +71,11 @@ export function attachSockets(server: http.Server) {
     set.add(socket);
     socket.join(`user:${user.id}`);
     touchLastSeen(user.id);
+    try {
+      seen.set(socket, recordVisit(clientIp(socket.handshake.headers, socket.handshake.address)));
+    } catch {
+      /* stats must never break a connection */
+    }
 
     // No duel on the server → tell this tab, so it drops any stale duel screen (e.g. after a restart).
     if (!game.onConnect(user)) socket.emit('duel:none');
@@ -94,6 +112,7 @@ export function attachSockets(server: http.Server) {
     socket.on('duel:forfeit', () => game.forfeit(user));
 
     socket.on('disconnect', () => {
+      seen.delete(socket);
       const s = sockets.get(user.id);
       s?.delete(socket);
       if (s && s.size > 0) return; // another tab of this user is still here

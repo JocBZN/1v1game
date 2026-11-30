@@ -1,172 +1,281 @@
 /**
  * Private stats dashboard at /admin (login form, password = ADMIN_TOKEN; Basic auth also works).
- * Disabled (404) when ADMIN_TOKEN is not set. JSON version at /admin/stats.json.
- * The page reloads itself every 10 s (no inline script, so the CSP stays strict).
- * "Today" means since midnight in Romania (Europe/Bucharest).
+ * People are counted by IP (salted hash, see visitors.ts): "people" = distinct IPs,
+ * "visits" = every connection, reconnects included. The page polls /admin/stats.json every 5 s
+ * through /admin/app.js (a same-origin script, so the CSP stays strict). Days are Romania days.
  */
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import express from 'express';
+import { geoNaturalEarth1, geoPath, geoCentroid } from 'd3-geo';
+import { feature } from 'topojson-client';
+import type { Topology } from 'topojson-specification';
 import { db } from './db';
-import { liveGameState, onlineCount, onlineHistory, onlineUserIds } from './socket';
-import { FREE_DAILY_DUELS, utcDay } from './premium';
+import { liveGameState, liveVisitors, onlineHistory, onlineUserIds } from './socket';
+import { roDay } from './visitors';
+
+const require = createRequire(import.meta.url);
+const isoCountries = require('i18n-iso-countries') as {
+  registerLocale(l: unknown): void;
+  numericToAlpha2(n: string): string | undefined;
+  getName(code: string, lang: string): string | undefined;
+};
+isoCountries.registerLocale(require('i18n-iso-countries/langs/ro.json'));
+const countryName = (c: string) => (c === '??' ? 'Necunoscut' : isoCountries.getName(c, 'ro') ?? c);
 
 const DAY = 86_400_000;
-const TZ = 'Europe/Bucharest';
+const q = <T>(sql: string, ...p: unknown[]) => db.prepare(sql).all(...p) as T[];
+const n = (sql: string, ...p: unknown[]) => ((db.prepare(sql).get(...p) as { n: number | null }).n ?? 0);
 
-function q<T>(sql: string, ...params: unknown[]): T[] {
-  return db.prepare(sql).all(...params) as T[];
+/** Local midnight in Romania as a timestamp. */
+function roMidnight(now: number): number {
+  const day = roDay(now);
+  for (let h = -3; h <= 3; h++) {
+    const t = Date.parse(`${day}T00:00:00Z`) - h * 3_600_000;
+    if (roDay(t) === day && roDay(t - 1) !== day) return t;
+  }
+  return Date.parse(`${day}T00:00:00Z`) - 2 * 3_600_000;
 }
-function one<T>(sql: string, ...params: unknown[]): T {
-  return db.prepare(sql).get(...params) as T;
-}
-
-/** Offset (ms) of Romania from UTC at `t` (handles summer time). */
-function tzOffset(t: number): number {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    .formatToParts(new Date(t))
-    .reduce<Record<string, string>>((a, p) => ((a[p.type] = p.value), a), {});
-  const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
-  return asUtc - Math.floor(t / 1000) * 1000;
-}
-/** Local (Romania) day key and the timestamp of local midnight. */
-const localDay = (t: number) => new Date(t + tzOffset(t)).toISOString().slice(0, 10);
-function localMidnight(t: number): number {
-  const off = tzOffset(t);
-  const d = new Date(t + off);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - off;
-}
-const localHour = (t: number) => new Date(t + tzOffset(t)).getUTCHours();
 
 export function computeStats(now = Date.now()) {
-  const since30 = localMidnight(now) - 29 * DAY;
-  const today = localMidnight(now);
+  const today = roDay(now);
+  const midnight = roMidnight(now);
+  const live = liveGameState();
+  const visitorsNow = liveVisitors();
 
-  // ---------------- live
-  const ids = onlineUserIds();
-  const state = liveGameState();
-  const onlineRows = ids.length
-    ? q<{ id: number; nickname: string; is_guest: number; premium: number; rating: number | null }>(
-        `SELECT u.id, u.nickname, u.is_guest, u.premium, r.rating FROM users u
-         LEFT JOIN ratings r ON r.user_id = u.id AND r.track = 'general'
-         WHERE u.id IN (${ids.slice(0, 200).map(() => '?').join(',')})`,
-        ...ids.slice(0, 200),
+  const ids = onlineUserIds().slice(0, 200);
+  const status = { duel: 0, searching: 1, room: 2, home: 3 } as const;
+  const online = ids.length
+    ? q<{ id: number; nickname: string; is_guest: number; premium: number }>(
+        `SELECT id, nickname, is_guest, premium FROM users WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids,
       )
+        .map((u) => ({ name: u.nickname, guest: !!u.is_guest, premium: !!u.premium, status: live?.status(u.id) ?? 'home' }))
+        .sort((a, b) => status[a.status] - status[b.status] || a.name.localeCompare(b.name))
     : [];
-  const order = { duel: 0, searching: 1, room: 2, home: 3 } as const;
-  const onlineList = onlineRows
-    .map((u) => ({
-      nickname: u.nickname, guest: !!u.is_guest, premium: !!u.premium,
-      rating: u.rating === null ? null : Math.round(u.rating), status: state?.status(u.id) ?? 'home',
-    }))
-    .sort((a, b) => order[a.status] - order[b.status] || a.nickname.localeCompare(b.nickname));
-  const hist = onlineHistory();
-  const peak24 = hist.reduce((m, h) => Math.max(m, h.n), 0);
 
-  // ---------------- today
-  const n = (sql: string, ...p: unknown[]) => one<{ n: number }>(sql, ...p).n ?? 0;
-  const visitors = n('SELECT COUNT(*) AS n FROM users WHERE last_seen >= ?', today);
-  const newVisitors = n('SELECT COUNT(*) AS n FROM users WHERE created_at >= ?', today);
-  const returning = n('SELECT COUNT(*) AS n FROM users WHERE last_seen >= ? AND created_at < ?', today, today);
-  const playersToday = n(
-    `SELECT COUNT(DISTINCT p.user_id) AS n FROM duel_players p JOIN duels d ON d.id = p.duel_id WHERE p.kind = 'human' AND d.created_at >= ?`, today);
-  const duelsToday = n('SELECT COUNT(*) AS n FROM duels WHERE created_at >= ?', today);
-  const accountsToday = n('SELECT COUNT(*) AS n FROM users WHERE is_guest = 0 AND created_at >= ?', today);
-  const premiumToday = one<{ n: number; cents: number | null }>(
-    "SELECT COUNT(*) AS n, SUM(total_cents) AS cents FROM purchases WHERE status = 'paid' AND created_at >= ?", today);
-  const limitHits = n('SELECT COUNT(*) AS n FROM daily_duels WHERE day = ? AND n >= ?', utcDay(now), FREE_DAILY_DUELS);
-  const gamesToday = q<{ domain: string; n: number }>(
-    'SELECT value AS domain, COUNT(*) AS n FROM duels, json_each(duels.domains) WHERE duels.created_at >= ? GROUP BY value ORDER BY n DESC', today);
-  const hours = Array.from({ length: 24 }, (_, h) => ({ h, duels: 0 }));
-  for (const r of q<{ created_at: number }>('SELECT created_at FROM duels WHERE created_at >= ?', today)) hours[localHour(r.created_at)].duels++;
-  const topToday = q<{ nickname: string; wins: number; played: number }>(
-    `SELECT u.nickname, SUM(p.result = 'W') AS wins, COUNT(*) AS played
-     FROM duel_players p JOIN duels d ON d.id = p.duel_id JOIN users u ON u.id = p.user_id
-     WHERE p.kind = 'human' AND d.created_at >= ? GROUP BY p.user_id ORDER BY played DESC, wins DESC LIMIT 10`, today);
+  const countries = q<{ country: string; people: number }>(
+    'SELECT country, COUNT(*) AS people FROM visitors GROUP BY country ORDER BY people DESC',
+  ).map((c) => ({ code: c.country, name: countryName(c.country), people: c.people, now: visitorsNow.countries[c.country] ?? 0 }));
 
-  // ---------------- totals
-  const totals = one<{ users: number; registered: number; guests: number; duels: number; rounds: number; premium: number }>(`
-    SELECT (SELECT COUNT(*) FROM users) AS users,
-           (SELECT COUNT(*) FROM users WHERE is_guest = 0) AS registered,
-           (SELECT COUNT(*) FROM users WHERE is_guest = 1) AS guests,
-           (SELECT COUNT(*) FROM duels) AS duels,
-           (SELECT COUNT(*) FROM round_recordings) AS rounds,
-           (SELECT COUNT(*) FROM users WHERE premium = 1) AS premium`);
-  const revenueCents = n("SELECT SUM(total_cents) AS n FROM purchases WHERE status = 'paid'");
-  const refunds = n("SELECT COUNT(*) AS n FROM purchases WHERE status = 'refunded'");
-  const forfeits = n('SELECT COUNT(*) AS n FROM duels WHERE forfeit = 1');
-  const neverPlayed = n('SELECT COUNT(*) AS n FROM users u WHERE NOT EXISTS (SELECT 1 FROM duel_players p WHERE p.user_id = u.id)');
-  const avgDuels = one<{ v: number | null }>(
-    `SELECT AVG(c) AS v FROM (SELECT COUNT(*) AS c FROM duel_players WHERE kind = 'human' GROUP BY user_id)`).v;
-  const activeSince = (ts: number) =>
-    n(`SELECT COUNT(DISTINCT p.user_id) AS n FROM duel_players p JOIN duels d ON d.id = p.duel_id WHERE p.kind = 'human' AND d.created_at >= ?`, ts);
-  const seenSince = (ts: number) => n('SELECT COUNT(*) AS n FROM users WHERE last_seen >= ?', ts);
-
-  // Opponent mix: what each human played against.
-  const mix = q<{ kind: string; n: number }>(`
-    SELECT o.kind AS kind, COUNT(*) AS n
-    FROM duel_players me JOIN duel_players o ON o.duel_id = me.duel_id AND o.slot <> me.slot
-    WHERE me.kind = 'human' GROUP BY o.kind`);
-
-  // ---------------- per day, last 30 days (Romania days)
-  const days: Record<string, { newPlayers: number; duels: number; active: number; revenue: number }> = {};
-  for (let t = since30; t <= now; t += DAY) days[localDay(t + 3_600_000)] = { newPlayers: 0, duels: 0, active: 0, revenue: 0 };
-  for (const r of q<{ created_at: number }>('SELECT created_at FROM users WHERE created_at >= ?', since30)) {
-    const k = localDay(r.created_at);
-    if (days[k]) days[k].newPlayers++;
+  const days: { day: string; people: number }[] = [];
+  const perDay = new Map(q<{ day: string; people: number }>(
+    'SELECT day, COUNT(*) AS people FROM visitor_days WHERE day >= ? GROUP BY day', roDay(now - 29 * DAY),
+  ).map((r) => [r.day, r.people]));
+  for (let i = 29; i >= 0; i--) {
+    const d = roDay(now - i * DAY);
+    if (!days.some((x) => x.day === d)) days.push({ day: d, people: perDay.get(d) ?? 0 });
   }
-  for (const r of q<{ created_at: number }>('SELECT created_at FROM duels WHERE created_at >= ?', since30)) {
-    const k = localDay(r.created_at);
-    if (days[k]) days[k].duels++;
-  }
-  for (const r of q<{ created_at: number; total_cents: number | null }>("SELECT created_at, total_cents FROM purchases WHERE status = 'paid' AND created_at >= ?", since30)) {
-    const k = localDay(r.created_at);
-    if (days[k]) days[k].revenue += (r.total_cents ?? 0) / 100;
-  }
-  const activeByDay = new Map<string, Set<number>>();
-  for (const r of q<{ user_id: number; created_at: number }>(
-    `SELECT p.user_id, d.created_at FROM duel_players p JOIN duels d ON d.id = p.duel_id WHERE p.kind = 'human' AND d.created_at >= ?`, since30)) {
-    const k = localDay(r.created_at);
-    if (!activeByDay.has(k)) activeByDay.set(k, new Set());
-    activeByDay.get(k)!.add(r.user_id);
-  }
-  for (const [k, s] of activeByDay) if (days[k]) days[k].active = s.size;
-
-  const topics = q<{ domain: string; n: number }>(
-    'SELECT value AS domain, COUNT(*) AS n FROM duels, json_each(duels.domains) WHERE duels.created_at >= ? GROUP BY value ORDER BY n DESC', since30);
-
-  // Retention: of players who started at least N days ago, how many played again N+ days later.
-  const retention = (d: number) => {
-    const r = one<{ cohort: number; back: number }>(
-      `SELECT COUNT(*) AS cohort,
-              SUM(EXISTS (SELECT 1 FROM duel_players p JOIN duels x ON x.id = p.duel_id
-                          WHERE p.user_id = u.id AND x.created_at >= u.created_at + ?)) AS back
-       FROM users u WHERE u.created_at <= ?`, d * DAY, now - d * DAY);
-    return { cohort: r.cohort, returned: r.back ?? 0, pct: r.cohort ? Math.round((100 * (r.back ?? 0)) / r.cohort) : null };
-  };
 
   return {
-    generatedAt: new Date(now).toISOString(),
-    live: {
-      online: onlineCount(), duels: state?.duels ?? 0, playersInDuels: state?.playersInDuels ?? 0, searching: state?.searching ?? 0,
-      modes: state?.modes ?? {}, peak24, users: onlineList,
-      history: hist.map((h) => ({ t: h.t, n: h.n })),
+    at: now,
+    now: {
+      people: visitorsNow.people,
+      tabs: online.length,
+      inDuel: live?.playersInDuels ?? 0,
+      searching: live?.searching ?? 0,
+      duels: live?.duels ?? 0,
     },
     today: {
-      visitors, newVisitors, returning, players: playersToday, duels: duelsToday, accounts: accountsToday,
-      premium: premiumToday.n ?? 0, revenue: (premiumToday.cents ?? 0) / 100, limitHits,
-      games: Object.fromEntries(gamesToday.map((g) => [g.domain, g.n])), hours, top: topToday,
+      people: n('SELECT COUNT(*) AS n FROM visitor_days WHERE day = ?', today),
+      newPeople: n('SELECT COUNT(*) AS n FROM visitors WHERE first_seen >= ?', midnight),
+      visits: n('SELECT SUM(visits) AS n FROM visitor_days WHERE day = ?', today),
+      duels: n('SELECT COUNT(*) AS n FROM duels WHERE created_at >= ?', midnight),
+      players: n(`SELECT COUNT(DISTINCT p.user_id) AS n FROM duel_players p JOIN duels d ON d.id = p.duel_id WHERE p.kind = 'human' AND d.created_at >= ?`, midnight),
     },
-    totals: {
-      ...totals, revenue: revenueCents / 100, refunds, forfeits, neverPlayed,
-      avgDuelsPerPlayer: avgDuels ? Math.round(avgDuels * 10) / 10 : 0,
+    ever: {
+      people: n('SELECT COUNT(*) AS n FROM visitors'),
+      visits: n('SELECT SUM(visits) AS n FROM visitors'),
+      countries: countries.filter((c) => c.code !== '??').length,
+      accounts: n('SELECT COUNT(*) AS n FROM users WHERE is_guest = 0'),
+      duels: n('SELECT COUNT(*) AS n FROM duels'),
+      premium: n('SELECT COUNT(*) AS n FROM users WHERE premium = 1'),
+      revenue: n("SELECT SUM(total_cents) AS n FROM purchases WHERE status = 'paid'") / 100,
+      since: n('SELECT MIN(first_seen) AS n FROM visitors') || null,
     },
-    active: { dau: activeSince(now - DAY), wau: activeSince(now - 7 * DAY), mau: activeSince(now - 30 * DAY), seen7: seenSince(now - 7 * DAY), seen30: seenSince(now - 30 * DAY) },
-    retention: { d1: retention(1), d7: retention(7), d30: retention(30) },
-    opponents: Object.fromEntries(mix.map((m) => [m.kind, m.n])),
-    topics: Object.fromEntries(topics.map((t) => [t.domain, t.n])),
-    days: Object.entries(days).map(([day, v]) => ({ day, ...v })),
+    countries,
+    days,
+    history: onlineHistory().slice(-24 * 60).map((h) => h.n),
+    online,
   };
 }
+
+// ---------------------------------------------------------------- world map (built once)
+let mapSvg: string | null = null;
+function worldMap(): string {
+  if (mapSvg) return mapSvg;
+  const topo = require('world-atlas/countries-110m.json') as Topology;
+  const fc = feature(topo, topo.objects.countries) as unknown as GeoJSON.FeatureCollection;
+  fc.features = fc.features.filter((f) => f.id !== '010'); // no Antarctica
+  const proj = geoNaturalEarth1().fitSize([960, 470], fc);
+  const path = geoPath(proj);
+  const parts: string[] = [];
+  const dots: string[] = [];
+  for (const f of fc.features) {
+    const code = isoCountries.numericToAlpha2(String(f.id ?? '')) ?? '';
+    const d = path(f);
+    if (!d) continue;
+    parts.push(`<path data-c="${code}" d="${d.replace(/(\.\d)\d+/g, '$1')}"><title>${countryName(code || '??')}</title></path>`);
+    const [x, y] = proj(geoCentroid(f)) ?? [0, 0];
+    if (code) dots.push(`<circle class="ping" data-p="${code}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/>`);
+  }
+  mapSvg = `<svg class="map" viewBox="0 0 960 470" role="img" aria-label="Harta vizitatorilor">${parts.join('')}${dots.join('')}</svg>`;
+  return mapSvg;
+}
+
+// ---------------------------------------------------------------- page
+const CSS = `
+:root{--ink:#46425e;--teal:#15788c;--aqua:#00b9be;--cream:#ffeecc;--peach:#ffb0a3;--coral:#ff6973;--mute:#8c88a0}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:980px;margin:0 auto;padding:40px 20px 64px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:36px}
+.brand{font-weight:800;letter-spacing:-.02em}.clock{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.hero{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:44px}
+.hero .big{font-size:clamp(72px,16vw,132px);font-weight:800;line-height:.85;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.hero .cap{padding-bottom:10px}.hero .cap b{display:block;font-size:18px}.hero .cap span{color:var(--mute);font-size:14px}
+.live{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--coral);margin-right:8px;animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,105,115,.55)}100%{box-shadow:0 0 0 12px rgba(255,105,115,0)}}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--mute);margin:0 0 14px}
+.row{display:grid;grid-template-columns:repeat(2,1fr);gap:28px 20px;margin-bottom:48px}@media(min-width:720px){.row{grid-template-columns:repeat(4,1fr)}.row.six{grid-template-columns:repeat(3,1fr)}}
+.stat .v{font-size:34px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.stat .k{color:var(--mute);font-size:13px;margin-top:6px}
+.fade{opacity:0;transform:translateY(10px);animation:in .7s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes in{to{opacity:1;transform:none}}
+.map{width:100%;height:auto;display:block}.map path{fill:#f3dfb8;stroke:var(--cream);stroke-width:.6;transition:fill .8s}
+.map path:hover{fill:var(--peach)}
+.map .ping{fill:var(--coral);opacity:0;transform-box:fill-box;transform-origin:center}
+.map .ping.on{opacity:1;animation:ping 1.8s infinite}
+@keyframes ping{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.6);opacity:0}}
+.mapwrap{margin:0 -8px 18px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 24px;margin-bottom:48px}
+.li{display:flex;align-items:center;gap:10px;font-size:14px;padding:6px 0;border-bottom:1px solid #f0dcb4}
+.li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.li .ct{font-weight:700;font-variant-numeric:tabular-nums}
+.li .now{color:var(--coral);font-size:12px;font-weight:700}
+.bars{display:flex;align-items:flex-end;gap:4px;height:90px;margin-bottom:6px}
+.bars i{flex:1;background:var(--aqua);border-radius:4px 4px 2px 2px;min-height:2px;transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.8,.2,1) backwards;transition:height .6s}
+.bars i:last-child{background:var(--teal)}
+@keyframes grow{from{transform:scaleY(0)}}
+.axis{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin-bottom:48px}
+.spark{width:100%;height:70px;display:block;margin-bottom:48px}
+.who{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:48px}
+.chip{border-radius:99px;padding:6px 12px;font-size:13px;background:#fff6e2;animation:in .5s forwards;opacity:0}
+.chip.duel{background:var(--coral);color:#fff}.chip.searching{background:var(--peach)}.chip.room{background:#cdeeee}
+.chip b{font-size:10px;margin-left:6px;opacity:.8}
+.muted{color:var(--mute);font-size:14px}
+.split{display:grid;grid-template-columns:1fr;gap:0 40px}@media(min-width:820px){.split{grid-template-columns:1fr 1fr}}
+`;
+
+function page(): string {
+  return `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>1v1game · statistici</title><style>${CSS}</style></head><body><main>
+<div class="top fade"><div class="brand">1v1game</div><div class="clock" id="clock"></div></div>
+
+<section class="hero fade"><div class="big" data-k="now.people">0</div>
+<div class="cap"><b><span class="live"></span>oameni online acum</b><span id="nowsub"></span></div></section>
+
+<p class="label fade">Azi</p>
+<div class="row fade" style="animation-delay:.08s">
+<div class="stat"><div class="v" data-k="today.people">0</div><div class="k">oameni diferiți</div></div>
+<div class="stat"><div class="v" data-k="today.newPeople">0</div><div class="k">noi azi</div></div>
+<div class="stat"><div class="v" data-k="today.visits">0</div><div class="k">intrări (cu reconectări)</div></div>
+<div class="stat"><div class="v" data-k="today.duels">0</div><div class="k">meciuri</div></div>
+</div>
+
+<p class="label fade">De la început</p>
+<div class="row six fade" style="animation-delay:.16s">
+<div class="stat"><div class="v" data-k="ever.people">0</div><div class="k">oameni diferiți (IP)</div></div>
+<div class="stat"><div class="v" data-k="ever.visits">0</div><div class="k">intrări în total</div></div>
+<div class="stat"><div class="v" data-k="ever.countries">0</div><div class="k">țări</div></div>
+<div class="stat"><div class="v" data-k="ever.duels">0</div><div class="k">meciuri</div></div>
+<div class="stat"><div class="v" data-k="ever.accounts">0</div><div class="k">conturi</div></div>
+<div class="stat"><div class="v" data-k="ever.revenue" data-money="1">0</div><div class="k" id="premsub">Premium</div></div>
+</div>
+
+<p class="label fade">Hartă</p>
+<div class="mapwrap fade" style="animation-delay:.24s">${worldMap()}</div>
+<div class="list" id="countries"></div>
+
+<div class="split">
+<div><p class="label">Oameni pe zi · 30 de zile</p><div class="bars" id="days"></div><div class="axis"><span id="d0"></span><span>azi</span></div></div>
+<div><p class="label">Online · ultimele 24 h</p><svg class="spark" id="spark" viewBox="0 0 300 70" preserveAspectRatio="none"></svg></div>
+</div>
+
+<p class="label">Cine e pe site acum</p><div class="who" id="who"></div>
+<p class="muted" id="since"></p>
+</main><script src="/admin/app.js"></script></body></html>`;
+}
+
+/** Same-origin script: polls the stats and animates the changes. */
+const APP_JS = `(() => {
+const $ = (s) => document.querySelector(s);
+const fmt = (v, money) => money ? '$' + v.toFixed(2) : Math.round(v).toLocaleString('ro-RO');
+const get = (o, p) => p.split('.').reduce((a, k) => a == null ? a : a[k], o);
+const shown = new Map();
+function tween(el, to) {
+  const money = !!el.dataset.money;
+  const from = shown.get(el) ?? 0;
+  shown.set(el, to);
+  if (from === to) { el.textContent = fmt(to, money); return; }
+  const t0 = performance.now(), dur = 900;
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(from + (to - from) * e, money);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const statusTxt = { duel: 'în meci', searching: 'caută', room: 'cameră', home: '' };
+let first = true;
+function render(s) {
+  document.querySelectorAll('[data-k]').forEach((el) => tween(el, Number(get(s, el.dataset.k)) || 0));
+  $('#nowsub').textContent = s.now.inDuel + ' în meci · ' + s.now.searching + ' caută · ' + s.now.duels + ' meciuri în curs';
+  $('#premsub').textContent = 'încasat · ' + s.ever.premium + ' Premium';
+  // map: shade by people ever, ping where someone is online now
+  const max = Math.max(1, ...s.countries.map((c) => c.people));
+  const by = new Map(s.countries.map((c) => [c.code, c]));
+  document.querySelectorAll('.map path').forEach((p) => {
+    const c = by.get(p.dataset.c);
+    if (!c) { p.style.fill = ''; return; }
+    const k = 0.25 + 0.75 * Math.sqrt(c.people / max);
+    p.style.fill = 'rgba(21,120,140,' + k.toFixed(2) + ')';
+    p.querySelector('title').textContent = c.name + ': ' + c.people + (c.now ? ' (' + c.now + ' acum)' : '');
+  });
+  document.querySelectorAll('.map .ping').forEach((d) => d.classList.toggle('on', !!(by.get(d.dataset.p)?.now)));
+  $('#countries').innerHTML = s.countries.slice(0, 24).map((c) =>
+    '<div class="li"><span class="nm">' + esc(c.name) + '</span>' + (c.now ? '<span class="now">' + c.now + ' acum</span>' : '') + '<span class="ct">' + c.people + '</span></div>').join('')
+    || '<div class="muted">Încă nu sunt date: se adună de la primul vizitator.</div>';
+  // days
+  const dm = Math.max(1, ...s.days.map((d) => d.people));
+  const bars = $('#days');
+  if (first || bars.children.length !== s.days.length) {
+    bars.innerHTML = s.days.map((d, i) => '<i style="animation-delay:' + (i * 18) + 'ms" title="' + d.day + ': ' + d.people + '"></i>').join('');
+  }
+  [...bars.children].forEach((b, i) => { b.style.height = Math.max(2, (s.days[i].people / dm) * 100) + '%'; b.title = s.days[i].day + ': ' + s.days[i].people; });
+  $('#d0').textContent = s.days[0]?.day.slice(5) ?? '';
+  // 24 h sparkline
+  const h = s.history;
+  if (h.length > 1) {
+    const hm = Math.max(1, ...h);
+    const pts = h.map((v, i) => (i / (h.length - 1) * 300).toFixed(1) + ',' + (66 - v / hm * 60).toFixed(1)).join(' ');
+    $('#spark').innerHTML = '<polygon points="0,70 ' + pts + ' 300,70" fill="#00b9be" fill-opacity=".18"/><polyline points="' + pts + '" fill="none" stroke="#15788c" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+  } else $('#spark').innerHTML = '<text x="0" y="40" font-size="12" fill="#8c88a0">Se adună (un punct pe minut)…</text>';
+  // who is online
+  $('#who').innerHTML = s.online.map((u, i) => '<span class="chip ' + u.status + '" style="animation-delay:' + (first ? i * 25 : 0) + 'ms">' + esc(u.name) +
+    (statusTxt[u.status] ? ' · ' + statusTxt[u.status] : '') + (u.premium ? '<b>PRO</b>' : '') + '</span>').join('') || '<span class="muted">Nimeni acum.</span>';
+  $('#since').textContent = s.ever.since ? 'Oamenii (IP) se numără de pe ' + new Date(s.ever.since).toLocaleDateString('ro-RO') + '.' : '';
+  first = false;
+}
+async function load() {
+  try {
+    const r = await fetch('/admin/stats.json', { cache: 'no-store' });
+    if (r.status === 401) return location.reload();
+    render(await r.json());
+  } catch {}
+}
+setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString('ro-RO'); }, 1000);
+load();
+setInterval(load, 5000);
+})();`;
 
 const sha = (v: string) => crypto.createHash('sha256').update(v).digest();
 /** Cookie value: a hash of the token, so the token itself never sits in the browser. */
@@ -211,99 +320,6 @@ function guard(req: express.Request, res: express.Response, next: express.NextFu
   next();
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-
-/** Bar chart (SVG). */
-function bars(rows: { label: string; v: number }[], color: string, fmt = (v: number) => String(v)): string {
-  const max = Math.max(1, ...rows.map((r) => r.v));
-  const w = 600;
-  const h = 110;
-  const bw = w / Math.max(1, rows.length);
-  return `<svg viewBox="0 0 ${w} ${h + 18}" width="100%" role="img">${rows
-    .map((r, i) => {
-      const bh = Math.max(r.v > 0 ? 3 : 0, Math.round((r.v / max) * h));
-      return `<rect x="${i * bw + 2}" y="${h - bh}" width="${Math.max(1, bw - 4)}" height="${bh}" rx="3" fill="${color}"><title>${esc(r.label)}: ${fmt(r.v)}</title></rect>`;
-    })
-    .join('')}<text x="0" y="${h + 14}" font-size="11" fill="#7b7790">${esc(rows[0]?.label ?? '')}</text><text x="${w}" y="${h + 14}" font-size="11" fill="#7b7790" text-anchor="end">${esc(rows.at(-1)?.label ?? '')}</text></svg>`;
-}
-
-/** Line chart of players online over the last 24 h. */
-function line(points: { t: number; n: number }[]): string {
-  if (points.length < 2) return '<div class="muted">Collecting data (one point a minute since the last deploy)…</div>';
-  const w = 600;
-  const h = 110;
-  const t0 = points[0].t;
-  const t1 = points.at(-1)!.t;
-  const max = Math.max(1, ...points.map((p) => p.n));
-  const xy = points.map((p) => `${((p.t - t0) / Math.max(1, t1 - t0)) * w},${h - (p.n / max) * h}`);
-  const hhmm = (t: number) => new Date(t + tzOffset(t)).toISOString().slice(11, 16);
-  return `<svg viewBox="0 0 ${w} ${h + 18}" width="100%" role="img">
-<polygon points="0,${h} ${xy.join(' ')} ${w},${h}" fill="#00b9be" fill-opacity=".18"/>
-<polyline points="${xy.join(' ')}" fill="none" stroke="#15788c" stroke-width="2.5" stroke-linejoin="round"/>
-<text x="0" y="${h + 14}" font-size="11" fill="#7b7790">${hhmm(t0)}</text><text x="${w}" y="${h + 14}" font-size="11" fill="#7b7790" text-anchor="end">${hhmm(t1)} · max ${max}</text></svg>`;
-}
-
-function page(s: ReturnType<typeof computeStats>): string {
-  const tile = (label: string, value: string | number, sub = '', accent = '') =>
-    `<div class="t${accent ? ' ' + accent : ''}"><div class="l">${label}</div><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
-  const pct = (r: { pct: number | null }) => (r.pct === null ? '—' : `${r.pct}%`);
-  const money = (v: number) => `$${v.toFixed(2)}`;
-  const opp = s.opponents as Record<string, number>;
-  const oppTotal = Object.values(opp).reduce((a, b) => a + b, 0) || 1;
-  const list = (obj: Record<string, number>, color: string) => {
-    const entries = Object.entries(obj);
-    if (!entries.length) return '<div class="muted">Nothing yet.</div>';
-    const max = Math.max(1, ...entries.map(([, v]) => v));
-    return entries.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><div class="bar" style="width:${Math.round((v / max) * 60)}%;background:${color}"></div><span class="muted">${v}</span></div>`).join('');
-  };
-  const statusLabel = { duel: 'in a duel', searching: 'searching', room: 'friend room', home: 'on the site' } as const;
-  const users = s.live.users
-    .map((u) => `<tr><td>${esc(u.nickname)}${u.premium ? ' <b class="pro">PRO</b>' : ''}</td><td>${u.guest ? 'guest' : 'account'}</td><td>${u.rating ?? '—'}</td><td><span class="st ${u.status}">${statusLabel[u.status]}</span></td></tr>`)
-    .join('');
-  const modes = Object.entries(s.live.modes).map(([k, v]) => `${v} ${k}`).join(' · ') || 'none';
-  const t = s.today;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="10"><meta name="robots" content="noindex"><title>1v1game · live stats</title>
-<style>body{margin:0;background:#ffeecc;color:#46425e;font:15px/1.5 Inter,system-ui,sans-serif}main{max-width:1000px;margin:0 auto;padding:24px 16px 48px}
-h1{font-size:26px;letter-spacing:-.02em;margin:0}h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:#7b7790;margin:28px 0 10px}
-.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.t,.c{background:#fff8e6;border-radius:20px;padding:14px;box-shadow:0 10px 30px -22px rgba(70,66,94,.5)}
-.t.hot{background:#15788c;color:#ffeecc}.t.hot .l,.t.hot .s{color:#d2f0ef}.t.money{background:#46425e;color:#ffeecc}.t.money .l,.t.money .s{color:#c9c5d8}
-.l{font-size:12px;color:#7b7790}.v{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1}.s{font-size:12px;color:#7b7790}
-.row{display:flex;align-items:center;gap:10px;margin:6px 0}.row span:first-child{width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar{height:9px;border-radius:5px}
-.two{display:grid;grid-template-columns:1fr;gap:10px}@media(min-width:760px){.two{grid-template-columns:1fr 1fr}}
-table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 8px;border-top:1px solid #ecd9b4}tr:first-child td{border-top:0}
-.st{border-radius:99px;padding:2px 8px;font-size:12px;font-weight:600}.st.duel{background:#ff6973;color:#fff}.st.searching{background:#ffb0a3}.st.room{background:#d2f0ef}.st.home{background:#ecd9b4}
-.pro{background:#46425e;color:#ffeecc;border-radius:99px;padding:1px 6px;font-size:10px}.muted{color:#7b7790;font-size:13px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#00b9be;margin-right:6px;box-shadow:0 0 0 4px rgba(0,185,190,.25)}</style></head><body><main>
-<h1><span class="dot"></span>1v1game · live stats</h1><div class="muted">Updated ${esc(s.generatedAt.slice(11, 19))} UTC · refreshes every 10 s · "today" = since midnight in Romania</div>
-
-<h2>Live right now</h2><div class="g">
-${tile('Online now', s.live.online, `peak 24 h: ${s.live.peak24}`, 'hot')}${tile('In a duel', s.live.playersInDuels, `${s.live.duels} duels: ${esc(modes)}`)}${tile('Searching', s.live.searching)}${tile('On the site', Math.max(0, s.live.online - s.live.playersInDuels - s.live.searching))}</div>
-<div class="two" style="margin-top:10px"><div class="c"><div class="l" style="margin-bottom:6px">Players online, last 24 h</div>${line(s.live.history)}</div>
-<div class="c" style="max-height:260px;overflow:auto"><div class="l" style="margin-bottom:6px">Who is online</div>${users ? `<table>${users}</table>` : '<div class="muted">Nobody right now.</div>'}</div></div>
-
-<h2>Today</h2><div class="g">
-${tile('Visitors', t.visitors, `${t.newVisitors} new · ${t.returning} returning`, 'hot')}${tile('Players', t.players, 'played at least one duel')}${tile('Duels', t.duels)}${tile('New accounts', t.accounts)}${tile('Premium sold', t.premium, money(t.revenue), 'money')}${tile('Hit the daily limit', t.limitHits, `used all ${FREE_DAILY_DUELS} free duels`)}</div>
-<div class="two" style="margin-top:10px"><div class="c"><div class="l" style="margin-bottom:6px">Duels per hour (Romania time)</div>${bars(t.hours.map((h) => ({ label: `${String(h.h).padStart(2, '0')}:00`, v: h.duels })), '#ff6973')}</div>
-<div class="c"><div class="l" style="margin-bottom:6px">Games played today</div>${list(t.games, '#ffb0a3')}</div></div>
-<div class="c" style="margin-top:10px"><div class="l" style="margin-bottom:6px">Most active players today</div>${t.top.length ? `<table>${t.top.map((p) => `<tr><td>${esc(p.nickname)}</td><td>${p.played} duels</td><td>${p.wins} wins</td></tr>`).join('')}</table>` : '<div class="muted">No duels yet today.</div>'}</div>
-
-<h2>Players</h2><div class="g">
-${tile('Played today', s.active.dau)}${tile('Played 7 days', s.active.wau, `visited: ${s.active.seen7}`)}${tile('Played 30 days', s.active.mau, `visited: ${s.active.seen30}`)}${tile('Day 1 return', pct(s.retention.d1), `${s.retention.d1.returned} of ${s.retention.d1.cohort}`)}${tile('Day 7 return', pct(s.retention.d7), `${s.retention.d7.returned} of ${s.retention.d7.cohort}`)}${tile('Day 30 return', pct(s.retention.d30), `${s.retention.d30.returned} of ${s.retention.d30.cohort}`)}</div>
-
-<h2>All time</h2><div class="g">
-${tile('Players', s.totals.users)}${tile('Accounts', s.totals.registered, `${s.totals.users ? Math.round((100 * s.totals.registered) / s.totals.users) : 0}% of players`)}${tile('Premium', s.totals.premium, `${money(s.totals.revenue)} · ${s.totals.refunds} refunds`, 'money')}${tile('Duels', s.totals.duels)}${tile('Rounds recorded', s.totals.rounds)}${tile('Duels per player', s.totals.avgDuelsPerPlayer)}${tile('Never played', s.totals.neverPlayed)}${tile('Forfeits', s.totals.forfeits)}</div>
-
-<h2>Last 30 days</h2><div class="two">
-<div class="c"><div class="l" style="margin-bottom:6px">Players per day</div>${bars(s.days.map((d) => ({ label: d.day, v: d.active })), '#00b9be')}</div>
-<div class="c"><div class="l" style="margin-bottom:6px">New players per day</div>${bars(s.days.map((d) => ({ label: d.day, v: d.newPlayers })), '#15788c')}</div>
-<div class="c"><div class="l" style="margin-bottom:6px">Duels per day</div>${bars(s.days.map((d) => ({ label: d.day, v: d.duels })), '#ff6973')}</div>
-<div class="c"><div class="l" style="margin-bottom:6px">Premium revenue per day</div>${bars(s.days.map((d) => ({ label: d.day, v: d.revenue })), '#46425e', money)}</div>
-<div class="c"><div class="l" style="margin-bottom:6px">Games played (30 days)</div>${list(s.topics as Record<string, number>, '#ffb0a3')}</div>
-<div class="c"><div class="l" style="margin-bottom:6px">Opponents</div>${['human', 'ghost', 'bot'].map((k) => `<div class="row"><span>${k}</span><div class="bar" style="width:${Math.round(((opp[k] ?? 0) / oppTotal) * 60)}%;background:#15788c"></div><span class="muted">${opp[k] ?? 0}</span></div>`).join('')}</div>
-</div>
-<p class="muted">Raw data: <a href="/admin/stats.json">/admin/stats.json</a></p>
-</main></body></html>`;
-}
 
 export function mountAdmin(app: express.Express) {
   app.post('/admin/login', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
@@ -314,6 +330,7 @@ export function mountAdmin(app: express.Express) {
     res.cookie(COOKIE, sessionValue(token), { httpOnly: true, secure: req.secure, sameSite: 'strict', path: '/admin', maxAge: 90 * 86_400_000 });
     res.redirect(303, '/admin');
   });
-  app.get('/admin', guard, (_req, res) => res.type('html').send(page(computeStats())));
+  app.get('/admin', guard, (_req, res) => res.type('html').send(page()));
+  app.get('/admin/app.js', guard, (_req, res) => res.type('application/javascript').send(APP_JS));
   app.get('/admin/stats.json', guard, (_req, res) => res.json(computeStats()));
 }
