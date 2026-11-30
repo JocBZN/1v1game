@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Me } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { cn } from '../lib/cn';
@@ -21,15 +21,29 @@ function loadAdSense(client: string) {
   document.head.appendChild(s);
 }
 
-export function AdSlot({ me, where, className }: { me: Me; where: 'home' | 'result'; className?: string }) {
+/** The phone and PC layouts both exist in the page (one hidden by CSS): only the visible one gets an ad. */
+function useLayout(): 'phone' | 'pc' {
+  const q = '(min-width: 1024px)';
+  const [pc, setPc] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setPc(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return pc ? 'pc' : 'phone';
+}
+
+export function AdSlot({ me, where, layout, className }: { me: Me; where: 'home' | 'result'; layout: 'phone' | 'pc'; className?: string }) {
+  const current = useLayout();
   const cfg = useConfig();
   const ref = useRef<HTMLModElement>(null);
   const client = cfg?.ads?.client;
   const slot = cfg?.ads?.slots[where];
-  const show = !!client && !!slot && !me.user.premium;
+  const show = !!client && !!slot && !me.user.premium && current === layout;
 
   useEffect(() => {
-    if (!show || !ref.current || ref.current.dataset.adsbygoogleStatus) return;
+    if (!show || !ref.current || ref.current.dataset.adsbygoogleStatus || ref.current.offsetWidth === 0) return;
     loadAdSense(client!);
     try {
       ((window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle ||= []).push({});

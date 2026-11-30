@@ -353,7 +353,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         {rating && <motion.div {...enter(3)}>{rating}</motion.div>}
         <motion.div {...enter(4)} className="grid gap-3 empty:hidden">{extras}</motion.div>
         <motion.div {...enter(5)} className="mt-auto pt-2">{actions}</motion.div>
-        <AdSlot me={me} where="result" />
+        <AdSlot me={me} where="result" layout="phone" />
       </div>
 
       {/* ---------- PC: one big panel, two columns ---------- */}
@@ -380,7 +380,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
             {extras}
           </div>
         </motion.div>
-        <AdSlot me={me} where="result" className="max-w-[1060px]" />
+        <AdSlot me={me} where="result" layout="pc" className="max-w-[1060px]" />
       </div>
     </div>
   );

@@ -21,8 +21,13 @@
    - **Payment Link** pentru produs, cu *After payment → Redirect* la `https://1v1game.net/?premium=thanks#/premium`;
    - Developers → Webhooks → endpoint `https://1v1game.net/api/webhooks/stripe`, evenimente `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`;
    - pe Railway (serviciul **duel**) → Variables: `STRIPE_PAYMENT_LINK` (https://buy.stripe.com/…) și `STRIPE_WEBHOOK_SECRET` (whsec_…).
-2. **AdSense** (adsense.google.com): adaugă site-ul 1v1game.net, apoi pe Railway `ADSENSE_CLIENT=ca-pub-…` (ca `/ads.txt` să fie corect pentru verificare). După aprobare: creează 2 unități *Display, responsive* și pune id-urile în `ADSENSE_SLOT_HOME` și `ADSENSE_SLOT_RESULT`.
-   - **Obligatoriu în UE:** AdSense → Privacy & messaging → mesajul de consimțământ GDPR (CMP-ul Google), altfel Google nu servește reclame în UE.
+2. **AdSense: făcut pe 30 nov (de Claude, în Chrome)**
+   - Contul AdMob existent (aplicația Daily History, `pub-2338557822432313`) a fost extins la AdSense pentru site-uri.
+   - Site-ul 1v1game.net: **verificat prin ads.txt**, **examinarea a fost cerută** (status „Se pregătește”; durează câteva zile până la 2 săptămâni).
+   - 2 unități *Display, responsive*: „Home banner” `1080244303` și „Results banner” `7454080967`.
+   - Railway: `ADSENSE_CLIENT=ca-pub-2338557822432313`, `ADSENSE_SLOT_HOME=1080244303`, `ADSENSE_SLOT_RESULT=7454080967` (setate). Live: scriptul se încarcă, CSP-ul nu blochează nimic, unitățile sunt „unfilled” până la aprobare (normal).
+   - **De făcut după aprobare:** AdSense → Confidențialitate și mesaje → Reglementări europene → mesajul de consimțământ pentru 1v1game.net (numele site-ului, linkul `https://1v1game.net/privacy` și sigla sunt deja salvate). Butonul „Publicați” era blocat cât timp site-ul nu era aprobat.
+   - Rețeaua de la birou a utilizatorului (Zscaler) arată o pagină de confirmare pentru 1v1game.net (domeniu nou, necategorizat); nu e o problemă a site-ului.
 3. Pentru un test fără bani: Stripe *Test mode* (card 4242 4242 4242 4242), cu un Payment Link și un webhook de test.
 
 ## 27 nov: golf cu crosă și teren de minigolf real (`client/src/modes/GolfRound.tsx`)

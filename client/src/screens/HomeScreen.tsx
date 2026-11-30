@@ -283,7 +283,7 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
         </motion.div>
         <motion.div {...enter(6)} className="mt-1">{steps}</motion.div>
         {install_}
-        <AdSlot me={me} where="home" />
+        <AdSlot me={me} where="home" layout="phone" />
       </div>
 
       {/* ---------- PC: one big square ---------- */}
@@ -322,7 +322,7 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
             <div>{steps}</div>
           </div>
         </motion.div>
-        <AdSlot me={me} where="home" className="w-[max(820px,min(94vw,92vh,1060px))]" />
+        <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,92vh,1060px))]" />
       </div>
     </div>
   );
