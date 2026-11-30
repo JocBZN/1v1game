@@ -21,7 +21,7 @@ const history: { t: number; n: number }[] = [];
 export const onlineHistory = () => history;
 
 /** Who is connected right now, by IP: distinct people and their countries. */
-let visitorsNow = (): { people: number; countries: Record<string, number> } => ({ people: 0, countries: {} });
+let visitorsNow = (): { people: number; countries: Record<string, number>; hashes: Set<string> } => ({ people: 0, countries: {}, hashes: new Set() });
 export const liveVisitors = () => visitorsNow();
 
 export function attachSockets(server: http.Server) {
@@ -42,7 +42,7 @@ export function attachSockets(server: http.Server) {
     for (const v of seen.values()) people.set(v.ipHash, v.country);
     const countries: Record<string, number> = {};
     for (const c of people.values()) countries[c] = (countries[c] ?? 0) + 1;
-    return { people: people.size, countries };
+    return { people: people.size, countries, hashes: new Set(people.keys()) };
   };
   onlineIds = () => [...sockets.keys()];
   live = () => game.liveState();
