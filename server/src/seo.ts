@@ -798,6 +798,11 @@ export function homeJsonLd(): string {
  * client/dist/index.html with the public URL, structured data and runtime config filled in, plus the
  * sha256 of the inline config script so the Content-Security-Policy can allow exactly that script.
  */
+const adsenseMeta = () => {
+  const c = process.env.ADSENSE_CLIENT;
+  return c && /^ca-pub-d+$/.test(c) ? `<meta name="google-adsense-account" content="${c}">` : '';
+};
+
 export function makeIndexRenderer(distDir: string): () => { html: string; inlineScriptHash: string } {
   let cached: { html: string; inlineScriptHash: string } | null = null;
   return () => {
@@ -807,7 +812,9 @@ export function makeIndexRenderer(distDir: string): () => { html: string; inline
     const html = tpl
       .replaceAll('__PUBLIC_URL__', publicUrl())
       .replace('<!--HOME_JSONLD-->', `${hreflangTags('/')}\n<script type="application/ld+json">${homeJsonLd()}</script>`)
-      .replace('<!--DUEL_CONFIG-->', `<script>${configScript}</script>`);
+      .replace('<!--DUEL_CONFIG-->', `<script>${configScript}</script>`)
+      // AdSense site ownership (the ad script itself loads later, only for players who see ads).
+      .replace('</head>', adsenseMeta() + '</head>');
     cached = { html, inlineScriptHash: scriptHash(configScript) };
     return cached;
   };
