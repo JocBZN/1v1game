@@ -320,7 +320,7 @@ export default function App() {
     void boot();
   }, [boot]);
 
-  // Back from the payment page (Lemon Squeezy redirects to /?premium=thanks#/premium): the webhook
+  // Back from the payment page (Stripe redirects to /?premium=thanks#/premium): the webhook
   // usually lands within seconds, so check /me a few times until Premium is on.
   useEffect(() => {
     if (!me || me.user.premium || new URLSearchParams(location.search).get('premium') !== 'thanks') return;

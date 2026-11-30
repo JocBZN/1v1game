@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // In-memory database: must be set before db.ts is imported.
 process.env.DB_PATH = ':memory:';
-process.env.LEMON_CHECKOUT_URL = 'https://shop.example/buy/abc';
-process.env.LEMON_WEBHOOK_SECRET = 'whsec_test';
+process.env.STRIPE_PAYMENT_LINK = 'https://buy.stripe.com/test_abc';
+process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';
 
 let auth: typeof import('../src/auth');
 let db: typeof import('../src/db');
@@ -17,9 +17,9 @@ beforeAll(async () => {
   auth = await import('../src/auth');
   db = await import('../src/db');
   const { createApi } = await import('../src/api');
-  const { lemonWebhook } = await import('../src/payments');
+  const { stripeWebhook } = await import('../src/payments');
   const app = express();
-  app.post('/api/webhooks/lemonsqueezy', express.raw({ type: '*/*' }), lemonWebhook);
+  app.post('/api/webhooks/stripe', express.raw({ type: '*/*' }), stripeWebhook);
   app.use('/api', createApi());
   server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -36,15 +36,17 @@ function account(nick: string) {
 const get = (path: string, token: string) => fetch(base + path, { headers: { authorization: `Bearer ${token}` } });
 const post = (path: string, token: string) => fetch(base + path, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
 
-function webhook(body: unknown, secret = 'whsec_test') {
+/** Signed exactly like Stripe does: HMAC-SHA256(secret, "<t>.<body>"). */
+function webhook(body: unknown, secret = 'whsec_test', t = Math.floor(Date.now() / 1000)) {
   const raw = JSON.stringify(body);
-  const sig = crypto.createHmac('sha256', secret).update(raw).digest('hex');
-  return fetch(base + '/webhooks/lemonsqueezy', { method: 'POST', headers: { 'content-type': 'application/json', 'x-signature': sig }, body: raw });
+  const sig = crypto.createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex');
+  return fetch(base + '/webhooks/stripe', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': `t=${t},v1=${sig}` }, body: raw });
 }
-const order = (event: string, userId: number, status = 'paid', id = '1001') => ({
-  meta: { event_name: event, custom_data: { user_id: String(userId) } },
-  data: { id, type: 'orders', attributes: { status, total: 699, currency: 'USD', user_email: 'buyer@example.com' } },
+const paid = (userId: number, pi = 'pi_1001') => ({
+  type: 'checkout.session.completed',
+  data: { object: { id: 'cs_test_1', client_reference_id: `u${userId}`, payment_status: 'paid', payment_intent: pi, amount_total: 699, currency: 'usd', customer_details: { email: 'buyer@example.com' } } },
 });
+const refund = (pi = 'pi_1001') => ({ type: 'charge.refunded', data: { object: { payment_intent: pi, amount: 699, amount_refunded: 699 } } });
 
 describe('premium', () => {
   it('free accounts see 5 duels a day in /me; the checkout link carries the user id', async () => {
@@ -53,7 +55,7 @@ describe('premium', () => {
     expect(me.user.premium).toBe(false);
     expect(me.daily).toMatchObject({ used: 0, limit: 5 });
     const { url } = await (await get('/premium/checkout', u.token)).json() as any;
-    expect(new URL(url).searchParams.get('checkout[custom][user_id]')).toBe(String(u.id));
+    expect(new URL(url).searchParams.get('client_reference_id')).toBe(`u${u.id}`);
   });
 
   it('guests must sign up before buying', async () => {
@@ -61,18 +63,19 @@ describe('premium', () => {
     expect((await get('/premium/checkout', g.token)).status).toBe(403);
   });
 
-  it('a signed order_created webhook turns Premium on; a bad signature is rejected; a refund turns it off', async () => {
+  it('a signed checkout.session.completed turns Premium on; bad or old signatures are rejected; a full refund turns it off', async () => {
     const u = account('BuyerTwo');
-    expect((await webhook(order('order_created', u.id), 'wrong')).status).toBe(401);
+    expect((await webhook(paid(u.id), 'wrong')).status).toBe(400);
+    expect((await webhook(paid(u.id), 'whsec_test', Math.floor(Date.now() / 1000) - 3600)).status).toBe(400);
     expect(db.getUserById(u.id)!.premium).toBe(0);
 
-    expect((await webhook(order('order_created', u.id))).status).toBe(200);
-    expect((await webhook(order('order_created', u.id))).status).toBe(200); // retried delivery: harmless
+    expect((await webhook(paid(u.id))).status).toBe(200);
+    expect((await webhook(paid(u.id))).status).toBe(200); // retried delivery: harmless
     const me = await (await get('/me', u.token)).json() as any;
     expect(me.user.premium).toBe(true);
     expect(me.daily.limit).toBeNull();
 
-    await webhook(order('order_refunded', u.id, 'refunded'));
+    await webhook(refund());
     expect(db.getUserById(u.id)!.premium).toBe(0);
   });
 

@@ -8,21 +8,22 @@
 
 ## 30 nov: Premium ($6.99 o singură dată) + limită zilnică + reclame (cod gata, conturile le face utilizatorul)
 - **Limită:** conturile free au **5 dueluri ranked pe zi** (UTC, reset la 02:00 ora României). Duelurile cu prietenii și „Practice a game” nu se numără. Contorul e în tabelul `daily_duels`, verificarea e în `server/src/game.ts` → `joinQueue` (evenimentul `queue:limit`, clientul arată `LimitSheet`).
-- **Premium** (`server/src/premium.ts`, `server/src/payments.ts`): plată unică prin **Lemon Squeezy** (merchant of record: el încasează și plătește TVA-ul UE).
+- **Premium** (`server/src/premium.ts`, `server/src/payments.ts`): plată unică prin **Stripe Managed Payments** (merchant of record: Stripe încasează și plătește TVA-ul UE). **Lemon Squeezy a închis înscrierile noi** (30 nov), de aceea Stripe.
   - Ce primești: dueluri nelimitate, **12 caractere** (`client/src/components/Characters.tsx`, tier `premium` în `server/src/icons.ts`), **10 bordere** (2 gratis, 8 Premium; `client/src/components/Frame.tsx`), nume colorat + insigna PRO, efecte la victorie, VS auriu, statistici detaliate în profil, fără reclame.
-  - Webhook: `POST /api/webhooks/lemonsqueezy` (semnătură HMAC verificată; `order_created` pornește Premium, `order_refunded` îl oprește). Tabelul `purchases`, coloanele `users.premium`, `premium_at`, `avatar_frame`.
+  - Webhook: `POST /api/webhooks/stripe` (semnătura `Stripe-Signature` verificată, max 5 min veche; `checkout.session.completed` / `async_payment_succeeded` pornește Premium, `charge.refunded` complet îl oprește). Payment Link-ul primește `client_reference_id=u<id>`. Tabelul `purchases`, coloanele `users.premium`, `premium_at`, `avatar_frame`.
   - Doar conturile înregistrate pot cumpăra (guest → signup întâi).
 - **Reclame:** Google AdSense, bannere responsive, **doar pe Home și pe ecranul de rezultat**, niciodată în duel, niciodată pentru Premium (`client/src/components/AdSlot.tsx`). CSP-ul permite Google doar când `ADSENSE_CLIENT` e setat. `/ads.txt` se generează din `ADSENSE_CLIENT`.
 - **Politica de confidențialitate** (`/privacy`) are acum secțiunile „Premium and payments” și „Advertising”.
 
 ### Ce trebuie să facă utilizatorul (fără asta, Premium arată „Coming very soon” și nu apar reclame)
-1. **Lemon Squeezy** (lemonsqueezy.com): cont + store, verificare identitate și payout. Produs „1v1game Premium”, **$6.99, single payment**.
-   - La produs: *Confirmation modal / redirect* → `https://1v1game.net/?premium=thanks#/premium`.
-   - Settings → Webhooks → URL `https://1v1game.net/api/webhooks/lemonsqueezy`, evenimente `order_created` și `order_refunded`, un signing secret.
-   - Pe Railway (serviciul **duel**) → Variables: `LEMON_CHECKOUT_URL` (linkul „Share” al produsului, ex. `https://<store>.lemonsqueezy.com/buy/<uuid>`), `LEMON_WEBHOOK_SECRET`, opțional `LEMON_VARIANT_ID`.
+1. **Stripe** (crearea contului o face utilizatorul: date de identitate, cont bancar): https://dashboard.stripe.com/register/managed_payments , țara Romania. Apoi Claude poate face restul în dashboard:
+   - produs „1v1game Premium”, **$6.99, one-time**, cu Managed Payments activ;
+   - **Payment Link** pentru produs, cu *After payment → Redirect* la `https://1v1game.net/?premium=thanks#/premium`;
+   - Developers → Webhooks → endpoint `https://1v1game.net/api/webhooks/stripe`, evenimente `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`;
+   - pe Railway (serviciul **duel**) → Variables: `STRIPE_PAYMENT_LINK` (https://buy.stripe.com/…) și `STRIPE_WEBHOOK_SECRET` (whsec_…).
 2. **AdSense** (adsense.google.com): adaugă site-ul 1v1game.net, apoi pe Railway `ADSENSE_CLIENT=ca-pub-…` (ca `/ads.txt` să fie corect pentru verificare). După aprobare: creează 2 unități *Display, responsive* și pune id-urile în `ADSENSE_SLOT_HOME` și `ADSENSE_SLOT_RESULT`.
    - **Obligatoriu în UE:** AdSense → Privacy & messaging → mesajul de consimțământ GDPR (CMP-ul Google), altfel Google nu servește reclame în UE.
-3. Pentru un test fără bani: Lemon Squeezy are *Test mode* (carduri de test); webhook-ul de test trebuie să aibă același secret.
+3. Pentru un test fără bani: Stripe *Test mode* (card 4242 4242 4242 4242), cu un Payment Link și un webhook de test.
 
 ## 27 nov: golf cu crosă și teren de minigolf real (`client/src/modes/GolfRound.tsx`)
 - **Crosa:** cât tragi (de oriunde), un putter văzut de sus apare în spatele mingii, pe direcția loviturii, și se îndepărtează cu cât tragi mai tare (avânt maxim 11 unități, `BACKSWING`). La eliberare, crosa vine în minge (110 ms), lovitura se trimite la contact, odată cu sunetul `putt`, apoi crosa trece puțin de minge și dispare (170 ms). Cu „reduced motion”, lovitura pleacă imediat.

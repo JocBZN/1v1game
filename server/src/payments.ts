@@ -1,87 +1,99 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import { capture } from './analytics';
-import { getUserById, recordPurchase } from './db';
+import { getPurchase, getUserById, recordPurchase } from './db';
 
 /**
- * Premium is sold through Lemon Squeezy (merchant of record: it charges the buyer, handles EU VAT and
- * pays out). Set on Railway:
- *  - LEMON_CHECKOUT_URL  the product's "Share" buy link, e.g. https://1v1game.lemonsqueezy.com/buy/<uuid>
- *  - LEMON_WEBHOOK_SECRET the signing secret of the webhook pointed at https://1v1game.net/api/webhooks/lemonsqueezy
- *                        (events: order_created, order_refunded)
- *  - LEMON_VARIANT_ID    optional: only orders for this variant count
+ * Premium is sold through Stripe (Managed Payments: Stripe is the merchant of record and handles VAT,
+ * fraud and disputes). Lemon Squeezy, the first choice, closed to new stores. Set on Railway:
+ *  - STRIPE_PAYMENT_LINK   the Payment Link for "1v1game Premium" ($6.99, one-time), e.g. https://buy.stripe.com/abc123
+ *                          (after payment it should redirect to https://1v1game.net/?premium=thanks#/premium)
+ *  - STRIPE_WEBHOOK_SECRET the signing secret (whsec_…) of the webhook https://1v1game.net/api/webhooks/stripe
+ *                          with the events checkout.session.completed, checkout.session.async_payment_succeeded,
+ *                          charge.refunded
  */
 
-export const checkoutEnabled = () => !!process.env.LEMON_CHECKOUT_URL && !!process.env.LEMON_WEBHOOK_SECRET;
+export const checkoutEnabled = () => !!process.env.STRIPE_PAYMENT_LINK && !!process.env.STRIPE_WEBHOOK_SECRET;
 
-/** Buy link for one account: the user id travels with the order and comes back in the webhook. */
-export function checkoutUrl(userId: number, email?: string): string | null {
-  const base = process.env.LEMON_CHECKOUT_URL;
+/** Buy link for one account: Stripe carries `client_reference_id` into the completed checkout session. */
+export function checkoutUrl(userId: number): string | null {
+  const base = process.env.STRIPE_PAYMENT_LINK;
   if (!base) return null;
   const u = new URL(base);
-  u.searchParams.set('checkout[custom][user_id]', String(userId));
-  if (email) u.searchParams.set('checkout[email]', email);
+  u.searchParams.set('client_reference_id', `u${userId}`);
   return u.toString();
 }
 
-/** Constant-time check of Lemon Squeezy's X-Signature (hex HMAC-SHA256 of the raw body). */
-export function validSignature(raw: Buffer, signature: string | undefined, secret: string): boolean {
-  if (!signature) return false;
-  const want = crypto.createHmac('sha256', secret).update(raw).digest('hex');
-  const a = Buffer.from(want, 'utf8');
-  const b = Buffer.from(signature, 'utf8');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+/**
+ * Stripe's `Stripe-Signature: t=<unix>,v1=<hex>[,v1=…]` = HMAC-SHA256(secret, "<t>.<raw body>").
+ * Rejects signatures older than `toleranceSec` (replays).
+ */
+export function validStripeSignature(raw: Buffer, header: string | undefined, secret: string, now = Date.now(), toleranceSec = 300): boolean {
+  if (!header) return false;
+  const parts = header.split(',').map((p) => p.split('=') as [string, string]);
+  const t = Number(parts.find(([k]) => k === 't')?.[1]);
+  const sigs = parts.filter(([k]) => k === 'v1').map(([, v]) => v);
+  if (!Number.isFinite(t) || !sigs.length || Math.abs(now / 1000 - t) > toleranceSec) return false;
+  const want = Buffer.from(crypto.createHmac('sha256', secret).update(`${t}.`).update(raw).digest('hex'));
+  return sigs.some((s) => {
+    const got = Buffer.from(s);
+    return got.length === want.length && crypto.timingSafeEqual(got, want);
+  });
 }
 
-interface LemonOrderEvent {
-  meta?: { event_name?: string; custom_data?: { user_id?: string | number } };
-  data?: {
-    id?: string;
-    type?: string;
-    attributes?: {
-      status?: string;
-      total?: number;
-      currency?: string;
-      user_email?: string;
-      first_order_item?: { variant_id?: number | string };
+interface StripeEvent {
+  type?: string;
+  data?: { object?: Record<string, unknown> };
+}
+
+type Order = { orderId: string; userId: number; status: 'paid' | 'refunded'; provider: string; totalCents: number | null; currency: string | null; email: string | null };
+
+/** What a verified Stripe event means for us (pure apart from the refund lookup, so it can be tested). */
+export function interpretStripeEvent(ev: StripeEvent, lookup: (orderId: string) => { user_id: number } | undefined = getPurchase): Order | null {
+  const o = ev.data?.object ?? {};
+  if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') {
+    if (o.payment_status !== 'paid') return null; // async methods (bank debits) confirm later
+    const ref = String(o.client_reference_id ?? '');
+    const userId = Number(ref.replace(/^u/, ''));
+    if (!/^u\d+$/.test(ref) || !Number.isInteger(userId) || userId <= 0) return null;
+    const key = String(o.payment_intent ?? o.id ?? '');
+    if (!key) return null;
+    const details = o.customer_details as { email?: string } | undefined;
+    return {
+      orderId: `st_${key}`, userId, status: 'paid', provider: 'stripe',
+      totalCents: typeof o.amount_total === 'number' ? o.amount_total : null,
+      currency: typeof o.currency === 'string' ? o.currency : null,
+      email: details?.email ?? null,
     };
-  };
+  }
+  if (ev.type === 'charge.refunded') {
+    // Only a full refund takes Premium away.
+    if (typeof o.amount === 'number' && typeof o.amount_refunded === 'number' && o.amount_refunded < o.amount) return null;
+    const key = String(o.payment_intent ?? '');
+    const p = key ? lookup(`st_${key}`) : undefined;
+    if (!p) return null;
+    return { orderId: `st_${key}`, userId: p.user_id, status: 'refunded', provider: 'stripe', totalCents: null, currency: null, email: null };
+  }
+  return null;
 }
 
-/** What a verified webhook body means for us (pure, so it can be tested). */
-export function interpretOrderEvent(ev: LemonOrderEvent, variantId = process.env.LEMON_VARIANT_ID) {
-  const name = ev.meta?.event_name;
-  const userId = Number(ev.meta?.custom_data?.user_id);
-  const a = ev.data?.attributes;
-  if (ev.data?.type !== 'orders' || !ev.data.id || !Number.isInteger(userId) || userId <= 0 || !a) return null;
-  if (variantId && String(a.first_order_item?.variant_id ?? '') !== String(variantId)) return null;
-  let status: 'paid' | 'refunded' | null = null;
-  if (name === 'order_created' && a.status === 'paid') status = 'paid';
-  if (name === 'order_refunded' || a.status === 'refunded') status = 'refunded';
-  if (!status) return null;
-  return {
-    orderId: `ls_${ev.data.id}`, userId, status, provider: 'lemonsqueezy',
-    totalCents: typeof a.total === 'number' ? a.total : null, currency: a.currency ?? null, email: a.user_email ?? null,
-  };
-}
-
-/** POST /api/webhooks/lemonsqueezy, mounted with express.raw() so the signature can be checked. */
-export function lemonWebhook(req: Request, res: Response) {
-  const secret = process.env.LEMON_WEBHOOK_SECRET;
+/** POST /api/webhooks/stripe, mounted with express.raw() so the signature can be checked. */
+export function stripeWebhook(req: Request, res: Response) {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const raw = req.body as Buffer;
   if (!secret || !Buffer.isBuffer(raw)) return res.status(503).json({ error: 'not_configured' });
-  if (!validSignature(raw, req.header('x-signature'), secret)) return res.status(401).json({ error: 'bad_signature' });
-  let ev: LemonOrderEvent;
+  if (!validStripeSignature(raw, req.header('stripe-signature'), secret)) return res.status(400).json({ error: 'bad_signature' });
+  let ev: StripeEvent;
   try {
     ev = JSON.parse(raw.toString('utf8'));
   } catch {
     return res.status(400).json({ error: 'bad_json' });
   }
-  const order = interpretOrderEvent(ev);
-  // Anything we don't act on is still acknowledged, or Lemon Squeezy keeps retrying it.
-  if (!order) return res.json({ ok: true, ignored: true });
-  if (!getUserById(order.userId)) return res.json({ ok: true, ignored: 'unknown_user' });
+  const order = interpretStripeEvent(ev);
+  // Anything we don't act on is still acknowledged, or Stripe keeps retrying it.
+  if (!order) return res.json({ received: true, ignored: true });
+  if (!getUserById(order.userId)) return res.json({ received: true, ignored: 'unknown_user' });
   recordPurchase(order);
   capture(order.userId, order.status === 'paid' ? 'premium_bought' : 'premium_refunded', { total_cents: order.totalCents, currency: order.currency });
-  res.json({ ok: true });
+  res.json({ received: true });
 }

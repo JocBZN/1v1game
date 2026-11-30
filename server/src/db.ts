@@ -125,7 +125,7 @@ addColumn('users', 'premium_at', 'INTEGER');
 addColumn('users', 'avatar_frame', 'TEXT');
 db.exec(`
 CREATE TABLE IF NOT EXISTS purchases (
-  order_id    TEXT PRIMARY KEY,           -- Lemon Squeezy order id (webhooks can arrive twice)
+  order_id    TEXT PRIMARY KEY,           -- st_<payment intent> (webhooks can arrive twice)
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   provider    TEXT NOT NULL,
   status      TEXT NOT NULL,              -- 'paid' | 'refunded'
@@ -252,6 +252,9 @@ const stmtDailyInc = db.prepare(`
   INSERT INTO daily_duels (user_id, day, n) VALUES (?, ?, 1)
   ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1`);
 const stmtDailyPrune = db.prepare('DELETE FROM daily_duels WHERE day < ?');
+
+const stmtGetPurchase = db.prepare('SELECT user_id, status FROM purchases WHERE order_id = ?');
+export const getPurchase = (orderId: string) => stmtGetPurchase.get(orderId) as { user_id: number; status: string } | undefined;
 
 export const setAvatarFrame = (userId: number, frame: string | null) => void stmtSetFrame.run(frame, userId);
 

@@ -6,7 +6,7 @@ import cors from 'cors';
 import { mountAdmin } from './admin';
 import { flush as flushAnalytics, mountPosthogProxy } from './analytics';
 import { createApi } from './api';
-import { lemonWebhook } from './payments';
+import { stripeWebhook } from './payments';
 import { db } from './db';
 import { SERVER_ROOT } from './paths';
 import { contentSecurityPolicy, mountSecurity } from './security';
@@ -38,8 +38,8 @@ app.get('/health', (_req, res) => res.json({ ok: true }));
 // Browser analytics go through our domain (see analytics.ts).
 mountPosthogProxy(app);
 app.get('/api/photo/:id', (req, res) => void serveImage(req, res));
-// Lemon Squeezy signs the raw body, so this route must see it before the API's JSON parser.
-app.post('/api/webhooks/lemonsqueezy', express.raw({ type: '*/*', limit: '256kb' }), lemonWebhook);
+// Stripe signs the raw body, so this route must see it before the API's JSON parser.
+app.post('/api/webhooks/stripe', express.raw({ type: '*/*', limit: '512kb' }), stripeWebhook);
 // AdSense: ads.txt names the publisher allowed to sell ads on this domain.
 app.get('/ads.txt', (_req, res) => {
   const pub = (process.env.ADSENSE_CLIENT ?? '').replace(/^ca-/, '');

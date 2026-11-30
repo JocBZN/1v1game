@@ -1,5 +1,5 @@
 /**
- * Premium: one payment of $6.99 (Lemon Squeezy) unlocks, forever:
+ * Premium: one payment of $6.99 (Stripe, see payments.ts) unlocks, forever:
  *  - unlimited ranked duels (free accounts get FREE_DAILY_DUELS a day; friend duels and practice never count)
  *  - the premium characters and the avatar borders (frames)
  *  - no ads, a coloured name with a PRO badge, victory effects, detailed stats

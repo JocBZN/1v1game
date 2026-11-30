@@ -120,7 +120,7 @@ export function PremiumScreen({ me, onBack, onSignup }: { me: Me; onBack: () => 
           {error && <p className="mt-2 text-center text-sm font-medium text-red">{error}</p>}
           {!premium && (
             <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-muted">
-              <Lock size={12} /> Secure payment by Lemon Squeezy. Card, Apple Pay, Google Pay, PayPal.
+              <Lock size={12} /> Secure payment by Stripe. Card, Apple Pay, Google Pay.
             </p>
           )}
         </div>
