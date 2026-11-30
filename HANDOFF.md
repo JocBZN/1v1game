@@ -6,6 +6,12 @@
 ## Proiectul pe scurt
 - **1v1game.net** („Duel”): duel 1v1 în browser, 3 runde pe jocuri alese la întâmplare din **12**: trivia, steaguri, șah, cub Rubik, Split the shape, Guess the color, One-shot golf, Timeline, Opinion, Release year, The right price, Followers. Câștigi 2 din 3.
 
+## 30 nov, seara: statistici live la /admin + căutare 15 s
+
+- `https://1v1game.net/admin` (orice user, parola = `ADMIN_TOKEN` din Railway Variables, setat pe 30 nov). Se reîncarcă singură la 10 s.
+- Arată: cine e online acum și ce face (meci / caută / cameră / pe site), dueluri în curs pe tip, grafic online pe 24 h (în memorie, se resetează la deploy), azi (vizitatori noi/reveniți din `users.last_seen`, jucători, dueluri, conturi, Premium vândut, cine a atins limita), dueluri pe oră, jocuri azi, top jucători azi, retenție, 30 de zile (inclusiv venit). JSON la `/admin/stats.json`.
+- Matchmaking: caută un om 15 s înainte de bot (`searchTimeMs` în `server/src/game.ts`); fereastra de rating crește repede (250 + 400/s), deci oricine caută se întâlnește cu oricine în ~4 s.
+
 ## 30 nov: Premium ($6.99 o singură dată) + limită zilnică + reclame (cod gata, conturile le face utilizatorul)
 - **Limită:** conturile free au **5 dueluri ranked pe zi** (UTC, reset la 02:00 ora României). Duelurile cu prietenii și „Practice a game” nu se numără. Contorul e în tabelul `daily_duels`, verificarea e în `server/src/game.ts` → `joinQueue` (evenimentul `queue:limit`, clientul arată `LimitSheet`).
 - **Premium** (`server/src/premium.ts`, `server/src/payments.ts`): plată unică prin **Stripe Managed Payments** (merchant of record: Stripe încasează și plătește TVA-ul UE). **Lemon Squeezy a închis înscrierile noi** (30 nov), de aceea Stripe.
