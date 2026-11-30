@@ -100,6 +100,8 @@ async function loadGlobe() {
     layers.halo = pointsFrom(g2, 0.3, soft, 0xff2a2a);
     layers.red = pointsFrom(g2, 0.095, redDot);
     world.add(layers.white, layers.halo, layers.red);
+    countryStats = d.stats ?? {};
+    drawOverlay();
     $('#dotsN').textContent = `${num(g2.length)} online · ${num(g1.length)} în ultimele 48 h · un punct = un om (IP), pus în țara lui`;
   } catch {}
 }
@@ -126,6 +128,123 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerup', () => (dragging = false));
 canvas.addEventListener('pointercancel', () => (dragging = false));
+
+// ------------------------------------------------------------------ countries: coloured areas + hover
+// An equirectangular canvas laid over the globe: red = someone online now, white = someone in the
+// last 48 h. A second, hidden canvas paints each country in its own colour so hover can tell which
+// country is under the pointer.
+const OW = 4096, OH = 2048;
+const overlay = document.createElement('canvas');
+overlay.width = OW; overlay.height = OH;
+const octx = overlay.getContext('2d');
+const pick = document.createElement('canvas');
+pick.width = 2048; pick.height = 1024;
+const pctx = pick.getContext('2d', { willReadFrequently: true });
+const overlayTex = new THREE.CanvasTexture(overlay);
+overlayTex.colorSpace = THREE.SRGBColorSpace;
+overlayTex.anisotropy = 8;
+const overlayMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(R * 1.002, 96, 96),
+  new THREE.MeshBasicMaterial({ map: overlayTex, transparent: true, depthWrite: false }),
+);
+world.add(overlayMesh);
+
+let shapes = [];
+let countryStats = {};
+let hovered = '';
+const byId = new Map();
+
+function tracePath(ctx, rings, w, h) {
+  ctx.beginPath();
+  for (const r of rings) {
+    for (let i = 0; i < r.length; i += 2) {
+      const x = ((r[i] + 180) / 360) * w, y = ((90 - r[i + 1]) / 180) * h;
+      if (i === 0 || Math.abs(r[i] - r[i - 2]) > 180) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+}
+
+function drawOverlay() {
+  octx.clearRect(0, 0, OW, OH);
+  for (const c of shapes) {
+    const st = countryStats[c.code];
+    const live = st?.now > 0, recent = st?.h48 > 0, hov = c.code === hovered;
+    if (!live && !recent && !hov) continue;
+    tracePath(octx, c.rings, OW, OH);
+    octx.fillStyle = live ? `rgba(239,68,68,${hov ? 0.7 : 0.5})` : recent ? `rgba(255,255,255,${hov ? 0.6 : 0.38})` : 'rgba(255,255,255,.22)';
+    octx.fill('evenodd');
+    octx.lineJoin = 'round';
+    octx.lineWidth = hov ? 4 : 2.5;
+    octx.strokeStyle = live ? '#ff3030' : 'rgba(255,255,255,.95)';
+    octx.stroke();
+  }
+  overlayTex.needsUpdate = true;
+}
+
+function drawPick() {
+  pctx.clearRect(0, 0, 2048, 1024);
+  shapes.forEach((c, i) => {
+    const id = i + 1;
+    byId.set(id, c);
+    tracePath(pctx, c.rings, 2048, 1024);
+    pctx.fillStyle = `rgb(${id & 255},${(id >> 8) & 255},1)`;
+    pctx.fill('evenodd');
+  });
+}
+
+async function loadShapes() {
+  try {
+    shapes = await (await fetch('/admin/shapes.json')).json();
+    drawPick();
+    drawOverlay();
+  } catch {}
+}
+
+// tooltip
+const tip = document.createElement('div');
+tip.style.cssText = 'position:fixed;z-index:10;pointer-events:none;background:#14151a;color:#fff;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5;box-shadow:0 12px 30px -12px rgba(0,0,0,.45);opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;min-width:150px';
+document.body.appendChild(tip);
+
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function countryAt(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObject(overlayMesh, false)[0];
+  if (!hit?.uv) return null;
+  const px = pctx.getImageData(Math.floor(hit.uv.x * 2047), Math.floor((1 - hit.uv.y) * 1023), 1, 1).data;
+  if (px[2] !== 1 || px[3] < 255) return null; // ocean or an anti-aliased edge
+  return byId.get(px[0] + (px[1] << 8)) ?? null;
+}
+canvas.addEventListener('pointermove', (e) => {
+  if (dragging || e.pointerType === 'touch') return;
+  const c = countryAt(e);
+  const code = c?.code ?? '';
+  if (code !== hovered) { hovered = code; drawOverlay(); }
+  canvas.style.cursor = c ? 'pointer' : 'grab';
+  if (!c) { tip.style.opacity = '0'; return; }
+  const st = countryStats[c.code] ?? { now: 0, h48: 0, ever: 0 };
+  tip.innerHTML = `<b style="font-size:14px">${esc(c.name)}</b><br>`
+    + `<span style="color:#ff6b6b">●</span> ${num(st.now)} online acum<br>`
+    + `<span style="color:#fff">●</span> ${num(st.h48)} în ultimele 48 h<br>`
+    + `<span style="color:#8a8d99">${num(st.ever)} oameni de la început</span>`;
+  tip.style.left = Math.min(innerWidth - 190, e.clientX + 16) + 'px';
+  tip.style.top = e.clientY + 16 + 'px';
+  tip.style.opacity = '1';
+  tip.style.transform = 'none';
+});
+canvas.addEventListener('pointerleave', () => { tip.style.opacity = '0'; if (hovered) { hovered = ''; drawOverlay(); } });
+// tap on phones: show the country for a moment
+canvas.addEventListener('click', (e) => {
+  if (e.pointerType !== 'touch' && matchMedia('(hover:hover)').matches) return;
+  const c = countryAt(e);
+  hovered = c?.code ?? '';
+  drawOverlay();
+});
+
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -156,7 +275,7 @@ renderer.setAnimationLoop((t) => {
     layers.halo.material.size = 0.12 + 0.38 * k;
     layers.halo.material.opacity = fade * 0.75 * (1 - k);
   }
-  if (!dragging) {
+  if (!dragging && !hovered) {
     idle += dt;
     vel += (0.0012 - vel) * Math.min(1, dt * (idle > 1.5 ? 1.2 : 0.4));
     world.rotation.y += vel;
@@ -335,7 +454,7 @@ async function load() {
 }
 buildSections();
 load();
-loadGlobe();
+loadShapes().then(loadGlobe);
 setInterval(load, 5000);
 setInterval(loadGlobe, 30000);
 setInterval(() => ($('#clock').textContent = new Date().toLocaleTimeString('ro-RO')), 1000);

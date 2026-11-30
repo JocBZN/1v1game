@@ -9,6 +9,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import express from 'express';
+import { feature } from 'topojson-client';
+import type { Topology } from 'topojson-specification';
 import { db } from './db';
 import { liveGameState, liveVisitors, onlineHistory, onlineUserIds } from './socket';
 import { FREE_DAILY_DUELS, utcDay } from './premium';
@@ -17,6 +19,7 @@ import { fillSpots, roDay } from './visitors';
 const require = createRequire(import.meta.url);
 const isoCountries = require('i18n-iso-countries') as {
   registerLocale(l: unknown): void;
+  numericToAlpha2(n: string): string | undefined;
   getName(code: string, lang: string): string | undefined;
 };
 isoCountries.registerLocale(require('i18n-iso-countries/langs/ro.json'));
@@ -196,13 +199,38 @@ export function computeStats(now = Date.now()) {
 }
 
 // ---------------------------------------------------------------- globe data
+let shapeCache: { code: string; name: string; rings: number[][] }[] | null = null;
+/** Country outlines for the globe overlay: rings as flat [lon, lat, lon, lat, …] (1:50m, rounded). */
+function countryShapes() {
+  if (shapeCache) return shapeCache;
+  const topo = require('world-atlas/countries-50m.json') as Topology;
+  const fc = feature(topo, topo.objects.countries) as unknown as GeoJSON.FeatureCollection;
+  shapeCache = [];
+  for (const f of fc.features) {
+    const code = isoCountries.numericToAlpha2(String(f.id ?? '')) ?? '';
+    if (!code || !f.geometry) continue;
+    const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    const rings: number[][] = [];
+    for (const poly of polys) for (const ring of poly) rings.push(ring.flatMap(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]));
+    shapeCache.push({ code, name: countryName(code), rings });
+  }
+  return shapeCache;
+}
+
 function globeData(now = Date.now()) {
   fillSpots();
   const online = liveVisitors().hashes;
   const rows = q<{ ip_hash: string; lat: number; lon: number; last_seen: number }>('SELECT ip_hash, lat, lon, last_seen FROM visitors WHERE lat IS NOT NULL');
   // [lat, lon, state] — state 2 = online now, 1 = here in the last 48 h, 0 = earlier
   const people = rows.map((r) => [round1(r.lat), round1(r.lon), online.has(r.ip_hash) ? 2 : r.last_seen >= now - 2 * DAY ? 1 : 0]);
-  return { people };
+  // per country: online now, people in the last 48 h, people ever
+  const stats: Record<string, { now: number; h48: number; ever: number }> = {};
+  for (const r of q<{ country: string; ever: number; h48: number }>(
+    'SELECT country, COUNT(*) AS ever, SUM(last_seen >= ?) AS h48 FROM visitors GROUP BY country', now - 2 * DAY,
+  )) stats[r.country] = { now: 0, h48: r.h48 ?? 0, ever: r.ever };
+  for (const [c, k] of Object.entries(liveVisitors().countries)) (stats[c] ??= { now: 0, h48: 0, ever: 0 }).now = k;
+  return { people, stats };
 }
 
 // ---------------------------------------------------------------- page
@@ -338,4 +366,8 @@ export function mountAdmin(app: express.Express) {
   app.get('/admin/vendor/three.core.js', guard, vendor('three.core.js'));
   app.get('/admin/stats.json', guard, (_req, res) => res.json(computeStats()));
   app.get('/admin/globe.json', guard, (_req, res) => res.json(globeData()));
+  app.get('/admin/shapes.json', guard, (_req, res) => {
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.json(countryShapes());
+  });
 }
