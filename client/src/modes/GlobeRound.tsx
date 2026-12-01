@@ -38,6 +38,14 @@ function loadLand() {
   return landPromise;
 }
 
+/** 1:110m land, a few hundred KB lighter: drawn while the globe is moving, the 1:50m one when it rests. */
+let coarseCache: Polygon | MultiPolygon | null = null;
+void import('world-atlas/land-110m.json').then((m) => {
+  const topo = (m.default ?? m) as unknown as Topology;
+  const f = feature(topo, topo.objects.land) as unknown as { features: { geometry: Polygon | MultiPolygon }[] } | { geometry: Polygon | MultiPolygon };
+  coarseCache = 'features' in f ? { type: 'MultiPolygon', coordinates: f.features.flatMap((x) => (x.geometry.type === 'Polygon' ? [x.geometry.coordinates] : x.geometry.coordinates)) } : f.geometry;
+});
+
 const GRATICULE = geoGraticule10();
 const SPHERE = { type: 'Sphere' } as const;
 
@@ -119,7 +127,7 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
     const ctx = canvas.getContext('2d')!;
     const resize = () => {
       const css = canvas.clientWidth;
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(css * dpr);
       canvas.height = Math.round(css * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -130,7 +138,7 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
 
-    let raf = 0, last = performance.now();
+    let raf = 0, last = performance.now(), wasMoving = false;
     const loop = (now: number) => {
       const dt = Math.min(48, now - last);
       last = now;
@@ -156,10 +164,12 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
         v.zoom += (v.zoomTo - v.zoom) * (1 - Math.pow(0.78, dt / 16));
         dirty.current = true;
       }
-      if (dirty.current) {
+      const moving = !!drag.current || !!pinch.current || !!v.swing || Math.abs(v.vel[0]) > 0.0005 || Math.abs(v.vel[1]) > 0.0005 || Math.abs(v.zoomTo - v.zoom) > 0.001;
+      if (dirty.current || (wasMoving && !moving)) {
         dirty.current = false;
-        draw(ctx);
+        draw(ctx, moving);
       }
+      wasMoving = moving;
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -167,14 +177,14 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, !!item]);
 
-  function draw(ctx: CanvasRenderingContext2D) {
+  function draw(ctx: CanvasRenderingContext2D, moving = false) {
     const { css, r } = size.current;
     if (!css) return;
     const v = view.current;
     const s = scene.current;
     const R = r * v.zoom;
     const c = css / 2;
-    const p = geoOrthographic().scale(R).translate([c, c]).rotate([v.rot[0], v.rot[1]]).clipAngle(90);
+    const p = geoOrthographic().scale(R).translate([c, c]).rotate([v.rot[0], v.rot[1]]).clipAngle(90).precision(moving ? 1.2 : 0.5);
     proj.current = p;
     const path = geoPath(p, ctx);
     ctx.clearRect(0, 0, css, css);
@@ -206,20 +216,19 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
     ctx.lineWidth = 0.7;
     ctx.stroke();
 
-    if (s.land) {
+    // zoomed out and moving: the light map is plenty; zoomed in, small islands need the detailed one
+    const landNow = moving && v.zoom < 3 && coarseCache ? coarseCache : s.land;
+    if (landNow) {
       ctx.beginPath();
-      path(s.land);
+      path(landNow);
       ctx.lineJoin = 'round';
-      // a soft drop shadow under the land, then the land itself
-      ctx.shadowColor = 'rgba(6,50,62,0.45)';
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 1.5;
       ctx.fillStyle = '#fff1d4';
       ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.strokeStyle = '#fff1d4';
-      ctx.lineWidth = 1.1; // keeps tiny islands visible
-      ctx.stroke();
+      if (!moving || landNow !== s.land) {
+        ctx.strokeStyle = landNow === s.land ? '#fff1d4' : 'rgba(11,75,88,0.35)';
+        ctx.lineWidth = landNow === s.land ? 1.1 : 0.8; // keeps tiny islands visible
+        ctx.stroke();
+      }
     }
 
     // the answer
