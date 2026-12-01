@@ -156,23 +156,25 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
       <h2 className={`text-center font-semibold tracking-tight ${item.data.img ? 'text-base' : 'mt-2 text-2xl leading-snug'}`}>{item.data.q}</h2>
 
       {/* the number: your guess while you choose, then your guess next to the answer */}
-      <motion.div layout className="mx-auto w-full max-w-md rounded-3xl bg-surface/80 p-4 text-center shadow-[0_12px_30px_-22px_rgb(70_66_94/0.6)]">
+      <motion.div className="mx-auto w-full max-w-md rounded-3xl bg-surface/80 p-4 text-center shadow-[0_12px_30px_-22px_rgb(70_66_94/0.6)]">
         {answer === null ? (
           <>
             <div className="label">Your guess</div>
-            <div className="relative h-11 overflow-hidden">
-              <AnimatePresence initial={false} mode="popLayout">
-                <motion.div
-                  key={shown ?? '?'}
-                  initial={{ y: 14, opacity: 0, scale: 0.96 }}
-                  animate={{ y: 0, opacity: 1, scale: 1 }}
-                  exit={{ y: -14, opacity: 0 }}
+            {/* Updated in place while dragging (a new animated element per value lagged); only the
+                first number pops in. */}
+            <div className="flex h-11 items-center justify-center">
+              {shown === null ? (
+                <span className="font-display text-4xl font-bold text-muted/40">?</span>
+              ) : (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
                   transition={{ type: 'spring', stiffness: 520, damping: 34 }}
-                  className="absolute inset-0 flex items-center justify-center truncate font-display text-4xl font-bold tabular-nums tracking-tight"
+                  className="truncate font-display text-4xl font-bold tabular-nums tracking-tight will-change-transform"
                 >
-                  {shown ?? <span className="text-muted/40">?</span>}
-                </motion.div>
-              </AnimatePresence>
+                  {shown}
+                </motion.span>
+              )}
             </div>
             {!touched && !hint && <div className="text-xs text-muted">Slide or type your answer</div>}
             {hint && typeof hint.low === 'number' && (
