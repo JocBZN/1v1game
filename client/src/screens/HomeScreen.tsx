@@ -5,6 +5,7 @@ import { ArrowRight, Crown, Download, LogIn, Trophy, UserPlus, Users } from 'luc
 import type { Route } from '../App';
 import type { Me } from '../lib/api';
 import { MATCH_DOMAINS } from '../lib/domains';
+import type { DomainId } from '../lib/domains';
 import { LEAGUE_META, leagueProgress } from '../lib/leagues';
 import { useInstallPrompt } from '../lib/pwa';
 import { Avatar, LeagueIcon, TopicIcon, useAnimatedNumber } from '../components/ui';
@@ -130,29 +131,47 @@ function PlayButton({ onPlay, connected, big }: { onPlay: () => void; connected:
   );
 }
 
-/** Small soft squares, one per game: pop in one by one and lift on hover. */
-function GameTiles() {
+/** Soft square per game; tap one to practise it alone. */
+function GameTiles({ onPick, disabled }: { onPick: (d: DomainId) => void; disabled?: boolean }) {
   return (
-    <ul className="grid grid-cols-3 gap-2.5 min-[380px]:grid-cols-4">
+    <ul className="grid grid-cols-3 gap-3">
       {MATCH_DOMAINS.map((d, i) => (
         <motion.li
           key={d.id}
-          initial={{ opacity: 0, y: 14, scale: 0.9 }}
+          initial={{ opacity: 0, y: 14, scale: 0.92 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ delay: 0.15 + i * 0.04, type: 'spring', stiffness: 260, damping: 20 }}
-          whileHover={{ y: -4, rotate: i % 2 ? 2 : -2 }}
-          className="flex aspect-square cursor-default flex-col items-center justify-center gap-1 rounded-2xl p-1.5 text-center shadow-[0_10px_22px_-16px_rgb(70_66_94/0.55)]"
-          style={{ background: d.soft }}
         >
-          <TopicIcon domain={d.id} size={28} solid />
-          <span className="line-clamp-2 text-[11px] font-bold leading-tight" style={{ color: d.color }}>{d.name}</span>
+          <motion.button
+            onClick={() => onPick(d.id)}
+            disabled={disabled}
+            whileHover={{ y: -4, rotate: i % 2 ? 1.5 : -1.5 }}
+            whileTap={{ scale: 0.95 }}
+            title={`Practise ${d.name}`}
+            className="flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-3xl p-2 text-center shadow-[0_12px_26px_-18px_rgb(70_66_94/0.6)] disabled:opacity-60"
+            style={{ background: d.soft }}
+          >
+            <TopicIcon domain={d.id} size={36} solid />
+            <span className="line-clamp-2 text-[12.5px] font-bold leading-tight" style={{ color: d.color }}>{d.name}</span>
+          </motion.button>
         </motion.li>
       ))}
     </ul>
   );
 }
 
-export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected }: {
+/** A quiet section heading: what this block is for, with an optional hint on the right. */
+function Section({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <div className="mb-2 flex items-baseline justify-between gap-3 px-0.5">
+      <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">{title}</span>
+      {hint && <span className="truncate text-xs text-muted">{hint}</span>}
+    </div>
+  );
+}
+
+export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractice, connected }: {
+  onPractice: (d: DomainId) => void;
   me: Me;
   daily: DailyState | null;
   onPlay: () => void;
@@ -272,20 +291,24 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           {account}
         </motion.header>
         <motion.div {...enter(1)}><RollingTitle /></motion.div>
-        <motion.div {...enter(2)}><FaceOff me={me} onProfile={() => onNavigate('profile')} /></motion.div>
-        <motion.div {...enter(3)}><PlayButton onPlay={onPlay} connected={connected} /></motion.div>
-        <motion.div {...enter(4)}><DailyCard daily={challenge} onOpen={() => onNavigate('daily')} /></motion.div>
-        <motion.div {...enter(4)}>{secondary}</motion.div>
-        {premiumLine}
+        <motion.section {...enter(2)} className="flex flex-col gap-3">
+          <FaceOff me={me} onProfile={() => onNavigate('profile')} />
+          <PlayButton onPlay={onPlay} connected={connected} />
+          {premiumLine}
+        </motion.section>
+        <motion.section {...enter(3)}>
+          <Section title="Today" />
+          <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} />
+        </motion.section>
+        <motion.section {...enter(4)}>
+          <Section title="Practice a game" hint={`${MATCH_DOMAINS.length} games · no rating`} />
+          <GameTiles onPick={onPractice} disabled={!connected} />
+        </motion.section>
+        <motion.section {...enter(5)}>
+          <Section title="More" />
+          {secondary}
+        </motion.section>
         {guestLine}
-        <motion.div {...enter(5)} className="mt-1">
-          <div className="mb-2.5 flex items-baseline justify-between">
-            <span className="font-display text-lg font-bold">{MATCH_DOMAINS.length} games</span>
-            <span className="text-xs text-muted">3 random ones each duel</span>
-          </div>
-          <GameTiles />
-        </motion.div>
-        <motion.div {...enter(6)} className="mt-1">{steps}</motion.div>
         {install_}
         <AdSlot me={me} where="home" layout="phone" />
       </div>
@@ -298,30 +321,37 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           transition={{ type: 'spring', stiffness: 200, damping: 24 }}
           className="grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
         >
+          {/* left: who you are, who you face, play */}
           <div className="flex min-h-0 flex-col gap-4 [&>*]:shrink-0">
             <header className="flex items-center justify-between">
               <span className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
               {account}
             </header>
-            <RollingTitle big />
-            <FaceOff me={me} onProfile={() => onNavigate('profile')} />
-            <PlayButton onPlay={onPlay} connected={connected} big />
-            <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
-            {secondary}
-            {premiumLine}
+            <div className="my-auto flex flex-col gap-7">
+              <RollingTitle big />
+              <div className="flex flex-col gap-3">
+                <FaceOff me={me} onProfile={() => onNavigate('profile')} />
+                <PlayButton onPlay={onPlay} connected={connected} big />
+                {premiumLine}
+              </div>
+            </div>
             {guestLine}
             {install_}
           </div>
+          {/* right: today, the games, the rest */}
           <div className="flex min-h-0 flex-col gap-5">
-            <div className="flex items-baseline justify-between">
-              <span className="font-display text-xl font-bold">{MATCH_DOMAINS.length} games</span>
-              <span className="text-xs text-muted">3 random ones each duel</span>
-            </div>
-            {/* Only the games scroll: the square itself stays put. */}
-            <div className="game-scroll -mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-1 [mask-image:linear-gradient(180deg,transparent,#000_12px,#000_calc(100%-28px),transparent)]">
-              <GameTiles />
-            </div>
-            <div>{steps}</div>
+            <section className="shrink-0">
+              <Section title="Today" />
+              <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
+            </section>
+            <section className="flex min-h-0 flex-1 flex-col">
+              <Section title="Practice a game" hint={`${MATCH_DOMAINS.length} games · no rating`} />
+              {/* Only the games scroll: the square itself stays put. */}
+              <div className="game-scroll -mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-1 [mask-image:linear-gradient(180deg,#000_calc(100%-28px),transparent)]">
+                <GameTiles onPick={onPractice} disabled={!connected} />
+              </div>
+            </section>
+            <section className="shrink-0">{secondary}</section>
           </div>
         </motion.div>
         <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,92vh,1060px))]" />
