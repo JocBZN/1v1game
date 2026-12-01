@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import type { ModeProps } from './types';
 import { ItemHeader, WaitingNote, currentFeedback } from './ItemHeader';
 import { SecondsLeft, TimerBar } from '../components/ui';
@@ -133,119 +134,140 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
   const logMin = input.kind === 'log' ? Math.log10(input.min) : 0;
   const logMax = input.kind === 'log' ? Math.log10(input.max) : 0;
 
+  const shown = fb && guess !== null ? show(guess) : touched ? show(value) : null;
+  const field = 'h-12 min-w-0 rounded-2xl border border-line bg-surface/90 px-4 text-center text-base font-medium outline-none transition placeholder:text-muted/60 focus:border-cyan focus:ring-4 focus:ring-cyan-soft disabled:opacity-60';
+  const isYear = input.kind === 'year';
+  const earlier = () => { touch(); setValue((v) => Math.max(input.min, noZero(v - 1 === 0 ? -1 : v - 1))); setText(''); };
+  const later = () => { touch(); setValue((v) => Math.min(input.max, v + 1 === 0 ? 1 : v + 1)); setText(''); };
+
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col gap-3">
       <ItemHeader item={item} fb={fb} hideTimer />
       {!fb && shownEnd && (
-        <div className="-mt-1.5">
+        <div className="-mt-2">
           <div className="mb-1 flex justify-end"><SecondsLeft endsAt={shownEnd} className="text-sm font-bold" /></div>
           <TimerBar endsAt={shownEnd} totalMs={item.data.seconds * 1000} />
         </div>
       )}
 
-      {item.data.img ? (
-        <>
-          <Photo src={item.data.img} />
-          <h2 className="mt-2 text-center text-base font-semibold tracking-tight">{item.data.q}</h2>
-        </>
-      ) : (
-        <h2 className="mt-6 text-center text-2xl font-semibold leading-snug tracking-tight">{item.data.q}</h2>
-      )}
+      {item.data.img && <Photo src={item.data.img} className="h-[24vh] min-h-36 sm:h-[34vh]" />}
+      <h2 className={`text-center font-semibold tracking-tight ${item.data.img ? 'text-base' : 'mt-2 text-2xl leading-snug'}`}>{item.data.q}</h2>
 
-      <div className={`${item.data.img ? 'mt-2' : 'mt-8'} text-center`}>
-        <div className={`font-display ${item.data.img ? 'text-3xl' : 'text-4xl'} font-bold tabular-nums tracking-tight`}>
-          {fb && guess !== null ? show(guess) : touched && !fb ? show(value) : <span className="text-muted/50">?</span>}
-        </div>
-        {!touched && !fb && !item.data.img && <div className="mt-1 text-sm text-muted">Move the slider or type your answer</div>}
-        {answer !== null && (
-          <div className="mt-3 rounded-2xl border border-line bg-surface p-3">
-            <div className="label">Answer</div>
-            <div className="font-display text-2xl font-bold text-teal">{show(answer)}</div>
-            {off && <div className="mt-0.5 text-sm font-semibold text-muted">{off}</div>}
-            {typeof fb?.note === 'string' && <div className="mt-1 text-xs text-muted">{fb.note as string}</div>}
+      {/* the number: your guess while you choose, then your guess next to the answer */}
+      <motion.div layout className="mx-auto w-full max-w-md rounded-3xl bg-surface/80 p-4 text-center shadow-[0_12px_30px_-22px_rgb(70_66_94/0.6)]">
+        {answer === null ? (
+          <>
+            <div className="label">Your guess</div>
+            <div className="relative h-11 overflow-hidden">
+              <AnimatePresence initial={false} mode="popLayout">
+                <motion.div
+                  key={shown ?? '?'}
+                  initial={{ y: 14, opacity: 0, scale: 0.96 }}
+                  animate={{ y: 0, opacity: 1, scale: 1 }}
+                  exit={{ y: -14, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 34 }}
+                  className="absolute inset-0 flex items-center justify-center truncate font-display text-4xl font-bold tabular-nums tracking-tight"
+                >
+                  {shown ?? <span className="text-muted/40">?</span>}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+            {!touched && <div className="text-xs text-muted">Slide or type your answer</div>}
+          </>
+        ) : (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5">
+            <div className="min-w-0">
+              <div className="label">You</div>
+              <div className="truncate font-display text-2xl font-bold tabular-nums">{guess !== null ? show(guess) : '–'}</div>
+            </div>
+            <div className="min-w-0 border-l border-line pl-3">
+              <div className="label">Answer</div>
+              <div className="truncate font-display text-2xl font-bold tabular-nums text-teal">{show(answer)}</div>
+            </div>
+            {off && <div className="col-span-2 text-sm font-semibold text-muted">{off}</div>}
+            {typeof fb?.note === 'string' && <div className="col-span-2 text-xs text-muted">{fb.note as string}</div>}
             {isCredit(fb?.credit) && (
-              <a href={fb.credit.url} target="_blank" rel="noopener" className="mt-1 block text-[11px] text-muted/80 underline-offset-2 hover:underline">
+              <a href={fb.credit.url} target="_blank" rel="noopener" className="col-span-2 block truncate text-[11px] text-muted/80 underline-offset-2 hover:underline">
                 Photo: {fb.credit.text} · Wikimedia Commons
               </a>
             )}
-          </div>
+          </motion.div>
         )}
-      </div>
+      </motion.div>
 
-      {!fb && (
-        <div className={item.data.img ? 'mt-3' : 'mt-8'}>
-          {input.kind === 'year' ? (
-            <>
-              <div className="flex items-center gap-3">
-                <button className="btn btn-secondary h-11 w-11 p-0" disabled={locked} onClick={() => { touch(); setValue((v) => Math.max(input.min, noZero(v - 1 === 0 ? -1 : v - 1))); setText(''); }} aria-label="One year earlier"><Minus size={18} /></button>
-                <input
-                  type="range" min={0} max={YEAR_STEPS} step={1} value={posOf(value, input.min, input.max)} disabled={locked}
-                  onChange={(e) => { touch(); setValue(yearAt(Number(e.target.value), input.min, input.max)); setText(''); }}
-                  className="color-slider h-3 flex-1 cursor-pointer appearance-none rounded-full bg-sunken"
-                />
-                <button className="btn btn-secondary h-11 w-11 p-0" disabled={locked} onClick={() => { touch(); setValue((v) => Math.min(input.max, v + 1 === 0 ? 1 : v + 1)); setText(''); }} aria-label="One year later"><Plus size={18} /></button>
+      {/* controls and the button stay together at the bottom, never on top of each other */}
+      <div className="mt-auto flex flex-col gap-3 pt-1">
+        <AnimatePresence initial={false}>
+          {!fb && (
+            <motion.div key="controls" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="flex flex-col gap-3">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  {isYear && <button className="btn btn-secondary h-11 w-11 shrink-0 rounded-full p-0" disabled={locked} onClick={earlier} aria-label="One year earlier"><Minus size={18} /></button>}
+                  {input.kind === 'year' ? (
+                    <input
+                      type="range" min={0} max={YEAR_STEPS} step={1} value={posOf(value, input.min, input.max)} disabled={locked}
+                      onChange={(e) => { touch(); setValue(yearAt(Number(e.target.value), input.min, input.max)); setText(''); }}
+                      className="color-slider h-3 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-sunken"
+                    />
+                  ) : (
+                    <input
+                      type="range" min={logMin} max={logMax} step={0.01} value={Math.log10(value)} disabled={locked}
+                      onChange={(e) => { touch(); setValue(+(10 ** Number(e.target.value)).toPrecision(2)); setText(''); }}
+                      className="color-slider h-3 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-sunken"
+                    />
+                  )}
+                  {isYear && <button className="btn btn-secondary h-11 w-11 shrink-0 rounded-full p-0" disabled={locked} onClick={later} aria-label="One year later"><Plus size={18} /></button>}
+                </div>
+                <div className={`mt-1.5 flex justify-between text-[11px] text-muted ${isYear ? 'px-14' : ''}`}>
+                  <span>{isYear ? formatYear(input.min) : prefix + formatBig(input.min)}</span>
+                  <span>{isYear ? formatYear(input.max) : prefix + formatBig(input.max)}</span>
+                </div>
               </div>
-              <div className={`${item.data.img ? 'mt-0' : 'mt-1'} flex justify-between text-[11px] text-muted`}><span>{formatYear(input.min)}</span><span>{formatYear(input.max)}</span></div>
-              <div className={`${item.data.img ? 'mt-2' : 'mt-4'} flex gap-2`}>
+              <div className="flex gap-2">
                 <input
-                  inputMode="numeric" placeholder={input.min > 0 ? 'or type it: 1975…' : 'or type it: 1066, 44 BC…'} value={text} disabled={locked}
+                  inputMode={isYear ? 'numeric' : 'decimal'}
+                  placeholder={isYear ? (input.min > 0 ? 'or type it: 1975' : 'or type it: 1066, 44 BC') : 'or type it: 2.5m, 40k, 3 billion'}
+                  value={text}
+                  disabled={locked}
                   onChange={(e) => {
                     setText(e.target.value);
-                    const y = parseYear(e.target.value);
-                    if (y !== null) touch();
-                    if (y !== null) setValue(Math.max(input.min, Math.min(input.max, bcOn && !/[a-z-]/i.test(e.target.value) ? -y : y)));
+                    if (input.kind === 'year') {
+                      const y = parseYear(e.target.value);
+                      if (y !== null) {
+                        touch();
+                        setValue(Math.max(input.min, Math.min(input.max, bcOn && !/[a-z-]/i.test(e.target.value) ? -y : y)));
+                      }
+                    } else {
+                      const n = parseBig(e.target.value);
+                      if (n !== null) { touch(); setValue(n); }
+                    }
                   }}
                   onKeyDown={(e) => e.key === 'Enter' && submit()}
-                  className="min-w-0 flex-1 rounded-2xl border border-line bg-surface px-4 py-3 text-center text-base font-medium outline-none placeholder:text-muted/60 focus:border-cyan focus:ring-4 focus:ring-cyan-soft"
+                  className={`${field} flex-1`}
                 />
-                {input.min < 0 && <button
-                  type="button"
-                  disabled={locked}
-                  aria-pressed={bcOn}
-                  onClick={() => {
-                    if (!touched) return setBcPending((b) => !b);
-                    setValue((v) => Math.max(input.min, Math.min(input.max, -v)));
-                  }}
-                  className={`shrink-0 rounded-2xl border px-4 text-sm font-bold transition ${bcOn ? 'border-teal bg-teal text-cream' : 'border-line bg-surface text-muted'}`}
-                  title="Before Christ"
-                >
-                  BC
-                </button>}
+                {isYear && input.min < 0 && (
+                  <button
+                    type="button"
+                    disabled={locked}
+                    aria-pressed={bcOn}
+                    onClick={() => {
+                      if (!touched) return setBcPending((x) => !x);
+                      setValue((v) => Math.max(input.min, Math.min(input.max, -v)));
+                    }}
+                    className={`h-12 shrink-0 rounded-2xl border px-4 text-sm font-bold transition ${bcOn ? 'border-teal bg-teal text-cream' : 'border-line bg-surface text-muted'}`}
+                    title="Before Christ"
+                  >
+                    BC
+                  </button>
+                )}
               </div>
-            </>
-          ) : (
-            <>
-              <input
-                type="range" min={logMin} max={logMax} step={0.01} value={Math.log10(value)} disabled={locked}
-                onChange={(e) => {
-                  touch();
-                  setValue(+(10 ** Number(e.target.value)).toPrecision(2));
-                  setText('');
-                }}
-                className="color-slider h-3 w-full cursor-pointer appearance-none rounded-full bg-sunken"
-              />
-              <div className="mt-1 flex justify-between text-[11px] text-muted"><span>{prefix}{formatBig(input.min)}</span><span>{prefix}{formatBig(input.max)}</span></div>
-              <input
-                inputMode="decimal" placeholder="or type it: 2.5m, 40k, 3 billion…" value={text} disabled={locked}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  const n = parseBig(e.target.value);
-                  if (n !== null) {
-                    touch();
-                    setValue(n);
-                  }
-                }}
-                onKeyDown={(e) => e.key === 'Enter' && submit()}
-                className="mt-4 w-full rounded-2xl border border-line bg-surface px-4 py-3 text-center text-base font-medium outline-none placeholder:text-muted/60 focus:border-cyan focus:ring-4 focus:ring-cyan-soft"
-              />
-            </>
+            </motion.div>
           )}
-        </div>
-      )}
-
-      <button onClick={submit} disabled={locked || !touched} className={`btn btn-primary mt-auto w-full ${item.data.img ? 'mt-3 py-3' : 'py-3.5'}`}>
-        {fb ? `+${fb.points}` : sent ? 'Checking…' : 'Lock in'}
-      </button>
+        </AnimatePresence>
+        <button onClick={submit} disabled={locked || !touched} className="btn btn-primary w-full py-3.5">
+          {fb ? `+${fb.points}` : sent ? 'Checking…' : 'Lock in'}
+        </button>
+      </div>
     </div>
   );
 }

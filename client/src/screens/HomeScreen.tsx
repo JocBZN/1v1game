@@ -5,7 +5,6 @@ import { ArrowRight, Crown, Download, LogIn, Trophy, UserPlus, Users } from 'luc
 import type { Route } from '../App';
 import type { Me } from '../lib/api';
 import { MATCH_DOMAINS } from '../lib/domains';
-import type { DomainId } from '../lib/domains';
 import { LEAGUE_META, leagueProgress } from '../lib/leagues';
 import { useInstallPrompt } from '../lib/pwa';
 import { Avatar, LeagueIcon, TopicIcon, useAnimatedNumber } from '../components/ui';
@@ -131,8 +130,8 @@ function PlayButton({ onPlay, connected, big }: { onPlay: () => void; connected:
   );
 }
 
-/** Soft square per game; tap one to practise it alone. */
-function GameTiles({ onPick, disabled, pc }: { onPick: (d: DomainId) => void; disabled?: boolean; pc?: boolean }) {
+/** Soft square per game: just a showcase of what a duel can throw at you. */
+function GameTiles({ pc }: { pc?: boolean }) {
   return (
     <ul className={pc ? 'grid grid-cols-4 gap-2.5' : 'grid grid-cols-3 gap-3'}>
       {MATCH_DOMAINS.map((d, i) => (
@@ -142,18 +141,14 @@ function GameTiles({ onPick, disabled, pc }: { onPick: (d: DomainId) => void; di
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ delay: 0.15 + i * 0.04, type: 'spring', stiffness: 260, damping: 20 }}
         >
-          <motion.button
-            onClick={() => onPick(d.id)}
-            disabled={disabled}
+          <motion.div
             whileHover={{ y: -4, rotate: i % 2 ? 1.5 : -1.5 }}
-            whileTap={{ scale: 0.95 }}
-            title={`Practise ${d.name}`}
-            className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-3xl p-1.5 text-center shadow-[0_12px_26px_-18px_rgb(70_66_94/0.6)] disabled:opacity-60"
+            className="flex aspect-square w-full cursor-default flex-col items-center justify-center gap-1 rounded-3xl p-1.5 text-center shadow-[0_12px_26px_-18px_rgb(70_66_94/0.6)]"
             style={{ background: d.soft }}
           >
             <TopicIcon domain={d.id} size={pc ? 30 : 36} solid />
             <span className={`line-clamp-2 font-bold leading-tight ${pc ? 'text-[11.5px]' : 'text-[12.5px]'}`} style={{ color: d.color }}>{d.name}</span>
-          </motion.button>
+          </motion.div>
         </motion.li>
       ))}
     </ul>
@@ -170,8 +165,7 @@ function Section({ title, hint }: { title: string; hint?: string }) {
   );
 }
 
-export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractice, connected }: {
-  onPractice: (d: DomainId) => void;
+export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected }: {
   me: Me;
   daily: DailyState | null;
   onPlay: () => void;
@@ -273,6 +267,13 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
     </div>
   );
 
+  // Practice is for testing only: a tiny, faint link at the very bottom.
+  const testLink = (
+    <button onClick={() => onNavigate('games')} className="mx-auto mt-2 px-2 py-1 text-[10px] text-muted/30 transition-colors hover:text-muted">
+      test
+    </button>
+  );
+
   const enter = (i: number) => ({
     initial: { opacity: 0, y: 14 },
     animate: { opacity: 1, y: 0 },
@@ -298,8 +299,8 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
           {premiumLine}
         </motion.section>
         <motion.section {...enter(4)}>
-          <Section title="Practice a game" hint={`${MATCH_DOMAINS.length} games · no rating`} />
-          <GameTiles onPick={onPractice} disabled={!connected} />
+          <Section title={`${MATCH_DOMAINS.length} games`} hint="3 random ones each duel" />
+          <GameTiles />
         </motion.section>
         <motion.section {...enter(5)}>
           <Section title="More" />
@@ -308,6 +309,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
         {guestLine}
         {install_}
         <AdSlot me={me} where="home" layout="phone" />
+        {testLink}
       </div>
 
       {/* ---------- PC: one big square ---------- */}
@@ -339,13 +341,14 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
           {/* right: today, the games, the rest */}
           <div className="flex min-h-0 flex-col gap-5">
             <section className="my-auto">
-              <Section title="Practice a game" hint={`${MATCH_DOMAINS.length} games · no rating`} />
-              <GameTiles onPick={onPractice} disabled={!connected} pc />
+              <Section title={`${MATCH_DOMAINS.length} games`} hint="3 random ones each duel" />
+              <GameTiles pc />
             </section>
             <section className="shrink-0">{secondary}</section>
           </div>
         </motion.div>
         <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,92vh,1060px))]" />
+        {testLink}
       </div>
     </div>
   );
