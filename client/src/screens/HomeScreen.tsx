@@ -267,13 +267,6 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
     </div>
   );
 
-  // Practice is for testing only: a tiny, faint link at the very bottom.
-  const testLink = (
-    <button onClick={() => onNavigate('games')} className="mx-auto mt-2 px-2 py-1 text-[10px] text-muted/30 transition-colors hover:text-muted">
-      test
-    </button>
-  );
-
   const enter = (i: number) => ({
     initial: { opacity: 0, y: 14 },
     animate: { opacity: 1, y: 0 },
@@ -309,7 +302,6 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
         {guestLine}
         {install_}
         <AdSlot me={me} where="home" layout="phone" />
-        {testLink}
       </div>
 
       {/* ---------- PC: one big square ---------- */}
@@ -348,7 +340,6 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           </div>
         </motion.div>
         <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,92vh,1060px))]" />
-        {testLink}
       </div>
     </div>
   );
