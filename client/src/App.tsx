@@ -22,7 +22,6 @@ import { AdBlockGate } from './components/AdBlockGate';
 import { useAdBlock } from './lib/adblock';
 import { useConfig } from './lib/config';
 import { BanSheet } from './components/BanSheet';
-import { IntroSplash, shouldShowIntro } from './components/IntroSplash';
 import { ConsentBanner } from './components/ConsentBanner';
 import { pageview, track, identifyUser, resetUser } from './lib/analytics';
 import { play } from './lib/sound';
@@ -310,8 +309,6 @@ export default function App() {
   const [banOpen, setBanOpen] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(false);
-  // First-visit splash (overlays the app while it loads).
-  const [intro, setIntro] = useState(shouldShowIntro);
 
   const refreshMe = useCallback(() => {
     api.me().then(setMe).catch(() => {});
@@ -402,7 +399,7 @@ export default function App() {
   return (
     <>
       {content}
-      {intro ? <IntroSplash onDone={() => setIntro(false)} /> : <ConsentBanner />}
+      <ConsentBanner />
     </>
   );
 }
