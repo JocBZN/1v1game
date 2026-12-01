@@ -77,7 +77,7 @@ export function RoundScreen() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col pt-3">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pt-3">
         {Mode ? (
           <Suspense fallback={<div className="m-auto text-muted">Loading…</div>}>
             <Mode item={item} feedback={feedback} onAnswer={answer} waiting={waiting} />
@@ -87,7 +87,7 @@ export function RoundScreen() {
         )}
       </div>
 
-      <div className="flex items-center gap-2 pb-1 pt-2">
+      <div className="relative z-10 flex shrink-0 items-center gap-2 pb-[max(4px,env(safe-area-inset-bottom))] pt-2">
         <SoundToggle className="h-11 w-11 shrink-0" />
         {confirmQuit ? (
           <div className="flex flex-1 items-center gap-2">
