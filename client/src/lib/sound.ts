@@ -162,7 +162,25 @@ export function playSlide(pos: number) {
   lastSlide = now;
   try {
     const f = 900 + Math.max(0, Math.min(1, pos)) * 700;
-    tone(f, 0, 0.02, { gain: 0.03, type: 'triangle', slideTo: f * 0.85 });
+    tone(f, 0, 0.02, { gain: 0.0375, type: 'triangle', slideTo: f * 0.85 });
+  } catch {
+    /* never break the game for a sound */
+  }
+}
+
+/**
+ * The last seconds of a question: a soft clock tick each second (5 → 1), tick-tock, getting a little
+ * higher and quicker-sounding as time runs out (a hint of panic, still quiet).
+ */
+export function playCountdown(secondsLeft: number) {
+  if (muted || secondsLeft < 1 || secondsLeft > 5) return;
+  try {
+    const urgency = (5 - secondsLeft) / 4; // 0 at 5 s, 1 at 1 s
+    const f = (secondsLeft % 2 ? 1250 : 1050) * (1 + urgency * 0.25);
+    noise(0, 0.03, { freq: f * 2, q: 6, gain: 0.12 + urgency * 0.06 });
+    tone(f, 0, 0.04, { gain: 0.05 + urgency * 0.03, type: 'triangle', slideTo: f * 0.9 });
+    // at the very end, a quick second tap: tick-tick
+    if (secondsLeft <= 2) tone(f * 1.06, 0.12, 0.035, { gain: 0.04, type: 'triangle', slideTo: f * 0.95 });
   } catch {
     /* never break the game for a sound */
   }

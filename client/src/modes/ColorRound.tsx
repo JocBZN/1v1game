@@ -61,7 +61,7 @@ export function ColorRound({ item, feedback, onAnswer, waiting }: ModeProps<Colo
       <ItemHeader item={item} fb={fb} hideTimer result={match !== null ? `${match}% match` : undefined} />
       {!fb && shownEnd && (
         <div className="-mt-1.5">
-          <div className="mb-1 flex justify-end"><SecondsLeft endsAt={shownEnd} className="text-sm font-bold" /></div>
+          <div className="mb-1 flex justify-end"><SecondsLeft endsAt={shownEnd} className="text-sm font-bold" tick /></div>
           <TimerBar endsAt={shownEnd} totalMs={item.data.seconds * 1000} />
         </div>
       )}

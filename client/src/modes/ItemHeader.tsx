@@ -18,7 +18,7 @@ export function ItemHeader({ item, fb, result, hideTimer }: {
     <>
       <div className="mb-2 flex items-center justify-between text-xs">
         <span className="label">{item.data.index + 1} / {item.data.total}</span>
-        {item.endsAt && showTimer && <SecondsLeft endsAt={item.endsAt} className="text-sm font-bold" />}
+        {item.endsAt && showTimer && <SecondsLeft endsAt={item.endsAt} className="text-sm font-bold" tick />}
         {fb?.itemDone && (
           <motion.span
             initial={{ scale: 1.4, opacity: 0 }}

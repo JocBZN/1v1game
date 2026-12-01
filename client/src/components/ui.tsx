@@ -8,6 +8,7 @@ import { LEAGUE_META } from '../lib/leagues';
 import { DOMAINS, type DomainId } from '../lib/domains';
 import { C } from '../lib/theme';
 import { cn } from '../lib/cn';
+import { playCountdown } from '../lib/sound';
 import type { League } from '../lib/api';
 
 /** Re-renders on every animation frame (or every `ms`) and returns performance.now(). */
@@ -183,9 +184,12 @@ export function IconChip({ icon: Icon, tone = 'cyan', size = 32 }: { icon: Lucid
   );
 }
 
-export function SecondsLeft({ endsAt, className = '' }: { endsAt: number; className?: string }) {
+export function SecondsLeft({ endsAt, className = '', tick = false }: { endsAt: number; className?: string; /** clock ticks in the last 5 s (question timers) */ tick?: boolean }) {
   const now = useNow(100);
   const s = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  useEffect(() => {
+    if (tick) playCountdown(s);
+  }, [tick, s]);
   return <span className={cn('tabular-nums', s <= 5 && 'text-red', className)}>{s}s</span>;
 }
 

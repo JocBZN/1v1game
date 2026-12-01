@@ -44,7 +44,7 @@ export function ChoiceRound({
         <span className="label">
           {item.data.index + 1} / {item.data.total}
         </span>
-        {item.endsAt && !fb && <SecondsLeft endsAt={item.endsAt} className="text-sm font-bold" />}
+        {item.endsAt && !fb && <SecondsLeft endsAt={item.endsAt} className="text-sm font-bold" tick />}
         {fb && (
           <motion.span
             initial={{ scale: 1.6, opacity: 0 }}

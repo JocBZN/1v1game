@@ -148,7 +148,7 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
       <ItemHeader item={item} fb={fb} hideTimer />
       {!fb && shownEnd && (
         <div className="-mt-2">
-          <div className="mb-1 flex justify-end"><SecondsLeft endsAt={shownEnd} className="text-sm font-bold" /></div>
+          <div className="mb-1 flex justify-end"><SecondsLeft endsAt={shownEnd} className="text-sm font-bold" tick /></div>
           <TimerBar endsAt={shownEnd} totalMs={item.data.seconds * 1000} />
         </div>
       )}
