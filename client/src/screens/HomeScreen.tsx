@@ -177,7 +177,6 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
 
   const account = (
     <div className="flex items-center gap-1.5">
-      <SoundToggle />
       {guest && (
         <>
           <button onClick={() => onNavigate('login')} className="btn btn-ghost h-9 px-2 text-sm"><LogIn size={15} /> Log in</button>
@@ -282,7 +281,10 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
       <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-4 pb-8 pt-4 safe-bottom sm:px-6 md:max-w-xl lg:hidden">
         <motion.header {...enter(0)} className="flex items-center justify-between">
           <span className="font-display text-xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
-          {account}
+          <div className="flex items-center gap-1.5">
+            {account}
+            <SoundToggle />
+          </div>
         </motion.header>
         <motion.div {...enter(1)}><RollingTitle /></motion.div>
         <motion.section {...enter(2)} className="flex flex-col gap-3">
@@ -310,16 +312,19 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-          className="grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
+          className="relative grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
         >
+          {/* mute, in the square's top-right corner */}
+          <div className="absolute right-6 top-6 z-10"><SoundToggle /></div>
           {/* left: who you are, who you face, play */}
           <div className="flex min-h-0 flex-col gap-4 [&>*]:shrink-0">
             <header className="flex items-center justify-between">
               <span className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
               {account}
             </header>
+            {/* right under the logo */}
+            <div className="-mt-1"><RollingTitle big /></div>
             <div className="my-auto flex flex-col gap-7">
-              <RollingTitle big />
               <div className="flex flex-col gap-3">
                 <FaceOff me={me} onProfile={() => onNavigate('profile')} />
                 <PlayButton onPlay={onPlay} connected={connected} big />
