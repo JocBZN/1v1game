@@ -484,8 +484,10 @@ function render(s) {
     const el = document.querySelector(`[data-s="${st.key}"]`);
     if (el) tween(el, Number(get(s, st.key)) || 0, st.f ?? ((v) => num(v)));
   }
-  const modes = Object.entries(s.live.modes).map(([k, v]) => `${v} ${k}`).join(', ');
-  $('#livesub').textContent = `${s.live.inDuel} în meci · ${s.live.searching} caută` + (modes ? ` · ${modes}` : '');
+  // duels by opponent type (bots are never counted as people online)
+  const MODE_TXT = { live: 'om vs om', bot: 'vs bot', ghost: 'vs fantomă', friend: 'cu prieteni', practice: 'antrenament vs bot', daily: 'provocarea zilei' };
+  const modes = Object.entries(s.live.modes).map(([k, v]) => `${v} ${v === 1 ? 'meci' : 'meciuri'} ${MODE_TXT[k] ?? k}`).join(', ');
+  $('#livesub').textContent = `${s.live.inDuel} oameni în meci · ${s.live.searching} caută` + (modes ? ` · ${modes}` : '');
   $('#side').innerHTML = [['oameni azi', s.today.people], ['de la început', s.ever.people], ['țări', s.ever.countries], ['meciuri azi', s.today.duels], ['încasat', null]]
     .map(([k, v]) => `<div class="it"><span>${k}</span><b>${v === null ? money(s.ever.revenue) : num(v)}</b></div>`).join('');
 
