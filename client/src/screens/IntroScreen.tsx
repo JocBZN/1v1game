@@ -5,10 +5,28 @@ import type { Found } from '../state/duel';
 import { AsyncTag, Avatar, LeagueBadge, Screen, TopicIcon } from '../components/ui';
 import { FloatingShapes, VsBubble } from '../components/Fun';
 import { PlayerName } from '../components/Frame';
+import { play } from '../lib/sound';
 
 const CELL = 104;
 const SPINS = 5;
 const SPIN_MS = 2300;
+
+/** CSS cubic-bezier(x1, y1, x2, y2): when (in 0..1 of the duration) the reel passes each game. */
+function tickTimes(cells: number, x1: number, y1: number, x2: number, y2: number): number[] {
+  const bez = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  const out: number[] = [];
+  let passed = 0;
+  for (let i = 1; i <= 2000; i++) {
+    const s = i / 2000;
+    const at = bez(x1, x2, s);
+    while (passed < cells && bez(y1, y2, s) * cells >= passed + 0.5) {
+      passed++;
+      // at full speed the games fly past: keep the ticks at least 55 ms apart, a soft purr, not a buzz
+      if (!out.length || (at - out[out.length - 1]) * SPIN_MS >= 55) out.push(at);
+    }
+  }
+  return out;
+}
 
 function Reel({ domain }: { domain: DomainId }) {
   const strip = Array.from({ length: SPINS + 1 }, () => DOMAIN_LIST).flat();
@@ -18,10 +36,16 @@ function Reel({ domain }: { domain: DomainId }) {
 
   useEffect(() => {
     const r = requestAnimationFrame(() => requestAnimationFrame(() => setOffset(target * CELL)));
-    const t = setTimeout(() => setLanded(true), SPIN_MS + 50);
+    const t = setTimeout(() => {
+      setLanded(true);
+      play('reelLand');
+    }, SPIN_MS + 50);
+    // a very soft tick each time a game passes the window, in step with the reel slowing down
+    const ticks = tickTimes(target, 0.12, 0.7, 0.18, 1.02).map((at) => setTimeout(() => play('reelTick'), at * SPIN_MS + 32));
     return () => {
       cancelAnimationFrame(r);
       clearTimeout(t);
+      ticks.forEach(clearTimeout);
     };
   }, [target]);
 

@@ -5,7 +5,8 @@
 
 export type SoundName =
   | 'tap' | 'correct' | 'okay' | 'wrong' | 'found' | 'roundWin' | 'roundLose' | 'roundTie' | 'win' | 'lose' | 'draw'
-  | 'chessMove' | 'chessCapture' | 'chessCheck' | 'putt' | 'bounce' | 'hole' | 'cut' | 'cubeTurn' | 'pickUp' | 'drop';
+  | 'chessMove' | 'chessCapture' | 'chessCheck' | 'putt' | 'bounce' | 'hole' | 'cut' | 'cubeTurn' | 'pickUp' | 'drop'
+  | 'reelTick' | 'reelLand';
 
 const KEY = 'duel.sound';
 const VOLUME = 0.22;
@@ -118,6 +119,9 @@ const SOUNDS: Record<SoundName, () => void> = {
   cubeTurn: () => { noise(0, 0.09, { freq: 700, sweepTo: 1600, q: 1.5, gain: 0.35 }); },
   pickUp: () => { tone(600, 0, 0.05, { gain: 0.12, slideTo: 760 }); },
   drop: () => { tone(560, 0, 0.06, { gain: 0.12, slideTo: 420 }); },
+  // The game-picking reel: a barely-there tick per game passing, then a soft two-note chime as it stops.
+  reelTick: () => { tone(1500, 0, 0.025, { gain: 0.035, type: 'triangle', slideTo: 1200 }); },
+  reelLand: () => { tone(G5, 0, 0.16, { gain: 0.1 }); tone(C6, 0.07, 0.3, { gain: 0.08 }); },
 };
 
 /** Play a sound (silently does nothing if muted, unsupported or blocked). */
