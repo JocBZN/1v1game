@@ -85,10 +85,21 @@ html, body, #root {
   height: 100%;
 }
 
-/* The app is one screen tall and scrolls inside itself; the homepage text (#about in index.html)
-   follows below it in the page. */
-#root {
+/* During a duel the app is one screen tall and scrolls inside itself (the homepage text is hidden).
+   Elsewhere (menu, leaderboard, profile…) the page itself is the only thing that scrolls: the app
+   grows with its content and the homepage text (#about in index.html) follows below it. Two nested
+   scroll areas showed two scroll bars. */
+body.in-duel #root {
   overflow-y: auto;
+}
+body:not(.in-duel) #root {
+  height: auto;
+  min-height: 100%;
+}
+/* "min-h-full" means one screen here (a percentage of an auto-height #root would be nothing). */
+body:not(.in-duel) #root .min-h-full {
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 body {
