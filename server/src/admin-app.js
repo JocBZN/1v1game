@@ -359,29 +359,99 @@ const SECTIONS = [
 ];
 const get = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 
+const PANEL_INFO = {
+  'Acum': 'ce se întâmplă în secunda asta',
+  'Azi': 'de la miezul nopții, ora României',
+  'De la început': 'oameni = IP-uri diferite',
+  'Joc': 'toate meciurile terminate',
+  'Fidelitate': 'câți se întorc',
+  'Bani': 'Premium prin Stripe',
+};
+let trendKey = 'people';
+const TRENDS = [
+  ['people', 'Oameni', '#10b981'],
+  ['newPeople', 'Noi', '#f59e0b'],
+  ['duels', 'Meciuri', '#ef4444'],
+  ['money', 'Încasări', '#6366f1'],
+];
+let lastStats = null;
+
 function buildSections() {
-  const root = $('#sections');
+  $('#kpis').innerHTML = [
+    ['live.people', 'Online acum', '#ef4444', '●'],
+    ['today.people', 'Oameni azi', '#10b981', '↗'],
+    ['today.duels', 'Meciuri azi', '#f59e0b', '⚔'],
+    ['ever.revenue', 'Încasat total', '#6366f1', '$'],
+  ].map(([k, label, c, ic]) => `<div class="kpi"><div class="lab"><span class="ico" style="background:${c}">${ic}</span>${label}</div>
+    <div class="val" data-kpi="${k}">0</div><div class="sub" id="sub-${k.replace('.', '-')}"></div><svg id="sp-${k.replace('.', '-')}" viewBox="0 0 300 54" preserveAspectRatio="none"></svg></div>`).join('');
+
   let html = '';
-  for (const [title, stats] of SECTIONS) {
-    html += `<h2>${title}</h2><div class="grid">` + stats.map((s) =>
-      `<div class="s"><div class="v ${s.c ?? ''}" data-s="${s.key}">0</div><div class="k">${s.label}</div><div class="e">${s.explain}</div></div>`).join('') + '</div>';
+  const ordered = [...SECTIONS].sort((x, y) => (y[0] === 'Azi') - (x[0] === 'Azi'));
+  for (const [title, stats] of ordered) {
+    const wide = title === 'Azi' ? ' wide' : '';
+    html += `<section class="panel${wide}"><div class="ph"><h3>${title}</h3><span>${PANEL_INFO[title] ?? ''}</span></div><div class="pgrid">` + stats.map((st) =>
+      `<div class="st"><div class="v ${st.c ?? ''}" data-s="${st.key}">0</div><div class="k">${st.label}</div><div class="e">${st.explain}</div></div>`).join('') + '</div></section>';
   }
-  html += `<h2>Pe zile · 30 de zile</h2><div class="charts">
-    ${chart('people', 'Oameni pe zi', 'IP-uri diferite în fiecare zi')}
-    ${chart('newPeople', 'Oameni noi pe zi', 'prima vizită în ziua aia')}
-    ${chart('duels', 'Meciuri pe zi', 'dueluri terminate în fiecare zi')}
-    ${chart('money', 'Încasări pe zi', 'bani din Premium, în dolari')}
-    <div class="ch"><div class="k">Meciuri azi, pe ore</div><div class="e">ora României · bara neagră = ora asta</div><div class="bars" id="c-hours"></div><div class="axis"><span>00</span><span>12</span><span>23</span></div></div>
-    <div class="ch"><div class="k">Online, ultimele 24 h</div><div class="e">câți erau conectați, un punct pe minut</div><svg class="spark" id="spark" viewBox="0 0 300 86" preserveAspectRatio="none"></svg></div>
-  </div>
-  <h2>Țări</h2><div class="rows" id="countries"></div>
-  <h2>Jocuri</h2><div class="rows"><div><div class="ch"><div class="k">Azi</div><div class="e">de câte ori s-a jucat fiecare joc azi</div></div><div id="g-today"></div></div><div><div class="ch"><div class="k">30 de zile</div><div class="e">cele mai jucate jocuri</div></div><div id="g-30"></div></div></div>
-  <h2>Adversari</h2><div class="rows" id="opp"></div>
-  <h2>Jucători</h2><div class="rows"><div><div class="ch"><div class="k">Cei mai activi azi</div><div class="e">meciuri jucate · victorii</div></div><div id="top-today"></div></div><div><div class="ch"><div class="k">Cel mai mare rating</div><div class="e">ratingul general</div></div><div id="top-rating"></div></div></div>
-  <h2>Pe site acum</h2><div class="who" id="who"></div>`;
-  root.innerHTML = html;
-  const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add('in'), io.unobserve(e.target))), { threshold: 0.15 });
-  document.querySelectorAll('.s, .bars').forEach((el, i) => { el.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(el); });
+  html += `<section class="panel wide"><div class="ph"><h3>Tendințe · 30 de zile</h3><span id="trend-hint">trece cu mouse-ul peste bare</span></div>
+    <div class="tabs">${TRENDS.map(([k, l]) => `<button class="tab${k === trendKey ? ' on' : ''}" data-trend="${k}">${l}</button>`).join('')}</div>
+    <div class="pbody"><div class="bigbars" id="c-trend"></div><div class="axis"><span id="a-trend"></span><span>azi</span></div></div></section>
+  <section class="panel"><div class="ph"><h3>Meciuri azi, pe ore</h3><span>ora României · negru = ora asta</span></div><div class="pbody"><div class="bars" id="c-hours"></div><div class="axis"><span>00</span><span>12</span><span>23</span></div></div></section>
+  <section class="panel"><div class="ph"><h3>Online, ultimele 24 h</h3><span>un punct pe minut</span></div><div class="pbody"><svg class="spark" id="spark" viewBox="0 0 300 86" preserveAspectRatio="none"></svg></div></section>
+  <section class="panel wide"><div class="ph"><h3>Țări</h3><span>oameni · intrări</span></div><div class="pbody"><div id="countries"></div></div></section>
+  <section class="panel"><div class="ph"><h3>Jocuri azi</h3><span>de câte ori s-a jucat</span></div><div class="pbody" id="g-today"></div></section>
+  <section class="panel"><div class="ph"><h3>Jocuri, 30 de zile</h3><span>cele mai jucate</span></div><div class="pbody" id="g-30"></div></section>
+  <section class="panel"><div class="ph"><h3>Cei mai activi azi</h3><span>meciuri · victorii</span></div><div class="pbody" id="top-today"></div></section>
+  <section class="panel"><div class="ph"><h3>Cel mai mare rating</h3><span>rating general</span></div><div class="pbody" id="top-rating"></div></section>
+  <section class="panel"><div class="ph"><h3>Adversari</h3><span>contra cui joacă oamenii</span></div><div class="pbody"><div id="opp"></div></div></section>
+  <section class="panel"><div class="ph"><h3>Pe site acum</h3><span>cine și ce face</span></div><div class="pbody"><div class="who" id="who"></div></div></section>`;
+  $('#sections').innerHTML = html;
+  document.querySelectorAll('[data-trend]').forEach((btn) => btn.addEventListener('click', () => {
+    trendKey = btn.dataset.trend;
+    document.querySelectorAll('[data-trend]').forEach((x) => x.classList.toggle('on', x === btn));
+    if (lastStats) drawTrend(lastStats);
+  }));
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add('in'), io.unobserve(e.target))), { threshold: 0.08 });
+  document.querySelectorAll('.panel, .bars').forEach((el, i) => { el.style.transitionDelay = (i % 2) * 80 + 'ms'; io.observe(el); });
+}
+
+function sparkPath(vals, color) {
+  if (!vals || vals.length < 2) return '';
+  const m = Math.max(1, ...vals);
+  const pts = vals.map((v, i) => ((i / (vals.length - 1)) * 300).toFixed(1) + ',' + (50 - (v / m) * 44).toFixed(1)).join(' ');
+  const id = 'g' + color.slice(1);
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><polygon points="0,54 ${pts} 300,54" fill="url(#${id})"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+}
+function delta(now, before) {
+  if (!before) return now ? '<b class="up">nou</b> față de ieri' : 'nimic ieri';
+  const d = Math.round(((now - before) / before) * 100);
+  return `<b class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}%</b> față de ieri`;
+}
+function drawKpis(s) {
+  document.querySelectorAll('[data-kpi]').forEach((el) => tween(el, Number(get(s, el.dataset.kpi)) || 0, el.dataset.kpi === 'ever.revenue' ? money : (v) => num(v)));
+  const d = s.days;
+  const yIdx = d.keys.length - 2;
+  $('#sub-live-people').innerHTML = `${s.live.inDuel} în meci · vârf 24 h: ${num(s.live.peak24)}`;
+  $('#sub-today-people').innerHTML = delta(s.today.people, d.people[yIdx]);
+  $('#sub-today-duels').innerHTML = delta(s.today.duels, d.duels[yIdx]);
+  $('#sub-ever-revenue').innerHTML = `${num(s.ever.premium)} Premium · azi ${money(s.today.revenue)}`;
+  $('#sp-live-people').innerHTML = sparkPath(s.history.length > 1 ? s.history : [0, 0], '#ef4444');
+  $('#sp-today-people').innerHTML = sparkPath(d.people, '#10b981');
+  $('#sp-today-duels').innerHTML = sparkPath(d.duels, '#f59e0b');
+  $('#sp-ever-revenue').innerHTML = sparkPath(d.money.reduce((acc, v, i) => (acc.push((acc[i - 1] ?? 0) + v), acc), []), '#6366f1');
+}
+function drawTrend(s) {
+  const t = TRENDS.find((x) => x[0] === trendKey);
+  const vals = s.days[trendKey];
+  const L = s.days.keys.map((x) => x.slice(8) + '.' + x.slice(5, 7));
+  const el = $('#c-trend');
+  const max = Math.max(1, ...vals);
+  if (el.children.length !== vals.length) el.innerHTML = vals.map(() => '<i></i>').join('');
+  [...el.children].forEach((bar, i) => {
+    bar.style.height = Math.max(2, (vals[i] / max) * 100) + '%';
+    bar.style.background = i === vals.length - 1 ? '#14151a' : t[2];
+    bar.dataset.t = `${L[i]}: ${trendKey === 'money' ? money(vals[i]) : num(vals[i])}`;
+  });
+  $('#a-trend').textContent = L[0];
 }
 function chart(id, k, e) {
   return `<div class="ch"><div class="k">${k}</div><div class="e">${e}</div><div class="bars" id="c-${id}"></div><div class="axis"><span id="a-${id}"></span><span>azi</span></div></div>`;
@@ -396,12 +466,15 @@ function bars(el, values, color, labels, fmt = (v) => num(v)) {
     b.style.transitionDelay = i * 15 + 'ms';
   });
 }
+const grown = new WeakSet();
 function rows(el, list, color, total) {
+  const first = !grown.has(el);
+  grown.add(el);
   const max = Math.max(1, ...list.map((x) => x.v));
   el.innerHTML = list.length
-    ? list.map((x) => `<div class="r"><span class="nm">${esc(x.k)}${x.now ? ` <span class="now">· ${x.now} acum</span>` : ''}</span><span class="tr"><i style="background:${color}" data-w="${(x.v / max) * 100}"></i></span><span class="ct">${x.label ?? num(x.v)}</span></div>`).join('')
+    ? list.map((x) => `<div class="r"><span class="nm">${esc(x.k)}${x.now ? ` <span class="now">· ${x.now} acum</span>` : ''}</span><span class="tr"><i style="background:${color}${first ? '' : `;width:${(x.v / max) * 100}%;transition:none`}" data-w="${(x.v / max) * 100}"></i></span><span class="ct">${x.label ?? num(x.v)}</span></div>`).join('')
     : '<div class="r"><span class="nm" style="color:var(--mute)">Încă nimic</span></div>';
-  requestAnimationFrame(() => el.querySelectorAll('.tr i').forEach((i) => (i.style.width = i.dataset.w + '%')));
+  if (first) requestAnimationFrame(() => el.querySelectorAll('.tr i').forEach((i) => (i.style.width = i.dataset.w + '%')));
 }
 
 const statusTxt = { duel: 'în meci', searching: 'caută', room: 'cameră', home: '' };
@@ -418,11 +491,9 @@ function render(s) {
 
   const L = s.days.keys.map((d) => d.slice(8) + '.' + d.slice(5, 7));
   const last = (c) => (i) => (i === L.length - 1 ? '#14151a' : c);
-  bars($('#c-people'), s.days.people, last('#10b981'), L);
-  bars($('#c-newPeople'), s.days.newPeople, last('#f59e0b'), L);
-  bars($('#c-duels'), s.days.duels, last('#ef4444'), L);
-  bars($('#c-money'), s.days.money, last('#6366f1'), L, money);
-  for (const id of ['people', 'newPeople', 'duels', 'money']) $('#a-' + id).textContent = L[0];
+  lastStats = s;
+  drawKpis(s);
+  drawTrend(s);
   const hourNow = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Bucharest', hour: '2-digit', hour12: false })) % 24;
   bars($('#c-hours'), s.hours, (i) => (i === hourNow ? '#14151a' : '#ef4444'), s.hours.map((_, i) => String(i).padStart(2, '0') + ':00'));
 

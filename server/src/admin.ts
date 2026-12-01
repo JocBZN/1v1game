@@ -297,6 +297,44 @@ h2{font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
 .chip b{font-size:9.5px;margin-left:6px;color:var(--mint)}
 .note{color:var(--mute);font-size:12px;margin-top:40px;text-align:center}
 .spark{width:100%;height:90px;display:block}
+/* ---- panels (v2) ---- */
+main{max-width:1180px;padding:28px 20px 90px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:-64px;position:relative;z-index:3}
+@media(min-width:900px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{position:relative;overflow:hidden;border-radius:24px;padding:18px 18px 0;background:#fff;box-shadow:0 1px 0 rgba(16,18,24,.04),0 24px 50px -30px rgba(30,45,80,.45);opacity:0;transform:translateY(18px);animation:rise .8s cubic-bezier(.2,.8,.2,1) forwards}
+.kpi:nth-child(2){animation-delay:.08s}.kpi:nth-child(3){animation-delay:.16s}.kpi:nth-child(4){animation-delay:.24s}
+.kpi .lab{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--mute)}
+.kpi .ico{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+.kpi .val{font-size:36px;font-weight:800;letter-spacing:-.04em;line-height:1.1;margin-top:8px;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:12px;color:var(--mute);margin-top:2px;min-height:18px}
+.kpi .sub b{font-weight:700}.kpi .up{color:#10b981}.kpi .down{color:#ef4444}
+.kpi svg{display:block;width:calc(100% + 36px);height:54px;margin:10px -18px 0}
+.panels{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+@media(min-width:900px){.panels{grid-template-columns:1fr 1fr}.panel.wide{grid-column:1/-1}}
+.panel{background:#fff;border-radius:24px;box-shadow:0 1px 0 rgba(16,18,24,.04),0 24px 50px -32px rgba(30,45,80,.4);overflow:hidden;opacity:0;transform:translateY(16px);transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1)}
+.panel.in{opacity:1;transform:none}
+.ph{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:18px 20px 4px}
+.ph h3{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em}.ph span{font-size:12px;color:var(--mute)}
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr)}
+@media(min-width:640px){.pgrid{grid-template-columns:repeat(3,1fr)}.panel.wide .pgrid{grid-template-columns:repeat(5,1fr)}}
+.st{padding:14px 20px 16px;border-top:1px solid var(--line);position:relative;transition:background .2s}
+.st:hover{background:#f7f9fc}
+.st .v{font-size:24px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
+.st .k{font-size:12.5px;font-weight:600;margin-top:4px}
+.st .e{font-size:11px;color:var(--mute);line-height:1.35;margin-top:1px}
+.st .v.mint{color:var(--mint)}.st .v.pink{color:var(--pink)}.st .v.amber{color:var(--amber)}.st .v.violet{color:var(--violet)}
+.pbody{padding:8px 20px 18px}
+.tabs{display:flex;gap:4px;padding:0 20px;margin-top:8px;flex-wrap:wrap}
+.tab{border:0;background:#f1f3f8;color:var(--mute);font:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:99px;cursor:pointer;transition:background .2s,color .2s}
+.tab.on{background:var(--ink);color:#fff}
+.bigbars{display:flex;align-items:flex-end;gap:4px;height:160px;margin-top:8px}
+.bigbars i{position:relative;flex:1;border-radius:6px 6px 2px 2px;min-height:3px;transform-origin:bottom;transition:height .6s cubic-bezier(.2,.8,.2,1),background .3s}
+.bigbars i:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--ink);color:#fff;font-size:11px;padding:3px 7px;border-radius:6px;margin-bottom:6px;font-style:normal}
+.panel .r{padding:10px 0}.panel .r:first-child{border-top:0}
+.panel #countries,.panel #opp{background:none;border:0;box-shadow:none;padding:0;columns:2 260px}
+.panel .who{padding:4px 0 2px}
+h2{display:none}
+.stage .legend{bottom:84px}.stage .scroll{display:none}
 `;
 
 const page = () => `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -308,7 +346,7 @@ const page = () => `<!doctype html><html lang="ro"><head><meta charset="utf-8"><
 <div class="float glass legend"><span><span class="dot pink"></span>online acum</span><span><span class="dot white"></span>ultimele 48 h</span><span id="dotsN"></span></div>
 <div class="scroll">derulează pentru toate cifrele ↓</div>
 </section>
-<main><div id="sections"></div><p class="note" id="note"></p></main>
+<main><div class="kpis" id="kpis"></div><div class="panels" id="sections"></div><p class="note" id="note"></p></main>
 <script type="module" src="/admin/app.js"></script></body></html>`;
 
 function appJs(): string {
