@@ -6,6 +6,7 @@ import type { ModeProps } from './types';
 import { useHint } from '../state/duel';
 import { ItemHeader, WaitingNote, currentFeedback } from './ItemHeader';
 import { SecondsLeft, TimerBar } from '../components/ui';
+import { playSlide } from '../lib/sound';
 
 type Input = { kind: 'log'; min: number; max: number; prefix?: string } | { kind: 'year'; min: number; max: number };
 interface EstimateData {
@@ -215,13 +216,13 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
                   {input.kind === 'year' ? (
                     <input
                       type="range" min={0} max={YEAR_STEPS} step={1} value={posOf(value, input.min, input.max)} disabled={locked}
-                      onChange={(e) => { touch(); setValue(yearAt(Number(e.target.value), input.min, input.max)); setText(''); }}
+                      onChange={(e) => { touch(); playSlide(Number(e.target.value) / YEAR_STEPS); setValue(yearAt(Number(e.target.value), input.min, input.max)); setText(''); }}
                       className="color-slider h-3 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-sunken"
                     />
                   ) : (
                     <input
                       type="range" min={logMin} max={logMax} step={0.01} value={Math.log10(value)} disabled={locked}
-                      onChange={(e) => { touch(); setValue(+(10 ** Number(e.target.value)).toPrecision(2)); setText(''); }}
+                      onChange={(e) => { touch(); playSlide((Number(e.target.value) - logMin) / (logMax - logMin)); setValue(+(10 ** Number(e.target.value)).toPrecision(2)); setText(''); }}
                       className="color-slider h-3 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-sunken"
                     />
                   )}

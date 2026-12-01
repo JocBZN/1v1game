@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ModeProps } from './types';
 import { ItemHeader, WaitingNote, currentFeedback } from './ItemHeader';
 import { SecondsLeft, TimerBar } from '../components/ui';
+import { playSlide } from '../lib/sound';
 
 interface ColorData {
   rgb: [number, number, number];
@@ -88,6 +89,7 @@ export function ColorRound({ item, feedback, onAnswer, waiting }: ModeProps<Colo
               value={rgb[i]}
               disabled={sent || !!fb}
               onChange={(e) => {
+                playSlide(Number(e.target.value) / 255);
                 setMoved((m) => m.map((v, k) => v || k === i));
                 setRgb((c) => c.map((v, k) => (k === i ? Number(e.target.value) : v)));
               }}

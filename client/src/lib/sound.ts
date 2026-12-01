@@ -149,3 +149,21 @@ export function installButtonSounds() {
   document.addEventListener('pointerdown', onDown, { capture: true });
   return () => document.removeEventListener('pointerdown', onDown, { capture: true });
 }
+
+let lastSlide = 0;
+/**
+ * A barely-there tick while a slider moves; its pitch follows the position (0..1), higher to the right.
+ * At most one every 45 ms, so a fast drag is a soft purr, not a buzz.
+ */
+export function playSlide(pos: number) {
+  if (muted) return;
+  const now = performance.now();
+  if (now - lastSlide < 45) return;
+  lastSlide = now;
+  try {
+    const f = 900 + Math.max(0, Math.min(1, pos)) * 700;
+    tone(f, 0, 0.02, { gain: 0.03, type: 'triangle', slideTo: f * 0.85 });
+  } catch {
+    /* never break the game for a sound */
+  }
+}
