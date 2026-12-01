@@ -312,39 +312,38 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-          className="relative grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
+          className="relative grid w-[max(820px,min(94vw,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-x-10 gap-y-7 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
         >
           {/* mute, in the square's top-right corner */}
           <div className="absolute right-6 top-6 z-10"><SoundToggle /></div>
-          {/* left: who you are, who you face, play */}
-          <div className="flex min-h-0 flex-col gap-4 [&>*]:shrink-0">
+          {/* row 1: logo and the rolling title right under it */}
+          <div className="flex flex-col gap-3">
             <header className="flex items-center justify-between">
               <span className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
               {account}
             </header>
-            {/* right under the logo */}
-            <div className="-mt-1"><RollingTitle big /></div>
-            <div className="my-auto flex flex-col gap-7">
-              <div className="flex flex-col gap-3">
-                <FaceOff me={me} onProfile={() => onNavigate('profile')} />
-                <PlayButton onPlay={onPlay} connected={connected} big />
-                <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
-                {premiumLine}
-              </div>
-            </div>
+            <RollingTitle big />
+          </div>
+          <div />
+          {/* row 2: who you are, who you face, play | the games, both starting at the same height */}
+          <div className="flex flex-col gap-3">
+            <FaceOff me={me} onProfile={() => onNavigate('profile')} />
+            <PlayButton onPlay={onPlay} connected={connected} big />
+            <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
+            {premiumLine}
+          </div>
+          <section className="-mt-7">
+            <Section title={`${MATCH_DOMAINS.length} games`} hint="3 random ones each duel" />
+            <GameTiles pc />
+          </section>
+          {/* row 3: the rest, close below */}
+          <div className="flex flex-col justify-end gap-3">
             {guestLine}
             {install_}
           </div>
-          {/* right: today, the games, the rest */}
-          <div className="flex min-h-0 flex-col gap-5">
-            <section className="my-auto">
-              <Section title={`${MATCH_DOMAINS.length} games`} hint="3 random ones each duel" />
-              <GameTiles pc />
-            </section>
-            <section className="shrink-0">{secondary}</section>
-          </div>
+          <section className="flex flex-col justify-end">{secondary}</section>
         </motion.div>
-        <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,92vh,1060px))]" />
+        <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,1060px))]" />
       </div>
     </div>
   );
