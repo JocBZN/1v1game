@@ -118,8 +118,8 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
   const locked = sent || !!fb;
   const shownEnd = item.endsAt ? item.endsAt - GRACE_MS : null;
   const prefix = input.kind === 'log' ? input.prefix ?? '' : '';
-  const unit = item.data.unit && item.data.unit !== '$' ? ` ${item.data.unit}` : '';
-  const show = (n: number) => (input.kind === 'year' ? formatYear(Math.round(n)) : `${prefix}${formatBig(n)}${unit}`);
+  /** In the guess card: just the number (the question already says what it counts). */
+  const showNum = (n: number) => (input.kind === 'year' ? formatYear(Math.round(n)) : `${prefix}${formatBig(n)}`);
 
   const answer = typeof fb?.answer === 'number' ? (fb.answer as number) : null;
   const guess = typeof fb?.guess === 'number' ? (fb.guess as number) : null;
@@ -136,7 +136,7 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
   const logMin = input.kind === 'log' ? Math.log10(input.min) : 0;
   const logMax = input.kind === 'log' ? Math.log10(input.max) : 0;
 
-  const shown = fb && guess !== null ? show(guess) : touched ? show(value) : null;
+  const shown = fb && guess !== null ? showNum(guess) : touched ? showNum(value) : null;
   const field = 'h-12 min-w-0 rounded-2xl border border-line bg-surface/90 px-4 text-center text-base font-medium outline-none transition placeholder:text-muted/60 focus:border-cyan focus:ring-4 focus:ring-cyan-soft disabled:opacity-60';
   const isYear = input.kind === 'year';
   const earlier = () => { touch(); setValue((v) => Math.max(input.min, noZero(v - 1 === 0 ? -1 : v - 1))); setText(''); };
@@ -156,13 +156,13 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
       <h2 className={`text-center font-semibold tracking-tight ${item.data.img ? 'text-base' : 'mt-2 text-2xl leading-snug'}`}>{item.data.q}</h2>
 
       {/* the number: your guess while you choose, then your guess next to the answer */}
-      <motion.div className="mx-auto w-full max-w-md rounded-3xl bg-surface/80 p-4 text-center shadow-[0_12px_30px_-22px_rgb(70_66_94/0.6)]">
+      <motion.div className="mx-auto w-full max-w-md rounded-3xl bg-surface/80 px-4 py-5 text-center shadow-[0_12px_30px_-22px_rgb(70_66_94/0.6)]">
         {answer === null ? (
           <>
             <div className="label">Your guess</div>
             {/* Updated in place while dragging (a new animated element per value lagged); only the
                 first number pops in. */}
-            <div className="flex h-11 items-center justify-center">
+            <div className="flex min-h-16 items-center justify-center py-1">
               {shown === null ? (
                 <span className="font-display text-4xl font-bold text-muted/40">?</span>
               ) : (
@@ -170,7 +170,7 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ type: 'spring', stiffness: 520, damping: 34 }}
-                  className="truncate font-display text-4xl font-bold tabular-nums tracking-tight will-change-transform"
+                  className="break-words font-display text-[2.6rem] font-bold leading-tight tabular-nums tracking-tight will-change-transform sm:text-5xl"
                 >
                   {shown}
                 </motion.span>
@@ -179,7 +179,7 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
             {!touched && !hint && <div className="text-xs text-muted">Slide or type your answer</div>}
             {hint && typeof hint.low === 'number' && (
               <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
-                Hint: between {show(hint.low)} and {show(hint.high)}
+                Hint: between {showNum(hint.low)} and {showNum(hint.high)}
               </motion.div>
             )}
           </>
@@ -187,11 +187,11 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5">
             <div className="min-w-0">
               <div className="label">You</div>
-              <div className="truncate font-display text-2xl font-bold tabular-nums">{guess !== null ? show(guess) : '–'}</div>
+              <div className="break-words font-display text-3xl font-bold leading-tight tabular-nums">{guess !== null ? showNum(guess) : '–'}</div>
             </div>
             <div className="min-w-0 border-l border-line pl-3">
               <div className="label">Answer</div>
-              <div className="truncate font-display text-2xl font-bold tabular-nums text-teal">{show(answer)}</div>
+              <div className="break-words font-display text-3xl font-bold leading-tight tabular-nums text-teal">{showNum(answer)}</div>
             </div>
             {off && <div className="col-span-2 text-sm font-semibold text-muted">{off}</div>}
             {typeof fb?.note === 'string' && <div className="col-span-2 text-xs text-muted">{fb.note as string}</div>}
