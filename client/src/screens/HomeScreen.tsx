@@ -26,7 +26,7 @@ function RollingTitle({ big }: { big?: boolean }) {
   }, [still]);
   const d = MATCH_DOMAINS[i];
   return (
-    <h1 className={`font-display font-bold leading-[1.05] tracking-tight ${big ? 'text-5xl' : 'text-[2.15rem]'}`}>
+    <h1 className={`font-display font-bold leading-[1.05] tracking-tight ${big ? 'text-[2.4rem]' : 'text-[2.15rem]'}`}>
       Beat one person at
       <span className="relative block h-[1.15em] overflow-hidden">
         <AnimatePresence mode="popLayout" initial={false}>
@@ -199,8 +199,8 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
   const secondary = (
     <div className="grid grid-cols-2 gap-3">
       {[
-        { to: 'friend' as Route, icon: Users, label: 'Play a friend', sub: 'private room, no rating', color: '#ffb0a3', off: !connected },
-        { to: 'leaderboard' as Route, icon: Trophy, label: 'Leaderboard', sub: 'see who’s on top', color: '#00b9be', off: false },
+        { to: 'friend' as Route, icon: Users, label: 'Play a friend', color: '#ffb0a3', off: !connected },
+        { to: 'leaderboard' as Route, icon: Trophy, label: 'Leaderboard', color: '#00b9be', off: false },
       ].map((b) => (
         <motion.button
           key={b.label}
@@ -208,15 +208,12 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           disabled={b.off}
           whileHover={{ y: -3 }}
           whileTap={{ scale: 0.96 }}
-          className="flex items-center gap-3 rounded-3xl bg-surface/80 p-3 text-left shadow-[0_10px_30px_-20px_rgb(70_66_94/0.5)] backdrop-blur disabled:opacity-50"
+          className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-surface/80 px-3 text-sm font-bold shadow-[0_10px_30px_-20px_rgb(70_66_94/0.5)] backdrop-blur disabled:opacity-50"
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style={{ background: b.color }}>
-            <b.icon size={19} className="text-slate" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: b.color }}>
+            <b.icon size={15} className="text-slate" />
           </span>
-          <span className="min-w-0">
-            <span className="block text-sm font-bold">{b.label}</span>
-            <span className="block truncate text-[11px] text-muted">{b.sub}</span>
-          </span>
+          <span className="truncate">{b.label}</span>
         </motion.button>
       ))}
     </div>
@@ -298,15 +295,12 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           transition={{ type: 'spring', stiffness: 200, damping: 24 }}
           className="grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 overflow-hidden rounded-[2.5rem] bg-surface/85 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45)] backdrop-blur"
         >
-          <div className="flex min-h-0 flex-col gap-6">
+          <div className="flex min-h-0 flex-col gap-4 [&>*]:shrink-0">
             <header className="flex items-center justify-between">
               <span className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
               {account}
             </header>
             <RollingTitle big />
-            <p className="text-sm leading-relaxed text-muted">
-              Three quick rounds against one opponent: a live player when someone’s online, otherwise a recorded player or a bot. Win two and the match is yours.
-            </p>
             <FaceOff me={me} onProfile={() => onNavigate('profile')} />
             <PlayButton onPlay={onPlay} connected={connected} big />
             <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />

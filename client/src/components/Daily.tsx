@@ -1,8 +1,8 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, CalendarDays, Check, Flame } from 'lucide-react';
+import { ArrowRight, Check, Flame } from 'lucide-react';
 import type { DailyState } from '../lib/daily';
 import { untilReset } from '../lib/daily';
-import { TopicIcon, useNow } from './ui';
+import { useNow } from './ui';
 
 /** The streak flame with its number; flickers while the streak is alive. */
 export function StreakFlame({ n, size = 22, alive = true }: { n: number; size?: number; alive?: boolean }) {
@@ -24,10 +24,10 @@ export function StreakFlame({ n, size = 22, alive = true }: { n: number; size?: 
 }
 
 /** Home card: today's challenge, the streak and a way in. */
-export function DailyCard({ daily, onOpen, big }: { daily: DailyState | null; onOpen: () => void; big?: boolean }) {
+export function DailyCard({ daily, onOpen }: { daily: DailyState | null; onOpen: () => void; big?: boolean }) {
   useNow(30_000);
   const still = useReducedMotion();
-  if (!daily) return <div className={`animate-pulse rounded-3xl bg-surface/70 ${big ? 'h-[92px]' : 'h-[84px]'}`} />;
+  if (!daily) return <div className="h-[64px] animate-pulse rounded-2xl bg-surface/70" />;
   const done = !!daily.played;
   const s = daily.streak;
   const atRisk = !done && s.current > 0;
@@ -36,7 +36,7 @@ export function DailyCard({ daily, onOpen, big }: { daily: DailyState | null; on
       onClick={onOpen}
       whileHover={{ y: -3 }}
       whileTap={{ scale: 0.97 }}
-      className={`relative flex w-full items-center gap-3 overflow-hidden rounded-3xl text-left shadow-[0_14px_30px_-18px_rgb(70_66_94/0.6)] ${done ? 'bg-surface/90' : 'bg-slate text-cream'} ${big ? 'p-4' : 'p-3.5'}`}
+      className={`relative flex h-16 w-full items-center gap-3 overflow-hidden rounded-2xl px-3 text-left shadow-[0_12px_28px_-18px_rgb(70_66_94/0.6)] ${done ? 'bg-surface/90' : 'bg-slate text-cream'}`}
     >
       {!done && !still && (
         <motion.span
@@ -46,27 +46,24 @@ export function DailyCard({ daily, onOpen, big }: { daily: DailyState | null; on
           transition={{ duration: 3, repeat: Infinity }}
         />
       )}
-      <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${done ? 'bg-cyan-soft' : 'bg-cream/10'}`}>
-        <StreakFlame n={s.current} alive={s.current > 0} />
+      <span className={`relative flex h-10 min-w-10 shrink-0 items-center justify-center rounded-xl px-1.5 ${done ? 'bg-cyan-soft' : 'bg-cream/10'}`}>
+        <StreakFlame n={s.current} size={18} alive={s.current > 0} />
       </span>
       <span className="relative min-w-0 flex-1">
         <span className="flex items-center gap-1.5 text-sm font-bold">
-          <CalendarDays size={14} /> Daily challenge
-          {done && <span className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-teal px-1.5 py-0.5 text-[10px] text-cream"><Check size={10} strokeWidth={3} /> done</span>}
+          Daily challenge
+          {done && <Check size={14} strokeWidth={3} className="text-teal" />}
         </span>
         <span className={`block truncate text-xs ${done ? 'text-muted' : 'opacity-75'}`}>
           {done
-            ? `${daily.played!.score} pts · #${daily.played!.rank ?? '–'} of ${daily.players} · new in ${untilReset(daily.resetsAt)}`
+            ? `#${daily.played!.rank ?? '–'} of ${daily.players} today · next in ${untilReset(daily.resetsAt)}`
             : atRisk
               ? `Play today to keep your ${s.current}-day streak`
-              : `Same games for everyone · ${daily.players} played today`}
-        </span>
-        <span className="mt-1.5 flex gap-1">
-          {daily.domains.map((d) => <TopicIcon key={d} domain={d} size={20} solid />)}
+              : 'Same 3 games for everyone today'}
         </span>
       </span>
-      <span className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${done ? 'bg-sunken text-slate' : 'bg-red text-white'}`}>
-        <ArrowRight size={18} strokeWidth={2.5} />
+      <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${done ? 'bg-sunken text-slate' : 'bg-red text-white'}`}>
+        <ArrowRight size={17} strokeWidth={2.5} />
       </span>
     </motion.button>
   );
