@@ -312,7 +312,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-          className="relative grid w-[max(820px,min(94vw,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] grid-rows-[auto_auto_auto] gap-x-10 gap-y-7 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
+          className="relative grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] gap-x-10 gap-y-7 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
         >
           {/* mute, in the square's top-right corner */}
           <div className="absolute right-6 top-6 z-10"><SoundToggle /></div>
@@ -336,14 +336,14 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
             <Section title={`${MATCH_DOMAINS.length} games`} hint="3 random ones each duel" />
             <GameTiles pc />
           </section>
-          {/* row 3: the rest, close below */}
+          {/* row 3: the rest, at the bottom of the square */}
           <div className="flex flex-col justify-end gap-3">
             {guestLine}
             {install_}
           </div>
           <section className="flex flex-col justify-end">{secondary}</section>
         </motion.div>
-        <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,1060px))]" />
+        <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,92vh,1060px))]" />
       </div>
     </div>
   );
