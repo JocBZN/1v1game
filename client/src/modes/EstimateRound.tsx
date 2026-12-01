@@ -23,11 +23,11 @@ interface EstimateData {
 }
 
 const GRACE_MS = 700;
-const WORDS: [number, string][] = [[1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']];
+const WORDS: [number, string][] = [[1e18, 'quintillion'], [1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']];
 
 /** 2_500_000 → "2.5 million", 1234 → "1,234", 0.4 → "0.40". */
 export function formatBig(n: number): string {
-  if (n >= 1e18) return n.toExponential(1).replace('e+', ' × 10^');
+  if (n >= 1e21) return n.toExponential(1).replace('e+', ' × 10^');
   for (const [v, w] of WORDS) if (n >= v * 10 || (v >= 1e6 && n >= v)) return `${+(n / v).toPrecision(3)} ${w}`;
   if (n >= 100) return Math.round(n).toLocaleString('en-US');
   return n >= 1 ? `${+n.toPrecision(3)}` : n.toFixed(2);
@@ -36,9 +36,9 @@ export function formatBig(n: number): string {
 /** "2.5m", "3k", "1.2 billion", "1e6", "1,200" → number. */
 function parseBig(s: string): number | null {
   const t = s.trim().toLowerCase().replace(/[,$\s]/g, '');
-  const m = t.match(/^(\d*\.?\d+(?:e\d+)?)(k|thousand|m|mil|million|b|bn|billion|t|trillion)?$/);
+  const m = t.match(/^(\d*\.?\d+(?:e\d+)?)(k|thousand|m|mil|million|b|bn|billion|t|trillion|quadrillion|quintillion)?$/);
   if (!m) return null;
-  const mult: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, mil: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, trillion: 1e12 };
+  const mult: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, mil: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, trillion: 1e12, quadrillion: 1e15, quintillion: 1e18 };
   const n = parseFloat(m[1]) * (m[2] ? mult[m[2]] : 1);
   return Number.isFinite(n) && n > 0 ? n : null;
 }

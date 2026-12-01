@@ -1,7 +1,7 @@
 /**
  * More "Opinion" questions: numbers with a known answer. Exact counts and fixed facts where possible;
  * measured or changing values carry a note ("approximate", "2023") that is shown with the answer.
- * Every answer is ≥ 1 and ≤ 1e20 (the game's slider range).
+ * Every answer is ≥ 1 and ≤ 4.5e19 (the game’s slider range: 45 quintillion, just above the largest answer).
  */
 type Fact = [string, number, string?];
 const many = (rows: [string, number][], q: (name: string) => string, note?: string): Fact[] => rows.map(([n, v]) => [q(n), v, note]);

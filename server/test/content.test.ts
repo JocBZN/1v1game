@@ -78,7 +78,7 @@ describe('estimate questions', () => {
   });
 
   it('opinion, price and follower answers are inside each game’s slider range', () => {
-    for (const x of opinionQuestions()) expect(x.answer >= 1 && x.answer <= 1e20, x.q).toBe(true);
+    for (const x of opinionQuestions()) expect(x.answer >= 1 && x.answer <= 4.5e19, x.q).toBe(true);
     for (const x of priceQuestions()) expect(x.answer >= 0.1 && x.answer <= 1e12, x.q).toBe(true);
     for (const x of followerQuestions()) expect(x.answer >= 1_000 && x.answer <= 1e11, x.q).toBe(true);
     expect(unique(priceQuestions())).toBe(priceQuestions().length);

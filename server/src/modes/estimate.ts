@@ -126,7 +126,7 @@ import { photoQuestions } from './photos';
 
 export const opinionMode = makeEstimateMode({
   id: 'opinion', name: 'Opinion', questions: opinionQuestions,
-  input: { kind: 'log', min: 1, max: 1e20 }, perRound: 4, itemMs: 30_000, zeroAt: 30, thinkMs: 13_000,
+  input: { kind: 'log', min: 1, max: 4.5e19 }, perRound: 4, itemMs: 30_000, zeroAt: 30, thinkMs: 13_000,
 });
 export const yearMode = makeEstimateMode({
   id: 'year', name: 'Release year', questions: yearQuestions,
