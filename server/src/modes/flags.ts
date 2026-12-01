@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { dataFile } from '../paths';
 import { simulateChoiceBot, validateChoice, type ChoiceItem } from './choice';
+import { choiceHint } from './hints';
 import { sumScore, type GameMode, type RoundContent } from './types';
 
 export interface Country {
@@ -64,6 +65,10 @@ export const flagsMode: GameMode<FlagsContent> = {
   publicItem(content, index) {
     const it = content.items[index];
     return { flag: flagEmoji(it.code), options: it.options, stars: it.stars ?? 3, index, total: content.items.length };
+  },
+
+  hint(content, index) {
+    return choiceHint(content.items[index], index);
   },
 
   validateAnswer(content, index, answer, ctx) {

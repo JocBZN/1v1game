@@ -31,9 +31,9 @@ export function VehiclesRound(props: ModeProps<VehicleData>) {
       compact
       header={
         item && (
-          <div className="-mt-2 flex flex-col">
+          <div className="-mt-2 flex min-h-0 flex-1 flex-col">
             <div className="label flex items-center justify-center gap-2">{item.data.q} <Stars n={item.data.stars ?? 3} size={11} className="text-orange-strong" /></div>
-            <Photo src={item.data.img} className="h-[24vh] min-h-36 sm:h-[34vh]" />
+            <Photo src={item.data.img} className="min-h-28 max-h-[42vh] flex-1" />
             <div className="mt-1 min-h-4 text-center">
               {fb && typeof fb.place === 'string' && <div className="text-sm font-semibold text-text">{fb.place}</div>}
               {fb && isCredit(fb.credit) && (

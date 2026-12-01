@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Check, Clock, X } from 'lucide-react';
-import type { CurrentItem, Feedback } from '../state/duel';
+import { useHint, type CurrentItem, type Feedback } from '../state/duel';
 import { SecondsLeft, TimerBar } from '../components/ui';
 import { cn } from '../lib/cn';
 
@@ -23,6 +23,8 @@ export function ChoiceRound({
   compact?: boolean;
 }) {
   const [chosen, setChosen] = useState<number | null>(null);
+  const hint = useHint(item);
+  const removed = new Set<number>(Array.isArray(hint?.remove) ? hint!.remove : []);
   useEffect(() => setChosen(null), [item?.item, item?.round]);
 
   if (!item) return <div className="m-auto text-muted">…</div>;
@@ -36,7 +38,7 @@ export function ChoiceRound({
       initial={{ opacity: 0, x: 24 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-      className="flex flex-1 flex-col"
+      className="flex min-h-0 flex-1 flex-col"
     >
       <div className="mb-2 flex items-center justify-between text-xs">
         <span className="label">
@@ -55,9 +57,9 @@ export function ChoiceRound({
       </div>
       {item.endsAt && item.limitMs ? (fb ? <div className="h-2" /> : <TimerBar endsAt={item.endsAt} totalMs={item.limitMs} />) : null}
 
-      <div className={cn('flex flex-1 flex-col justify-center', compact ? 'py-2' : 'py-4')}>{header}</div>
+      <div className={cn('flex min-h-0 flex-1 flex-col justify-center', compact ? 'py-2' : 'py-4')}>{header}</div>
 
-      <div className={layout === 'grid' ? 'grid grid-cols-2 gap-2.5 pb-2' : cn('grid pb-2', compact ? 'gap-2' : 'gap-2.5')}>
+      <div className={cn('shrink-0', layout === 'grid' ? 'grid grid-cols-2 gap-2.5 pb-2' : cn('grid pb-2', compact ? 'gap-2' : 'gap-2.5'))}>
         {item.data.options.map((opt, i) => {
           const isCorrect = correctIndex === i;
           const isChosen = chosen === i || (fb?.chosen as number | null) === i;
@@ -76,6 +78,8 @@ export function ChoiceRound({
             } else {
               cls = 'border-line bg-surface opacity-45';
             }
+          } else if (removed.has(i)) {
+            cls = 'border-line bg-surface opacity-30 line-through';
           } else if (isChosen) {
             cls = 'border-text bg-white';
             badge = 'bg-text text-cream';
@@ -87,9 +91,9 @@ export function ChoiceRound({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.04 * i, type: 'spring', stiffness: 320, damping: 26 }}
               whileTap={locked ? undefined : { y: 3 }}
-              disabled={locked}
+              disabled={locked || removed.has(i)}
               onClick={() => {
-                if (locked) return;
+                if (locked || removed.has(i)) return;
                 setChosen(i);
                 onAnswer(i);
               }}
@@ -104,7 +108,7 @@ export function ChoiceRound({
                   {fb && isCorrect ? <Check size={16} strokeWidth={3} /> : fb && isChosen ? <X size={16} strokeWidth={3} /> : LETTERS[i]}
                 </span>
               )}
-              <span className="font-semibold">{opt}</span>
+              <span className="min-w-0 break-words font-semibold [hyphens:auto]">{opt}</span>
             </motion.button>
           );
         })}

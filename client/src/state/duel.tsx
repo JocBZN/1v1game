@@ -119,6 +119,8 @@ export interface DuelState {
   round: { index: number; domain: DomainId; timeLimit: number; endsAt: number; itemCount: number } | null;
   item: CurrentItem | null;
   feedback: Feedback | null;
+  /** The hint taken for the current item (it then scores half). */
+  hint: { round: number; item: number; data: Record<string, any> } | null;
   scores: { you: number; opponent: number; opponentProgress: number; opponentFinished: boolean; itemCount: number };
   waiting: boolean;
   roundEnd: RoundEnd | null;
@@ -139,6 +141,7 @@ const initial: DuelState = {
   round: null,
   item: null,
   feedback: null,
+  hint: null,
   scores: { you: 0, opponent: 0, opponentProgress: 0, opponentFinished: false, itemCount: 0 },
   waiting: false,
   roundEnd: null,
@@ -158,6 +161,7 @@ type Action =
   | { type: 'round:start'; data: { index: number; domain: DomainId; timeLimit: number; remainingMs: number; itemCount: number } }
   | { type: 'round:item'; data: { round: number; item: number; data: unknown; itemTimeLimit: number | null } }
   | { type: 'round:feedback'; data: FeedbackData }
+  | { type: 'round:hint'; data: { round: number; item: number } & Record<string, any> }
   | { type: 'round:scores'; data: DuelState['scores'] & { round: number } }
   | { type: 'round:wait' }
   | { type: 'round:end'; data: Omit<RoundEnd, 'endsAt'> & { durationMs: number } }
@@ -194,9 +198,14 @@ function reducer(s: DuelState, a: Action): DuelState {
         item: null, feedback: null, waiting: false,
         scores: { ...initial.scores, itemCount: a.data.itemCount },
       };
+    case 'round:hint': {
+      const { round, item, ...data } = a.data;
+      return { ...s, hint: { round, item, data } };
+    }
     case 'round:item':
       return {
         ...s,
+        hint: null,
         item: {
           round: a.data.round, item: a.data.item, data: a.data.data,
           endsAt: a.data.itemTimeLimit != null ? now + a.data.itemTimeLimit : null,
@@ -269,6 +278,8 @@ interface DuelApi {
   setRoomGames(allowed: DomainId[]): void;
   cancel(): void;
   answer(answer: unknown): void;
+  /** Ask for a hint on the current item (costs half its points). */
+  askHint(): void;
   forfeit(): void;
   reset(): void;
   /** Set when a free account used all its ranked duels for today. */
@@ -337,6 +348,7 @@ export function DuelProvider({ children }: { children: ReactNode }) {
       on<any>('round:start', (data) => dispatch({ type: 'round:start', data })),
       on<any>('round:item', (data) => dispatch({ type: 'round:item', data })),
       on<any>('round:feedback', (data) => dispatch({ type: 'round:feedback', data })),
+      on<any>('round:hint', (data) => dispatch({ type: 'round:hint', data })),
       on<any>('round:scores', (data) => dispatch({ type: 'round:scores', data })),
       on('round:wait', () => dispatch({ type: 'round:wait' })),
       on<any>('round:end', (data) => dispatch({ type: 'round:end', data })),
@@ -403,6 +415,11 @@ export function DuelProvider({ children }: { children: ReactNode }) {
       if (!st.item) return;
       getSocket().emit('round:answer', { round: st.item.round, item: st.item.item, answer });
     },
+    askHint: () => {
+      const st = stateRef.current;
+      if (!st.item) return;
+      getSocket().emit('round:hint', { round: st.item.round, item: st.item.item });
+    },
     forfeit: () => getSocket().emit('duel:forfeit'),
     reset: () => dispatch({ type: 'reset' }),
     limit,
@@ -416,4 +433,11 @@ export function useDuel(): DuelApi {
   const v = useContext(Ctx);
   if (!v) throw new Error('useDuel outside DuelProvider');
   return v;
+}
+
+/** The hint for this item, once the player has taken one. */
+export function useHint(item: { round: number; item: number } | null | undefined): Record<string, any> | null {
+  const { state } = useDuel();
+  const h = state.hint;
+  return h && item && h.round === item.round && h.item === item.item ? h.data : null;
 }

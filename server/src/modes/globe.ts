@@ -10,6 +10,7 @@ import type { Feature, MultiPolygon, Polygon, Position } from 'geojson';
 import type { Topology } from 'topojson-specification';
 import { loadCountries } from './flags';
 import { isNum, simulateItemBot } from './sim';
+import { nearbyPoint } from './hints';
 import { sumScore, type GameMode, type RoundContent } from './types';
 
 export const GLOBE_ITEMS = 5;
@@ -128,6 +129,14 @@ export const globeMode: GameMode<GlobeContent> = {
 
   publicItem(content, index) {
     return { name: content.items[index].name, index, total: content.items.length, seconds: GLOBE_ITEM_MS / 1000 };
+  },
+
+  hint(content, index) {
+    const c = byName(content.items[index].name);
+    if (!c) return null;
+    const [lon, lat] = geoCentroid(c.feature);
+    // a circle that holds the country, not centred on it
+    return { circle: nearbyPoint(lon, lat, index), km: Math.round(Math.max(900, Math.sqrt(c.area) * 6371 * 0.6 + 500)) };
   },
 
   validateAnswer(content, index, answer) {

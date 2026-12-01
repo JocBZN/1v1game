@@ -11,6 +11,7 @@ import { dataFile } from '../paths';
 import { imagePath, onImageLookup, prefetchImages } from '../images';
 import { simulateChoiceBot, validateChoice, type ChoiceItem } from './choice';
 import { loadCountries, type Country } from './flags';
+import { choiceHint } from './hints';
 import { sumScore, type GameMode, type RoundContent } from './types';
 
 interface Photo {
@@ -88,6 +89,10 @@ export const whereMode: GameMode<WhereContent> = {
       kind: 'choice', q: 'Which country is this?', img: imagePath(it.img), next: next ? imagePath(next.img) : null,
       options: it.options, stars: it.stars ?? 3, index, total: content.items.length,
     };
+  },
+
+  hint(content, index) {
+    return choiceHint(content.items[index], index);
   },
 
   validateAnswer(content, index, answer, ctx) {

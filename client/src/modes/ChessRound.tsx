@@ -5,6 +5,7 @@ import { Chessboard } from 'react-chessboard';
 import { Check } from 'lucide-react';
 import { WaitingNote } from './ItemHeader';
 import type { ModeProps } from './types';
+import { useHint } from '../state/duel';
 import { alpha, C } from '../lib/theme';
 
 interface PuzzleItem {
@@ -30,6 +31,7 @@ export function ChessRound({ item, feedback, onAnswer, waiting }: ModeProps<Puzz
   const [status, setStatus] = useState<Status>('thinking');
   const [selected, setSelected] = useState<string | null>(null);
   const [lastMove, setLastMove] = useState<[string, string] | null>(null);
+  const paidHint = useHint(item);
   const [hint, setHint] = useState<[string, string] | null>(null);
   const [solvedCount, setSolvedCount] = useState(0);
   const [toast, setToast] = useState<{ text: string; good: boolean; seq: number } | null>(null);
@@ -109,6 +111,7 @@ export function ChessRound({ item, feedback, onAnswer, waiting }: ModeProps<Puzz
   }, [selected, fen]);
 
   const squareStyles: Record<string, React.CSSProperties> = {};
+  if (paidHint?.from) squareStyles[paidHint.from as string] = { boxShadow: 'inset 0 0 0 4px #f6b73c', background: 'rgba(246,183,60,0.35)' };
   if (lastMove) for (const s of lastMove) squareStyles[s] = { background: alpha(C.orange, 45) };
   if (selected) squareStyles[selected] = { background: alpha(C.cyan, 55) };
   for (const s of legalTargets) {

@@ -3,6 +3,7 @@ import { play } from '../lib/sound';
 import { Reorder } from 'motion/react';
 import { GripVertical } from 'lucide-react';
 import type { ModeProps } from './types';
+import { useHint } from '../state/duel';
 import { ItemHeader, WaitingNote, currentFeedback } from './ItemHeader';
 import { cn } from '../lib/cn';
 
@@ -15,6 +16,7 @@ interface TimelineData {
 export function TimelineRound({ item, feedback, onAnswer, waiting }: ModeProps<TimelineData>) {
   const [order, setOrder] = useState<number[]>([0, 1, 2, 3]);
   const [sent, setSent] = useState(false);
+  const hint = useHint(item);
   const orderRef = useRef(order);
   orderRef.current = order;
   const sentRef = useRef(false);
@@ -73,7 +75,8 @@ export function TimelineRound({ item, feedback, onAnswer, waiting }: ModeProps<T
               )}
             >
               <GripVertical size={18} className="shrink-0 text-muted" />
-              <span className="flex-1 text-[15px] font-semibold leading-tight">{item.data.labels[idx]}</span>
+              <span className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-tight">{item.data.labels[idx]}</span>
+              {hint?.first === idx && !years && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">Oldest</span>}
               {years && <span className="font-display text-lg font-bold tabular-nums">{years[idx] < 0 ? `${-years[idx]} BC` : years[idx]}</span>}
             </Reorder.Item>
           );

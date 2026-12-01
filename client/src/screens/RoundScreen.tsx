@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { Flag } from 'lucide-react';
+import { Flag, Lightbulb } from 'lucide-react';
 import { SoundToggle } from '../components/SoundToggle';
 import { DOMAINS } from '../lib/domains';
 import { MODE_COMPONENTS } from '../modes/registry';
-import { useDuel } from '../state/duel';
+import { useDuel, useHint } from '../state/duel';
 import { AsyncTag, Avatar, SecondsLeft, TopicIcon, useAnimatedNumber, useNow } from '../components/ui';
 import { FloatingShapes, VsBubble } from '../components/Fun';
 import { PlayerName } from '../components/Frame';
@@ -37,7 +37,8 @@ function LiveScore({ name, avatar, frame, premium, score, side, async: isAsync, 
 }
 
 export function RoundScreen() {
-  const { state, answer, forfeit } = useDuel();
+  const { state, answer, forfeit, askHint } = useDuel();
+  const hintTaken = useHint(state.item);
   const { found, round, item, feedback, scores, waiting } = state;
   const [confirmQuit, setConfirmQuit] = useState(false);
   if (!found || !round) return null;
@@ -89,6 +90,21 @@ export function RoundScreen() {
 
       <div className="relative z-10 flex shrink-0 items-center gap-2 pb-[max(4px,env(safe-area-inset-bottom))] pt-2">
         <SoundToggle className="h-11 w-11 shrink-0" />
+        {HINT_GAMES.has(round.domain) && !confirmQuit && (() => {
+          const fbNow = feedback && item && feedback.item === item.item && feedback.round === item.round;
+          const off = !item || waiting || !!fbNow;
+          return (
+            <button
+              onClick={askHint}
+              disabled={off || !!hintTaken}
+              className={`btn h-11 gap-1.5 rounded-full px-4 text-sm font-bold transition ${hintTaken ? 'bg-amber-100 text-amber-700' : 'bg-surface text-slate shadow-[0_6px_16px_-10px_rgb(70_66_94/0.6)] hover:bg-white'} disabled:opacity-60`}
+              title="Get a hint: this question scores half"
+            >
+              <Lightbulb size={16} strokeWidth={2.4} className={hintTaken ? 'fill-amber-300' : ''} />
+              {hintTaken ? 'Hint used' : <>Hint <span className="text-xs font-semibold text-muted">½ pts</span></>}
+            </button>
+          );
+        })()}
         {confirmQuit ? (
           <div className="flex flex-1 items-center gap-2">
             <span className="hidden text-sm font-semibold text-text min-[380px]:inline">Give up?</span>
@@ -115,6 +131,9 @@ export function RoundScreen() {
     </div>
   );
 }
+
+/** Games that have hints (the server decides what the hint is). */
+const HINT_GAMES = new Set<string>(['trivia', 'flags', 'where', 'vehicles', 'year', 'price', 'followers', 'opinion', 'photo', 'globe', 'timeline', 'chess']);
 
 /** Round timer in the game's colour; turns coral in the last 20 %. */
 function RoundBar({ endsAt, totalMs, color }: { endsAt: number; totalMs: number; color: string }) {

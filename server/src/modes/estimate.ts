@@ -1,6 +1,7 @@
 import type { DomainId } from '../domains';
 import { prefetchImages } from '../images';
 import { isNum, simulateItemBot } from './sim';
+import { rangeHint } from './hints';
 import { sumScore, type GameMode, type RoundContent } from './types';
 
 /** One "how many / how much / which year" question with the reference answer known to the server. */
@@ -88,6 +89,10 @@ export function makeEstimateMode(opts: {
     publicItem(content, index) {
       const it = content.items[index];
       return { q: it.q, unit: it.unit ?? '', input: opts.input, seconds: opts.itemMs / 1000, index, total: content.items.length, ...(it.img ? { img: it.img, next: content.items[index + 1]?.img ?? null } : {}) };
+    },
+
+    hint(content, index) {
+      return rangeHint(opts.input as { kind: 'year' | 'log'; min: number; max: number }, content.items[index].answer, index);
     },
 
     validateAnswer(content, index, answer) {

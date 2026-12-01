@@ -188,6 +188,12 @@ export const timelineMode: GameMode<TimelineContent> = {
     return { labels: content.items[index].events.map((e) => e.label), index, total: content.items.length };
   },
 
+  hint(content, index) {
+    const ev = content.items[index].events;
+    const first = ev.reduce((a, b) => (b.year < a.year ? b : a));
+    return { first: ev.indexOf(first) };
+  },
+
   validateAnswer(content, index, answer) {
     const ev = content.items[index].events;
     const order = parseOrder(answer, ev.length);

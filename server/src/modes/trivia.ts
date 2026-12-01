@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { dataFile } from '../paths';
 import type { Rng } from '../rng';
 import { simulateChoiceBot, validateChoice, type ChoiceItem } from './choice';
+import { choiceHint } from './hints';
 import { sumScore, type GameMode, type RoundContent } from './types';
 
 export const TRIVIA_CATEGORIES = [
@@ -113,6 +114,10 @@ export const triviaMode: GameMode<TriviaContent> = {
       index,
       total: content.items.length,
     };
+  },
+
+  hint(content, index) {
+    return choiceHint(content.items[index], index);
   },
 
   validateAnswer(content, index, answer, ctx) {

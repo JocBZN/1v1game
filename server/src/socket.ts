@@ -110,6 +110,7 @@ export function attachSockets(server: http.Server) {
     socket.on('room:settings', (payload) => game.roomSettings(user, payload));
     socket.on('queue:leave', () => game.leaveQueue(user));
     socket.on('round:answer', (payload) => game.answer(user, payload));
+    socket.on('round:hint', (payload) => game.hint(user, payload));
     socket.on('duel:forfeit', () => game.forfeit(user));
 
     socket.on('disconnect', () => {

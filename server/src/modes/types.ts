@@ -62,6 +62,8 @@ export interface GameMode<C extends RoundContent = RoundContent> {
   publicItemState?(content: C, index: number, itemState: Record<string, unknown>): unknown;
   /** Decide an answer for item `index`. Must be pure apart from `ctx.itemState`. */
   validateAnswer(content: C, index: number, answer: unknown, ctx: AnswerContext): AnswerResult;
+  /** Optional: a hint for item `index` (taking it halves what the item scores). null = none for this item. */
+  hint?(content: C, index: number, itemState: Record<string, unknown>): Record<string, unknown> | null;
   /** Feedback when the item timer ran out (revealing the answer is fine at that point). */
   timeoutFeedback(content: C, index: number): Record<string, unknown>;
   /** Total round score from the individual answer results. */

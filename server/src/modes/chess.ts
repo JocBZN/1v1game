@@ -56,6 +56,13 @@ export const chessMode: GameMode<ChessContent> = {
     };
   },
 
+  hint(content, index, itemState) {
+    const p = content.items[index];
+    const step = (itemState.step as number | undefined) ?? 0;
+    const m = p.moves[step];
+    return m ? { from: m.slice(0, 2) } : null;
+  },
+
   validateAnswer(content, index, answer, ctx) {
     const p = content.items[index];
     const step = (ctx.itemState.step as number | undefined) ?? 0;

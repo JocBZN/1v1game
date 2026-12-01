@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, MapPin } from 'lucide-react';
-import { geoDistance, geoGraticule10, geoOrthographic, geoPath, geoInterpolate, type GeoProjection } from 'd3-geo';
+import { geoCircle, geoDistance, geoGraticule10, geoOrthographic, geoPath, geoInterpolate, type GeoProjection } from 'd3-geo';
+import { useHint } from '../state/duel';
 import { feature } from 'topojson-client';
 import type { MultiPolygon, Polygon } from 'geojson';
 import type { Topology } from 'topojson-specification';
@@ -119,9 +120,18 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
   const outline = Array.isArray(fb?.outline) ? (fb!.outline as [number, number][][]) : [];
 
   // everything the draw loop needs, kept fresh without restarting it
-  const scene = useRef({ land, pin, outline, nearest, inside, fb: !!fb });
-  scene.current = { land, pin, outline, nearest, inside, fb: !!fb };
-  useEffect(() => { dirty.current = true; }, [land, pin, fb?.seq]);
+  const hint = useHint(item);
+  const hintCircle = hint && Array.isArray(hint.circle) ? geoCircle().center(hint.circle as [number, number]).radius((hint.km as number) / 111.2)() : null;
+  const scene = useRef({ land, pin, outline, nearest, inside, fb: !!fb, hintCircle });
+  scene.current = { land, pin, outline, nearest, inside, fb: !!fb, hintCircle };
+  useEffect(() => { dirty.current = true; }, [land, pin, fb?.seq, hint]);
+  // turn the globe to the hint
+  useEffect(() => {
+    if (!hint || !Array.isArray(hint.circle)) return;
+    const v = view.current;
+    v.vel = [0, 0];
+    v.swing = { from: [...v.rot] as [number, number], to: [-(hint.circle as number[])[0], -(hint.circle as number[])[1]], t0: performance.now() };
+  }, [hint]);
 
   // After the answer, swing the globe to the country.
   useEffect(() => {
@@ -241,6 +251,19 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
         ctx.lineWidth = landNow === s.land ? 1.1 : 0.8; // keeps tiny islands visible
         ctx.stroke();
       }
+    }
+
+    // the hint: somewhere inside this circle
+    if (s.hintCircle && !s.fb) {
+      ctx.beginPath();
+      path(s.hintCircle);
+      ctx.fillStyle = 'rgba(246,183,60,0.18)';
+      ctx.fill();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = '#f6b73c';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // the answer

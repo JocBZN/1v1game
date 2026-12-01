@@ -170,6 +170,10 @@ export class GameServer {
     }
   }
 
+  hint(user: User, payload: unknown) {
+    this.duels.get(user.id)?.hint(user.id, payload);
+  }
+
   answer(user: User, payload: unknown) {
     this.duels.get(user.id)?.answer(user.id, payload);
   }

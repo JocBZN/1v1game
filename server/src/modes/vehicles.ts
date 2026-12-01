@@ -14,6 +14,7 @@ import { imagePath, onImageLookup, prefetchImages } from '../images';
 import { validateChoice, simulateChoiceBot, type ChoiceItem } from './choice';
 import { estimatePoints } from './estimate';
 import { isNum } from './sim';
+import { choiceHint, rangeHint } from './hints';
 import { sumScore, type GameMode, type RoundContent } from './types';
 
 export type VehicleKind = 'car' | 'plane' | 'moto' | 'ship' | 'shipclass' | 'type';
@@ -197,6 +198,11 @@ export const vehiclesMode: GameMode<VehicleContent> = {
     const base = { kind: it.kind, q: it.q, img: imagePath(it.img), next: next ? imagePath(next.img) : null, index, total: content.items.length };
     if (it.kind === 'price') return { ...base, unit: '$', input: PRICE_INPUT, seconds: VEHICLE_ITEM_MS / 1000 };
     return { ...base, options: it.options, stars: it.stars ?? 3 };
+  },
+
+  hint(content, index) {
+    const it = content.items[index];
+    return it.kind === 'price' ? rangeHint(PRICE_INPUT as { kind: 'log'; min: number; max: number }, it.price!, index) : choiceHint(it, index);
   },
 
   validateAnswer(content, index, answer, ctx) {

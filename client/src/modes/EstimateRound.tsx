@@ -3,6 +3,7 @@ import { Maximize2, Minus, Plus, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ModeProps } from './types';
+import { useHint } from '../state/duel';
 import { ItemHeader, WaitingNote, currentFeedback } from './ItemHeader';
 import { SecondsLeft, TimerBar } from '../components/ui';
 
@@ -109,6 +110,7 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
     onAnswer(touchedRef.current ? valueRef.current : null);
   }
 
+  const hint = useHint(item);
   usePreload(item?.data.next);
   if (waiting) return <WaitingNote />;
   if (!item || !input) return <div className="m-auto text-muted">…</div>;
@@ -141,7 +143,7 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
   const later = () => { touch(); setValue((v) => Math.min(input.max, v + 1 === 0 ? 1 : v + 1)); setText(''); };
 
   return (
-    <div className="flex flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <ItemHeader item={item} fb={fb} hideTimer />
       {!fb && shownEnd && (
         <div className="-mt-2">
@@ -150,7 +152,7 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
         </div>
       )}
 
-      {item.data.img && <Photo src={item.data.img} className="h-[24vh] min-h-36 sm:h-[34vh]" />}
+      {item.data.img && <Photo src={item.data.img} className="min-h-28 max-h-[42vh] flex-1" />}
       <h2 className={`text-center font-semibold tracking-tight ${item.data.img ? 'text-base' : 'mt-2 text-2xl leading-snug'}`}>{item.data.q}</h2>
 
       {/* the number: your guess while you choose, then your guess next to the answer */}
@@ -172,7 +174,12 @@ export function EstimateRound({ item, feedback, onAnswer, waiting }: ModeProps<E
                 </motion.div>
               </AnimatePresence>
             </div>
-            {!touched && <div className="text-xs text-muted">Slide or type your answer</div>}
+            {!touched && !hint && <div className="text-xs text-muted">Slide or type your answer</div>}
+            {hint && typeof hint.low === 'number' && (
+              <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="mx-auto mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
+                Hint: between {show(hint.low)} and {show(hint.high)}
+              </motion.div>
+            )}
           </>
         ) : (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-2 items-center gap-x-3 gap-y-1.5">

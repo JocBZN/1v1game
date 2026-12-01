@@ -1,3 +1,4 @@
+import { HINT_FACTOR } from '../modes/hints';
 import type { DomainId, RatingTrack } from '../domains';
 import { DOMAIN_IDS } from '../domains';
 import { leagueFor } from '../leagues';
@@ -279,6 +280,20 @@ export class Duel {
     });
   }
 
+  /** Handle `round:hint`: one hint per item, when the game has one; the item then scores half. */
+  hint(userId: number, payload: unknown) {
+    const slot = this.slotOf(userId);
+    const round = this.round;
+    if (slot === null || !round || round.ended || this.phase !== 'playing' || !round.mode.hint) return;
+    const p = (payload ?? {}) as { round?: unknown; item?: unknown };
+    const pr = round.players[slot];
+    if (p.round !== round.index || p.item !== pr.index || pr.finished || pr.pending) return;
+    const h = round.mode.hint(round.plan.content, pr.index, pr.itemState);
+    if (!h) return;
+    pr.itemState.__hint = true;
+    this.send(slot, 'round:hint', { round: round.index, item: pr.index, ...h });
+  }
+
   /** Handle `round:answer` from a human. Everything is checked here; the client is never trusted. */
   answer(userId: number, payload: unknown) {
     const slot = this.slotOf(userId);
@@ -298,6 +313,7 @@ export class Duel {
     }
 
     const result = round.mode.validateAnswer(round.plan.content, pr.index, p.answer, { elapsedMs, itemState: pr.itemState });
+    if (pr.itemState.__hint && result.points > 0) result.points = Math.round(result.points * HINT_FACTOR);
     if (result.points !== 0 || result.itemDone) pr.results.push({ points: result.points });
     pr.score = round.mode.scoreRound(pr.results);
     pr.events.push({ t: now - round.startedAt, item: pr.index, points: result.points, correct: result.correct, done: result.itemDone });
