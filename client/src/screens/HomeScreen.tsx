@@ -143,7 +143,7 @@ function GameTiles({ pc }: { pc?: boolean }) {
         >
           <motion.div
             whileHover={{ y: -4, rotate: i % 2 ? 1.5 : -1.5 }}
-            className="flex aspect-square w-full cursor-default flex-col items-center justify-center gap-1 rounded-3xl p-1.5 text-center shadow-[0_12px_26px_-18px_rgb(70_66_94/0.6)]"
+            className="flex aspect-square w-full cursor-default flex-col items-center justify-center gap-1 rounded-3xl p-1.5 text-center"
             style={{ background: d.soft }}
           >
             <TopicIcon domain={d.id} size={pc ? 30 : 36} solid />
@@ -222,7 +222,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           disabled={b.off}
           whileHover={{ y: -3 }}
           whileTap={{ scale: 0.96 }}
-          className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-surface/80 px-3 text-sm font-bold shadow-[0_10px_30px_-20px_rgb(70_66_94/0.5)] backdrop-blur disabled:opacity-50"
+          className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-surface px-3 text-sm font-bold ring-1 ring-line/70 transition-colors hover:bg-sunken disabled:opacity-50"
         >
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: b.color }}>
             <b.icon size={15} className="text-slate" />
