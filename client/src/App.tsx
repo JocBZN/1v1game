@@ -18,6 +18,9 @@ import { PremiumScreen } from './screens/PremiumScreen';
 import { DailyScreen } from './screens/DailyScreen';
 import { useDaily } from './lib/daily';
 import { LimitSheet } from './components/LimitSheet';
+import { AdBlockGate } from './components/AdBlockGate';
+import { useAdBlock } from './lib/adblock';
+import { useConfig } from './lib/config';
 import { BanSheet } from './components/BanSheet';
 import { IntroSplash, shouldShowIntro } from './components/IntroSplash';
 import { ConsentBanner } from './components/ConsentBanner';
@@ -77,9 +80,16 @@ function Game(props: Parameters<typeof GameScreens>[0]) {
     if (duel.limit) duel.clearLimit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
+  // Free players with an ad blocker get a friendly ask (never mid-duel; Premium, sign-up and login stay reachable).
+  const cfg = useConfig();
+  const blocked = useAdBlock(!!cfg?.ads?.client && !props.me.user.premium);
+  const calm = duel.state.phase === 'idle' || duel.state.phase === 'result';
+  const gate = blocked && calm && !props.me.user.premium && !['premium', 'signup', 'login'].includes(route);
+  useEffect(() => { if (gate) track('adblock_gate'); }, [gate]);
   return (
     <>
       <GameScreens {...props} />
+      {gate && <AdBlockGate onPremium={() => { track('adblock_premium_click'); go('premium'); }} />}
       {duel.limit && !props.me.user.premium && (
         <LimitSheet
           limit={duel.limit}
