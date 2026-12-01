@@ -168,19 +168,43 @@ function tracePath(ctx, rings, w, h) {
 
 function drawOverlay() {
   octx.clearRect(0, 0, OW, OH);
+  const max = Math.max(1, ...Object.values(countryStats).map((s) => s.ever || 0));
   for (const c of shapes) {
     const st = countryStats[c.code];
-    const live = st?.now > 0, recent = st?.h48 > 0, hov = c.code === hovered;
-    if (!live && !recent && !hov) continue;
+    const ever = st?.ever || 0, live = st?.now > 0, hov = c.code === hovered;
+    if (!ever && !live && !hov) continue;
     tracePath(octx, c.rings, OW, OH);
-    octx.fillStyle = live ? `rgba(239,68,68,${hov ? 0.7 : 0.5})` : recent ? `rgba(255,255,255,${hov ? 0.6 : 0.38})` : 'rgba(255,255,255,.22)';
-    octx.fill('evenodd');
     octx.lineJoin = 'round';
-    octx.lineWidth = hov ? 4 : 2.5;
-    octx.strokeStyle = live ? '#ff3030' : 'rgba(255,255,255,.95)';
-    octx.stroke();
+    if (ever) {
+      // heat: log scale so one big country doesn't wash out the rest
+      const t = max > 1 ? Math.log(1 + ever) / Math.log(1 + max) : 1;
+      octx.fillStyle = heat(t, hov ? 0.85 : 0.68);
+      octx.fill('evenodd');
+    } else {
+      octx.fillStyle = 'rgba(255,255,255,.3)';
+      octx.fill('evenodd');
+    }
+    if (live) {
+      octx.lineWidth = hov ? 9 : 7;
+      octx.strokeStyle = 'rgba(255,40,40,.35)';
+      octx.stroke();
+      octx.lineWidth = hov ? 3.5 : 2.6;
+      octx.strokeStyle = '#ff2a2a';
+      octx.stroke();
+    } else {
+      octx.lineWidth = hov ? 3.5 : 1.4;
+      octx.strokeStyle = hov ? '#fff' : 'rgba(255,255,255,.7)';
+      octx.stroke();
+    }
   }
   overlayTex.needsUpdate = true;
+}
+
+const HEAT = [[255, 243, 176], [253, 186, 116], [249, 115, 22], [194, 65, 12], [124, 45, 18]];
+function heat(t, a) {
+  const x = Math.min(1, Math.max(0, t)) * (HEAT.length - 1), i = Math.min(HEAT.length - 2, Math.floor(x)), f = x - i;
+  const c = HEAT[i].map((v, k) => Math.round(v + (HEAT[i + 1][k] - v) * f));
+  return `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 }
 
 function drawPick() {
@@ -488,8 +512,10 @@ function render(s) {
   const MODE_TXT = { live: 'om vs om', bot: 'vs bot', ghost: 'vs fantomă', friend: 'cu prieteni', practice: 'antrenament vs bot', daily: 'provocarea zilei' };
   const modes = Object.entries(s.live.modes).map(([k, v]) => `${v} ${v === 1 ? 'meci' : 'meciuri'} ${MODE_TXT[k] ?? k}`).join(', ');
   $('#livesub').textContent = `${s.live.inDuel} oameni în meci · ${s.live.searching} caută` + (modes ? ` · ${modes}` : '');
-  $('#side').innerHTML = [['oameni azi', s.today.people], ['de la început', s.ever.people], ['țări', s.ever.countries], ['meciuri azi', s.today.duels], ['încasat', null]]
-    .map(([k, v]) => `<div class="it"><span>${k}</span><b>${v === null ? money(s.ever.revenue) : num(v)}</b></div>`).join('');
+  $('#side').innerHTML = [['oameni azi', s.today.people, '#ef4444'], ['de la început', s.ever.people, '#10b981'], ['țări', s.ever.countries, '#f97316'], ['meciuri azi', s.today.duels, '#0ea5e9'], ['încasat total', null, '#6366f1']]
+    .map(([k, v, c]) => `<div class="it${v === null ? ' wide' : ''}" style="--c:${c}"><span>${k}</span><b>${v === null ? money(s.ever.revenue) : num(v)}</b></div>`).join('');
+  $('#barLive').textContent = num(s.live.people);
+  $('#barToday').innerHTML = `<b>${num(s.today.people)}</b> azi`;
 
   const L = s.days.keys.map((d) => d.slice(8) + '.' + d.slice(5, 7));
   const last = (c) => (i) => (i === L.length - 1 ? '#14151a' : c);

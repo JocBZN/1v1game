@@ -244,21 +244,30 @@ const CSS = `
 #globe:active{cursor:grabbing}
 .float{position:absolute;z-index:2;opacity:0;transform:translateY(16px) scale(.98);animation:rise .9s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes rise{to{opacity:1;transform:none}}
-.bar{left:20px;right:20px;top:18px;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-size:12px;color:var(--mute);animation-delay:.05s}
-.bar b{color:var(--ink);font-size:15px;letter-spacing:-.01em}
-.live-tag{display:inline-flex;align-items:center;gap:6px;color:var(--pink);font-weight:700;letter-spacing:.12em;font-size:11px;margin-left:12px}
-.hero{left:20px;top:86px;padding:18px 22px 20px;min-width:220px;animation-delay:.25s;pointer-events:none}
-.hero .n{font-size:clamp(56px,9vw,104px);font-weight:800;line-height:.9;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
-.hero .t{margin-top:8px;font-weight:600}.hero .sub{color:var(--mute);font-size:12.5px;margin-top:2px}
-.side{right:20px;top:86px;padding:8px 6px;min-width:200px;animation-delay:.4s;pointer-events:none}
-.side .it{display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:9px 14px;border-bottom:1px solid var(--line)}
-.side .it:last-child{border-bottom:0}.side .it span{color:var(--mute);font-size:12.5px}
-.side .it b{font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bar{left:50%;top:16px;width:min(760px,calc(100% - 40px));transform:translate(-50%,16px);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 8px 8px 10px;border-radius:999px;font-size:12px;color:var(--mute);animation:rise2 .9s .05s cubic-bezier(.2,.8,.2,1) forwards}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#ff5a5f,#f59e0b);color:#fff;font-weight:800;font-size:11.5px;letter-spacing:-.02em;box-shadow:0 6px 16px -6px rgba(239,68,68,.6)}
+.brand b{display:block;color:var(--ink);font-size:14.5px;letter-spacing:-.01em;line-height:1.1}.brand small{font-size:11px;color:var(--mute)}
+.pills{display:flex;gap:6px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid rgba(16,18,24,.06);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill b{color:var(--ink)}.pill.live{background:#101218;color:#cfd3dc;border:0}.pill.live b{color:#fff}.pill.live .dot{margin-right:0}
+.hero{left:20px;top:92px;padding:20px 24px 20px;min-width:240px;animation-delay:.25s;pointer-events:none;overflow:hidden}
+.hero:before{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(239,68,68,.28),transparent 70%)}
+.hero .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--pink);font-weight:700;display:flex;align-items:center}
+.hero .n{margin-top:6px;font-size:clamp(56px,9vw,100px);font-weight:800;line-height:.9;letter-spacing:-.05em;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#101218,#4b5060);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .t{margin-top:8px;font-weight:600}.hero .sub{color:var(--mute);font-size:12.5px;margin-top:2px;max-width:260px}
+.side{right:20px;top:92px;padding:10px;width:250px;animation-delay:.4s;pointer-events:none;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.side .it{position:relative;padding:12px 12px 10px;border-radius:16px;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);overflow:hidden}
+.side .it:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.side .it.wide{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,rgba(99,102,241,.14),rgba(255,255,255,.6))}
+.side .it span{display:block;color:var(--mute);font-size:11px;letter-spacing:.02em}
+.side .it b{display:block;margin-top:2px;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--ink)}
+.heat{display:inline-block;width:70px;height:8px;border-radius:99px;background:linear-gradient(90deg,#fff3b0,#fdba74,#f97316,#c2410c,#7c2d12);vertical-align:middle;margin:0 6px}
 .legend{left:50%;bottom:22px;transform:translate(-50%,16px);display:flex;gap:18px;align-items:center;padding:10px 18px;font-size:12px;color:var(--mute);white-space:nowrap;animation:rise2 .9s .55s cubic-bezier(.2,.8,.2,1) forwards;pointer-events:none}
 @keyframes rise2{to{opacity:1;transform:translate(-50%,0)}}
 .scroll{position:absolute;z-index:2;left:50%;bottom:78px;transform:translateX(-50%);color:var(--mute);font-size:11px;letter-spacing:.14em;text-transform:uppercase;animation:bob 2s ease-in-out infinite;pointer-events:none}
 @keyframes bob{50%{transform:translate(-50%,6px)}}
-@media(max-width:760px){.hero{top:78px;left:12px;padding:14px 16px}.side{display:none}.legend{bottom:14px;font-size:11px;gap:10px;padding:8px 12px}.bar{left:12px;right:12px}.scroll{display:none}}
+@media(max-width:760px){.hero{top:78px;left:12px;padding:14px 16px}.side{display:none}.legend{bottom:14px;font-size:11px;gap:10px;padding:8px 12px}.bar{width:calc(100% - 24px)}.brand small,#barToday{display:none}.scroll{display:none}}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .dot.pink{background:var(--pink);box-shadow:0 0 0 0 rgba(239,68,68,.55);animation:pulse 1.6s infinite}
 .dot.white{background:#fff;border:1px solid #c3c8d4}
@@ -340,10 +349,10 @@ h2{display:none}
 const page = () => `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#eef2f8"><title>1v1game · statistici</title><style>${CSS}</style></head><body>
 <section class="stage"><canvas id="globe"></canvas>
-<div class="float glass bar"><span><b>1v1game</b><span class="live-tag"><span class="dot pink"></span>LIVE</span></span><span id="clock"></span></div>
-<div class="float glass hero"><div class="n" data-k="live.people">0</div><div class="t">oameni online acum</div><div class="sub" id="livesub"></div></div>
+<div class="float glass bar"><div class="brand"><span class="logo">1v1</span><div><b>1v1game</b><small>statistici live</small></div></div><div class="pills"><span class="pill live"><span class="dot pink"></span><b id="barLive">0</b> online</span><span class="pill" id="barToday"></span><span class="pill" id="clock"></span></div></div>
+<div class="float glass hero"><div class="k"><span class="dot pink"></span>acum</div><div class="n" data-k="live.people">0</div><div class="t">oameni online acum</div><div class="sub" id="livesub"></div></div>
 <div class="float glass side" id="side"></div>
-<div class="float glass legend"><span><span class="dot pink"></span>online acum</span><span><span class="dot white"></span>ultimele 48 h</span><span id="dotsN"></span></div>
+<div class="float glass legend"><span><span class="dot pink"></span>online acum</span><span>câți au intrat: puțini<span class="heat"></span>mulți</span><span id="dotsN"></span></div>
 <div class="scroll">derulează pentru toate cifrele ↓</div>
 </section>
 <main><div class="kpis" id="kpis"></div><div class="panels" id="sections"></div><p class="note" id="note"></p></main>
