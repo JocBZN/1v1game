@@ -57,17 +57,20 @@ function FaceOff({ me, onProfile }: { me: Me; onProfile: () => void }) {
   const rating = useAnimatedNumber(g.rating, 900);
   const still = useReducedMotion();
   return (
-    <div className="relative flex items-center gap-3">
+    <div className="relative flex items-stretch">
       <motion.button
         onClick={onProfile}
         whileHover={{ y: -2 }}
         whileTap={{ scale: 0.97 }}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-3xl bg-surface/80 p-3 text-left shadow-[0_10px_30px_-18px_rgb(70_66_94/0.5)] backdrop-blur"
+        className="flex min-w-0 flex-1 basis-0 items-center gap-2.5 rounded-3xl bg-surface/80 py-3 pl-3 pr-7 text-left shadow-[0_10px_30px_-18px_rgb(70_66_94/0.5)] backdrop-blur"
         aria-label="Open your profile"
       >
-        <Avatar name={me.user.nickname} icon={me.user.avatar} frame={me.user.frame} size={40} ring={league.color} />
+        <Avatar name={me.user.nickname} icon={me.user.avatar} frame={me.user.frame} size={38} ring={league.color} />
         <div className="min-w-0 flex-1">
-          <PlayerName name={me.user.nickname} premium={me.user.premium} badge={false} className="truncate text-xs font-semibold text-muted" />
+          {/* a long name ends in "…" instead of running into the edge */}
+          <div className="truncate text-xs font-semibold text-muted" title={me.user.nickname}>
+            <PlayerName name={me.user.nickname} premium={me.user.premium} badge={false} className="max-w-full" />
+          </div>
           <div className="font-display text-2xl font-bold tabular-nums leading-none">{rating}</div>
           <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold" style={{ color: league.color }}>
             <LeagueIcon league={me.league.id} size={12} /> {league.name}
@@ -81,14 +84,14 @@ function FaceOff({ me, onProfile }: { me: Me; onProfile: () => void }) {
         </div>
       </motion.button>
 
-      <div className="relative z-10 shrink-0"><VsBubble /></div>
+      <div className="relative z-10 -mx-5 flex shrink-0 items-center"><VsBubble /></div>
 
-      <div className="flex flex-1 items-center justify-end gap-3 rounded-3xl bg-slate p-3 text-cream">
+      <div className="flex min-w-0 flex-1 basis-0 items-center justify-end gap-2.5 rounded-3xl bg-slate py-3 pl-7 pr-3 text-cream">
         <div className="min-w-0 text-right">
-          <div className="text-sm font-bold">Opponent</div>
-          <div className="text-[11px] opacity-70">press Play</div>
+          <div className="truncate text-sm font-bold">Opponent</div>
+          <div className="truncate text-[11px] opacity-70">press Play</div>
         </div>
-        <MysteryAvatar size={40} />
+        <MysteryAvatar size={38} />
       </div>
     </div>
   );
