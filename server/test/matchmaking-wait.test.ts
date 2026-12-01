@@ -10,6 +10,18 @@ describe('search time before a bot', () => {
     expect(bots).toEqual([1]);
   });
 
+  it('two people with very different ratings still meet within a few seconds', () => {
+    let t = 0;
+    const pairs: [number, number][] = [];
+    const mm = new Matchmaker((a, b) => pairs.push([a.userId, b.userId]), () => {}, { botAfterMs: () => 15_000, now: () => t });
+    mm.join(1, 800);
+    mm.join(2, 2400);
+    expect(pairs).toEqual([]);
+    t = 4_000;
+    mm.tick();
+    expect(pairs).toEqual([[1, 2]]);
+  });
+
   it('busy site (wait 7 s): searches for a person first, then a bot', () => {
     let t = 0;
     const bots: number[] = [];

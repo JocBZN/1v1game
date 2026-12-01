@@ -6,6 +6,8 @@ import { getSocket } from '../lib/socket';
 export interface PlayerInfo {
   name: string;
   avatar?: string | null;
+  frame?: string | null;
+  premium?: boolean;
   rating: number;
   league: League['id'];
   async: boolean;
@@ -73,6 +75,8 @@ export interface DuelResult {
   friendly?: boolean;
   /** Practice duel against a bot on one chosen game ("Select game"). */
   practice?: DomainId;
+  /** Daily challenge: score, place and streak. */
+  daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
 }
 
 export interface RoomMember {
@@ -253,6 +257,8 @@ interface DuelApi {
   createRoom(): void;
   /** Duel against a bot where every round is `domain`. */
   practice(domain: DomainId): void;
+  /** Today's daily challenge (once a day). */
+  daily(): void;
   joinRoom(code: string): void;
   rematch(): void;
   leaveRoom(): void;
@@ -265,6 +271,15 @@ interface DuelApi {
   answer(answer: unknown): void;
   forfeit(): void;
   reset(): void;
+  /** Set when a free account used all its ranked duels for today. */
+  limit: DailyLimit | null;
+  clearLimit(): void;
+}
+
+export interface DailyLimit {
+  used: number;
+  limit: number;
+  resetsAt: number;
 }
 
 const Ctx = createContext<DuelApi | null>(null);
@@ -279,6 +294,7 @@ export function DuelProvider({ children }: { children: ReactNode }) {
   /** The ban sent with the last queue join (re-sent if the server lost the queue). */
   const banRef = useRef<DomainId | null>(null);
   const [joining, setJoining] = useState(pendingCode.current !== null);
+  const [limit, setLimit] = useState<DailyLimit | null>(null);
 
   useEffect(() => {
     const s = getSocket();
@@ -312,6 +328,10 @@ export function DuelProvider({ children }: { children: ReactNode }) {
       on('session:replaced', () => dispatch({ type: 'replaced' })),
       on('queue:joined', () => dispatch({ type: 'queue:joined' })),
       on('queue:left', () => dispatch({ type: 'queue:left' })),
+      on<DailyLimit>('queue:limit', (d) => {
+        dispatch({ type: 'queue:left' });
+        setLimit(d);
+      }),
       on<Found>('duel:found', (data) => dispatch({ type: 'duel:found', data })),
       on<any>('round:intro', (data) => dispatch({ type: 'round:intro', data })),
       on<any>('round:start', (data) => dispatch({ type: 'round:start', data })),
@@ -353,6 +373,9 @@ export function DuelProvider({ children }: { children: ReactNode }) {
     practice: (domain) => {
       getSocket().emit('practice:start', { domain });
     },
+    daily: () => {
+      getSocket().emit('daily:start');
+    },
     rematch: () => {
       dispatch({ type: 'reset' });
       getSocket().emit('room:rematch');
@@ -382,7 +405,9 @@ export function DuelProvider({ children }: { children: ReactNode }) {
     },
     forfeit: () => getSocket().emit('duel:forfeit'),
     reset: () => dispatch({ type: 'reset' }),
-  }), [state, room, roomError, joining]);
+    limit,
+    clearLimit: () => setLimit(null),
+  }), [state, room, roomError, joining, limit]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

@@ -1,10 +1,41 @@
-# HANDOFF: unde am rămas (26 nov 2026)
+# HANDOFF: unde am rămas (30 nov 2026)
 
 > **Pentru Claude pe celălalt PC:** citește întâi fișierul ăsta, apoi `README.md` și `seo/PATCHES.md`. Utilizatorul vorbește română.
-> **Reguli de lucru cu utilizatorul:** întreabă înainte de fiecare `git push` (dacă nu ți-a cerut explicit push), verifică mereu output-ul push-ului, fără bucle lungi de așteptare, fără emoji în UI.
+> **Reguli de lucru cu utilizatorul:** **push automat pe `main` când termini** (fără să mai întrebi; din 26 nov), dar numai după ce `npm test` și `npm run build` trec. Verifică mereu output-ul push-ului, fără bucle lungi de așteptare, fără emoji în UI.
 
 ## Proiectul pe scurt
 - **1v1game.net** („Duel”): duel 1v1 în browser, 3 runde pe jocuri alese la întâmplare din **12**: trivia, steaguri, șah, cub Rubik, Split the shape, Guess the color, One-shot golf, Timeline, Opinion, Release year, The right price, Followers. Câștigi 2 din 3.
+
+## 30 nov, seara: statistici live la /admin + căutare 15 s
+
+- `https://1v1game.net/admin` (orice user, parola = `ADMIN_TOKEN` din Railway Variables, setat pe 30 nov). Se reîncarcă singură la 10 s.
+- Arată: cine e online acum și ce face (meci / caută / cameră / pe site), dueluri în curs pe tip, grafic online pe 24 h (în memorie, se resetează la deploy), azi (vizitatori noi/reveniți din `users.last_seen`, jucători, dueluri, conturi, Premium vândut, cine a atins limita), dueluri pe oră, jocuri azi, top jucători azi, retenție, 30 de zile (inclusiv venit). JSON la `/admin/stats.json`.
+- Matchmaking: caută un om 15 s înainte de bot (`searchTimeMs` în `server/src/game.ts`); fereastra de rating crește repede (250 + 400/s), deci oricine caută se întâlnește cu oricine în ~4 s.
+
+## 30 nov: Premium ($6.99 o singură dată) + limită zilnică + reclame (cod gata, conturile le face utilizatorul)
+- **Limită:** conturile free au **5 dueluri ranked pe zi** (UTC, reset la 02:00 ora României). Duelurile cu prietenii și „Practice a game” nu se numără. Contorul e în tabelul `daily_duels`, verificarea e în `server/src/game.ts` → `joinQueue` (evenimentul `queue:limit`, clientul arată `LimitSheet`).
+- **Premium** (`server/src/premium.ts`, `server/src/payments.ts`): plată unică prin **Stripe Managed Payments** (merchant of record: Stripe încasează și plătește TVA-ul UE). **Lemon Squeezy a închis înscrierile noi** (30 nov), de aceea Stripe.
+  - Ce primești: dueluri nelimitate, **12 caractere** (`client/src/components/Characters.tsx`, tier `premium` în `server/src/icons.ts`), **10 bordere** (2 gratis, 8 Premium; `client/src/components/Frame.tsx`), nume colorat + insigna PRO, efecte la victorie, VS auriu, statistici detaliate în profil, fără reclame.
+  - Webhook: `POST /api/webhooks/stripe` (semnătura `Stripe-Signature` verificată, max 5 min veche; `checkout.session.completed` / `async_payment_succeeded` pornește Premium, `charge.refunded` complet îl oprește). Payment Link-ul primește `client_reference_id=u<id>`. Tabelul `purchases`, coloanele `users.premium`, `premium_at`, `avatar_frame`.
+  - Doar conturile înregistrate pot cumpăra (guest → signup întâi).
+- **Reclame:** Google AdSense, bannere responsive, **doar pe Home și pe ecranul de rezultat**, niciodată în duel, niciodată pentru Premium (`client/src/components/AdSlot.tsx`). CSP-ul permite Google doar când `ADSENSE_CLIENT` e setat. `/ads.txt` se generează din `ADSENSE_CLIENT`.
+- **Politica de confidențialitate** (`/privacy`) are acum secțiunile „Premium and payments” și „Advertising”.
+
+### Ce trebuie să facă utilizatorul (fără asta, Premium arată „Coming very soon” și nu apar reclame)
+1. **Stripe: făcut pe 30 nov** (contul, produsul, linkul și webhook-ul le-a făcut utilizatorul; sesiunea lui Stripe nu ajungea în browserele pe care le folosește Claude).
+   - Payment Link: `https://buy.stripe.com/8x2dRb6P75T09TWdzbfIs00` (după plată → `https://1v1game.net/?premium=thanks#/premium`).
+   - Webhook `https://1v1game.net/api/webhooks/stripe` cu `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`.
+   - Railway: `STRIPE_PAYMENT_LINK` (setat de Claude) și `STRIPE_WEBHOOK_SECRET` (setat de utilizator, secret).
+   - Verificat live: linkul răspunde 200; webhook-ul respinge cererile nesemnate cu 400 `bad_signature` (deci secretul e activ).
+   - De verificat: dacă produsul are **Managed Payments** pornit (altfel TVA-ul nu e gestionat de Stripe). Utilizatorul nu are firmă: contul e de persoană fizică; veniturile se declară în Declarația unică (de întrebat un contabil).
+2. **AdSense: făcut pe 30 nov (de Claude, în Chrome)**
+   - Contul AdMob existent (aplicația Daily History, `pub-2338557822432313`) a fost extins la AdSense pentru site-uri.
+   - Site-ul 1v1game.net: **verificat prin ads.txt**, **examinarea a fost cerută** (status „Se pregătește”; durează câteva zile până la 2 săptămâni).
+   - 2 unități *Display, responsive*: „Home banner” `1080244303` și „Results banner” `7454080967`.
+   - Railway: `ADSENSE_CLIENT=ca-pub-2338557822432313`, `ADSENSE_SLOT_HOME=1080244303`, `ADSENSE_SLOT_RESULT=7454080967` (setate). Live: scriptul se încarcă, CSP-ul nu blochează nimic, unitățile sunt „unfilled” până la aprobare (normal).
+   - **De făcut după aprobare:** AdSense → Confidențialitate și mesaje → Reglementări europene → mesajul de consimțământ pentru 1v1game.net (numele site-ului, linkul `https://1v1game.net/privacy` și sigla sunt deja salvate). Butonul „Publicați” era blocat cât timp site-ul nu era aprobat.
+   - Rețeaua de la birou a utilizatorului (Zscaler) arată o pagină de confirmare pentru 1v1game.net (domeniu nou, necategorizat); nu e o problemă a site-ului.
+3. Pentru un test fără bani: Stripe *Test mode* (card 4242 4242 4242 4242), cu un Payment Link și un webhook de test.
 
 ## 27 nov: golf cu crosă și teren de minigolf real (`client/src/modes/GolfRound.tsx`)
 - **Crosa:** cât tragi (de oriunde), un putter văzut de sus apare în spatele mingii, pe direcția loviturii, și se îndepărtează cu cât tragi mai tare (avânt maxim 11 unități, `BACKSWING`). La eliberare, crosa vine în minge (110 ms), lovitura se trimite la contact, odată cu sunetul `putt`, apoi crosa trece puțin de minge și dispare (170 ms). Cu „reduced motion”, lovitura pleacă imediat.

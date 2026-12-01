@@ -10,6 +10,10 @@ import { useInstallPrompt } from '../lib/pwa';
 import { Avatar, LeagueIcon, TopicIcon, useAnimatedNumber } from '../components/ui';
 import { FloatingShapes, GameMarquee, MysteryAvatar, VsBubble } from '../components/Fun';
 import { track } from '../lib/analytics';
+import { AdSlot } from '../components/AdSlot';
+import { PlayerName } from '../components/Frame';
+import { DailyCard } from '../components/Daily';
+import type { DailyState } from '../lib/daily';
 
 /** "Beat one person at ___" with the game name rolling. */
 function RollingTitle({ big }: { big?: boolean }) {
@@ -22,7 +26,7 @@ function RollingTitle({ big }: { big?: boolean }) {
   }, [still]);
   const d = MATCH_DOMAINS[i];
   return (
-    <h1 className={`font-display font-bold leading-[1.05] tracking-tight ${big ? 'text-5xl' : 'text-[2.15rem]'}`}>
+    <h1 className={`font-display font-bold leading-[1.05] tracking-tight ${big ? 'text-[2.4rem]' : 'text-[2.15rem]'}`}>
       Beat one person at
       <span className="relative block h-[1.15em] overflow-hidden">
         <AnimatePresence mode="popLayout" initial={false}>
@@ -59,9 +63,9 @@ function FaceOff({ me, onProfile }: { me: Me; onProfile: () => void }) {
         className="flex min-w-0 flex-1 items-center gap-3 rounded-3xl bg-surface/80 p-3 text-left shadow-[0_10px_30px_-18px_rgb(70_66_94/0.5)] backdrop-blur"
         aria-label="Open your profile"
       >
-        <Avatar name={me.user.nickname} icon={me.user.avatar} size={40} ring={league.color} />
+        <Avatar name={me.user.nickname} icon={me.user.avatar} frame={me.user.frame} size={40} ring={league.color} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-muted">{me.user.nickname}</div>
+          <PlayerName name={me.user.nickname} premium={me.user.premium} badge={false} className="truncate text-xs font-semibold text-muted" />
           <div className="font-display text-2xl font-bold tabular-nums leading-none">{rating}</div>
           <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold" style={{ color: league.color }}>
             <LeagueIcon league={me.league.id} size={12} /> {league.name}
@@ -146,8 +150,9 @@ function GameTiles() {
   );
 }
 
-export function HomeScreen({ me, onPlay, onNavigate, connected }: {
+export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected }: {
   me: Me;
+  daily: DailyState | null;
   onPlay: () => void;
   onNavigate: (to: Route) => void;
   connected: boolean;
@@ -167,11 +172,35 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
     </div>
   );
 
+  // Free duels left today, or the Premium badge.
+  const daily = me.daily;
+  const left = daily && daily.limit !== null ? Math.max(0, daily.limit - daily.used) : null;
+  const premiumLine = me.user.premium ? (
+    <button onClick={() => onNavigate('premium')} className="flex items-center justify-center gap-2 rounded-full bg-slate px-4 py-2 text-xs font-bold text-cream">
+      <Crown size={13} /> Premium · unlimited duels
+    </button>
+  ) : left !== null ? (
+    <button
+      onClick={() => onNavigate('premium')}
+      className="flex items-center justify-between gap-3 rounded-full bg-surface/85 py-1.5 pl-4 pr-1.5 text-left text-xs shadow-[0_10px_30px_-20px_rgb(70_66_94/0.5)]"
+    >
+      <span className="flex items-center gap-2">
+        <span className="flex gap-1" aria-hidden>
+          {Array.from({ length: daily!.limit! }, (_, i) => (
+            <span key={i} className={`h-2 w-2 rounded-full ${i < left ? 'bg-teal' : 'bg-line'}`} />
+          ))}
+        </span>
+        <span className="font-semibold">{left} of {daily!.limit} free duels left today</span>
+      </span>
+      <span className="flex items-center gap-1 rounded-full bg-red px-3 py-1.5 font-bold text-white"><Crown size={12} /> Unlimited</span>
+    </button>
+  ) : null;
+
   const secondary = (
     <div className="grid grid-cols-2 gap-3">
       {[
-        { to: 'friend' as Route, icon: Users, label: 'Play a friend', sub: 'private room, no rating', color: '#ffb0a3', off: !connected },
-        { to: 'leaderboard' as Route, icon: Trophy, label: 'Leaderboard', sub: 'see who’s on top', color: '#00b9be', off: false },
+        { to: 'friend' as Route, icon: Users, label: 'Play a friend', color: '#ffb0a3', off: !connected },
+        { to: 'leaderboard' as Route, icon: Trophy, label: 'Leaderboard', color: '#00b9be', off: false },
       ].map((b) => (
         <motion.button
           key={b.label}
@@ -179,15 +208,12 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
           disabled={b.off}
           whileHover={{ y: -3 }}
           whileTap={{ scale: 0.96 }}
-          className="flex items-center gap-3 rounded-3xl bg-surface/80 p-3 text-left shadow-[0_10px_30px_-20px_rgb(70_66_94/0.5)] backdrop-blur disabled:opacity-50"
+          className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-surface/80 px-3 text-sm font-bold shadow-[0_10px_30px_-20px_rgb(70_66_94/0.5)] backdrop-blur disabled:opacity-50"
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl" style={{ background: b.color }}>
-            <b.icon size={19} className="text-slate" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg" style={{ background: b.color }}>
+            <b.icon size={15} className="text-slate" />
           </span>
-          <span className="min-w-0">
-            <span className="block text-sm font-bold">{b.label}</span>
-            <span className="block truncate text-[11px] text-muted">{b.sub}</span>
-          </span>
+          <span className="truncate">{b.label}</span>
         </motion.button>
       ))}
     </div>
@@ -245,7 +271,9 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
         <motion.div {...enter(1)}><RollingTitle /></motion.div>
         <motion.div {...enter(2)}><FaceOff me={me} onProfile={() => onNavigate('profile')} /></motion.div>
         <motion.div {...enter(3)}><PlayButton onPlay={onPlay} connected={connected} /></motion.div>
+        <motion.div {...enter(4)}><DailyCard daily={challenge} onOpen={() => onNavigate('daily')} /></motion.div>
         <motion.div {...enter(4)}>{secondary}</motion.div>
+        {premiumLine}
         {guestLine}
         <motion.div {...enter(5)} className="mt-1">
           <div className="mb-2.5 flex items-baseline justify-between">
@@ -256,28 +284,28 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
         </motion.div>
         <motion.div {...enter(6)} className="mt-1">{steps}</motion.div>
         {install_}
+        <AdSlot me={me} where="home" layout="phone" />
       </div>
 
       {/* ---------- PC: one big square ---------- */}
-      <div className="relative hidden min-h-full items-center justify-center p-8 lg:flex">
+      <div className="relative hidden min-h-full flex-col items-center justify-center gap-5 p-8 lg:flex">
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 24 }}
           className="grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 overflow-hidden rounded-[2.5rem] bg-surface/85 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45)] backdrop-blur"
         >
-          <div className="flex min-h-0 flex-col gap-6">
+          <div className="flex min-h-0 flex-col gap-4 [&>*]:shrink-0">
             <header className="flex items-center justify-between">
               <span className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
               {account}
             </header>
             <RollingTitle big />
-            <p className="text-sm leading-relaxed text-muted">
-              Three quick rounds against one opponent: a live player when someone’s online, otherwise a recorded player or a bot. Win two and the match is yours.
-            </p>
             <FaceOff me={me} onProfile={() => onNavigate('profile')} />
             <PlayButton onPlay={onPlay} connected={connected} big />
+            <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
             {secondary}
+            {premiumLine}
             {guestLine}
             {install_}
           </div>
@@ -293,6 +321,7 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
             <div>{steps}</div>
           </div>
         </motion.div>
+        <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,92vh,1060px))]" />
       </div>
     </div>
   );

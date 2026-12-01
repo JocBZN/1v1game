@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { Crown, Flame, LogOut, TrendingDown, TrendingUp } from 'lucide-react';
 import { api, type Me, type ProfileResponse } from '../lib/api';
 import { DOMAINS, DOMAIN_LIST, type DomainId } from '../lib/domains';
 import { AsyncTag, Avatar, LeagueBadge, PageHeader, Screen, TopicIcon } from '../components/ui';
 import { SignupPrompt } from '../components/SignupPrompt';
 import { IconButton, IconPicker, PasswordCard } from '../components/ProfileSettings';
+import { PlayerName } from '../components/Frame';
 
 function timeAgo(ts: number): string {
   const s = Math.floor((Date.now() - ts) / 1000);
@@ -57,6 +58,7 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
           me={me}
           onClose={() => setPicking(false)}
           onChange={(avatar) => onMeChange({ ...me, user: { ...me.user, avatar } })}
+          onFrame={(frame) => onMeChange({ ...me, user: { ...me.user, frame } })}
         />
       )}
 
@@ -64,7 +66,7 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
         <div className="flex items-center gap-4">
           <IconButton me={me} onOpen={() => setPicking(true)} />
           <div className="min-w-0">
-            <div className="truncate text-xl font-semibold">{data.user.nickname}</div>
+            <PlayerName name={data.user.nickname} premium={data.user.premium} className="truncate text-xl font-semibold" />
             <div className="mt-0.5">
               <LeagueBadge league={data.league.id} />
             </div>
@@ -104,6 +106,8 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
           <PasswordCard onChanged={onMeChange} />
         </>
       )}
+
+      {!me.user.guest && <DetailedStats data={data} premium={!!me.user.premium} />}
 
       <h2 className="label mt-7 mb-2">By topic</h2>
       <div className="card divide-y divide-line">
@@ -178,5 +182,73 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
         </div>
       )}
     </Screen>
+  );
+}
+
+/** Premium: win rate, streak, best and weakest game, win rate per game. Others see a blurred preview. */
+function DetailedStats({ data, premium }: { data: Me & { recent: ProfileResponse['recent'] }; premium: boolean }) {
+  const g = data.ratings.general;
+  const winRate = g.games ? Math.round((g.wins / g.games) * 100) : 0;
+  let streak = 0;
+  const first = data.recent[0]?.result;
+  if (first === 'W' || first === 'L') for (const d of data.recent) { if (d.result !== first) break; streak++; }
+  const games = DOMAIN_LIST.map((d) => {
+    const r = data.ratings[d.id];
+    const played = r.wins + r.losses + r.draws;
+    return { d, played, rate: played ? r.wins / played : 0 };
+  }).filter((x) => x.played > 0);
+  const ranked = games.filter((x) => x.played >= 3).sort((a, b) => b.rate - a.rate);
+  const best = ranked[0];
+  const worst = ranked.length > 1 ? ranked[ranked.length - 1] : undefined;
+
+  const body = (
+    <div className="card p-4">
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div><div className="font-display text-2xl font-bold tabular-nums">{winRate}%</div><div className="label">Win rate</div></div>
+        <div><div className="font-display text-2xl font-bold tabular-nums">{g.games}</div><div className="label">Duels</div></div>
+        <div>
+          <div className={`flex items-center justify-center gap-1 font-display text-2xl font-bold tabular-nums ${first === 'W' ? 'text-teal' : first === 'L' ? 'text-red' : ''}`}>
+            {streak > 1 && <Flame size={18} />}{streak}{first === 'W' ? 'W' : first === 'L' ? 'L' : ''}
+          </div>
+          <div className="label">Streak</div>
+        </div>
+      </div>
+      {(best || worst) && (
+        <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+          {best && <div className="flex items-center gap-2 rounded-2xl bg-cyan-soft p-2.5 text-teal"><TrendingUp size={16} /> Best: <b className="truncate">{best.d.name}</b></div>}
+          {worst && <div className="flex items-center gap-2 rounded-2xl bg-red-soft p-2.5 text-red-strong"><TrendingDown size={16} /> Weakest: <b className="truncate">{worst.d.name}</b></div>}
+        </div>
+      )}
+      {games.length > 0 && (
+        <ul className="mt-4 space-y-2">
+          {games.sort((a, b) => b.played - a.played).map(({ d, played, rate }) => (
+            <li key={d.id} className="flex items-center gap-2 text-xs">
+              <TopicIcon domain={d.id} size={22} />
+              <span className="w-24 truncate font-medium sm:w-32">{d.name}</span>
+              <span className="h-2 flex-1 overflow-hidden rounded-full bg-sunken">
+                <span className="block h-full rounded-full" style={{ width: `${Math.round(rate * 100)}%`, background: d.base }} />
+              </span>
+              <span className="w-16 text-right tabular-nums text-muted">{Math.round(rate * 100)}% · {played}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {games.length === 0 && <p className="mt-3 text-center text-xs text-muted">Play a few duels to see your stats here.</p>}
+    </div>
+  );
+
+  return (
+    <>
+      <h2 className="label mt-7 mb-2 flex items-center gap-1.5">Detailed stats {!premium && <Crown size={12} />}</h2>
+      {premium ? body : (
+        <button type="button" onClick={() => { location.hash = '/premium'; }} className="relative block w-full text-left" aria-label="Detailed stats come with Premium">
+          <div className="pointer-events-none select-none blur-[5px]" aria-hidden>{body}</div>
+          <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-3xl">
+            <span className="flex items-center gap-1.5 rounded-full bg-slate px-4 py-2 text-sm font-bold text-cream"><Crown size={14} /> Premium</span>
+            <span className="text-xs font-medium text-text">Win rate per game, streaks, best game</span>
+          </span>
+        </button>
+      )}
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { StreakFlame } from '../components/Daily';
 import confetti from 'canvas-confetti';
 import { ArrowRight, ArrowUpRight, Crown, Equal, Flag, Home, ShieldX, Trophy, Users } from 'lucide-react';
 import { DOMAINS, type DomainId } from '../lib/domains';
@@ -9,6 +10,8 @@ import { AsyncTag, Avatar, LeagueIcon, TopicIcon, useAnimatedNumber } from '../c
 import { FloatingShapes, SoftPanel, VsBubble } from '../components/Fun';
 import { SignupPrompt } from '../components/SignupPrompt';
 import type { Me } from '../lib/api';
+import { PlayerName } from '../components/Frame';
+import { AdSlot } from '../components/AdSlot';
 
 /** Why the rating moved more or less than usual: streak, score margin, record. */
 function FactorChips({ f }: { f: NonNullable<DuelResult['ratingFactors']> }) {
@@ -48,8 +51,21 @@ function celebrate() {
   setTimeout(() => confetti({ particleCount: 90, spread: 100, origin: { y: 0.35 }, colors, startVelocity: 35 }), 350);
 }
 
+/** Premium victory: gold and palette streamers from both sides for two seconds, then a star burst. */
+function celebratePremium() {
+  const colors = ['#f6d365', '#ff6973', '#00b9be', '#ffeecc', '#c9922e'];
+  const end = Date.now() + 2000;
+  const frame = () => {
+    confetti({ particleCount: 6, angle: 60, spread: 60, origin: { x: 0, y: 0.75 }, colors, ticks: 260 });
+    confetti({ particleCount: 6, angle: 120, spread: 60, origin: { x: 1, y: 0.75 }, colors, ticks: 260 });
+    if (Date.now() < end) requestAnimationFrame(frame);
+  };
+  frame();
+  setTimeout(() => confetti({ particleCount: 140, spread: 360, startVelocity: 38, origin: { y: 0.4 }, colors, shapes: ['star'], scalar: 1.25, ticks: 260 }), 900);
+}
+
 /** One side of the final score: light panel for you, dark slate for the opponent (same as the home face-off). */
-function Side({ name, avatar, wins, side, won, extra }: { name: string; avatar?: string | null; wins: number; side: 'me' | 'foe'; won: boolean; extra?: ReactNode }) {
+function Side({ name, avatar, frame, premium, wins, side, won, extra }: { name: string; avatar?: string | null; frame?: string | null; premium?: boolean; wins: number; side: 'me' | 'foe'; won: boolean; extra?: ReactNode }) {
   const me = side === 'me';
   return (
     <motion.div
@@ -68,8 +84,8 @@ function Side({ name, avatar, wins, side, won, extra }: { name: string; avatar?:
           <Crown size={15} strokeWidth={2.6} />
         </motion.span>
       )}
-      <Avatar name={name} icon={avatar} size={52} ring={me ? 'var(--color-teal)' : 'var(--color-red)'} />
-      <div className="max-w-full truncate text-sm font-bold">{name}</div>
+      <Avatar name={name} icon={avatar} frame={frame} size={52} ring={me ? 'var(--color-teal)' : 'var(--color-red)'} />
+      <PlayerName name={name} premium={premium} onDark={!me} className="max-w-full truncate text-sm font-bold" />
       <div className={`font-display text-5xl font-bold leading-none tabular-nums ${me ? 'text-me' : 'text-red'}`}>{wins}</div>
       <div className={`text-[11px] font-semibold ${me ? 'text-muted' : 'opacity-70'}`}>rounds won</div>
       {extra}
@@ -102,8 +118,10 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
   const promoted = leagueUp && leagueRank(result.league!.after) > leagueRank(result.league!.before);
 
   useEffect(() => {
-    if (win) celebrate();
-  }, [win]);
+    if (!win || still) return;
+    if (me.user.premium) celebratePremium();
+    else celebrate();
+  }, [win, still, me.user.premium]);
 
   const enter = (i: number) => ({
     initial: { opacity: 0, y: 14 },
@@ -151,11 +169,13 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
 
   const faceOff = (
     <div className="flex items-stretch gap-2 sm:gap-3">
-      <Side name={found?.you.name ?? 'You'} avatar={found?.you.avatar} wins={result.roundWins[0]} side="me" won={win} />
+      <Side name={found?.you.name ?? 'You'} avatar={found?.you.avatar} frame={found?.you.frame} premium={found?.you.premium} wins={result.roundWins[0]} side="me" won={win} />
       <div className="relative z-10 shrink-0 self-center"><VsBubble size={52} /></div>
       <Side
         name={result.opponent.name}
         avatar={result.opponent.avatar}
+        frame={result.opponent.frame}
+        premium={result.opponent.premium}
         wins={result.roundWins[1]}
         side="foe"
         won={loss}
@@ -247,7 +267,20 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
           onSignup={onSignup}
         />
       )}
-      {result.friendly && (
+      {result.daily && (
+        <SoftPanel className="flex items-center justify-between gap-3 p-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Daily challenge</div>
+            <div className="font-display text-3xl font-bold tabular-nums">{result.daily.score} <span className="text-base text-muted">pts</span></div>
+            <div className="text-sm text-muted">#{result.daily.rank ?? '–'} of {result.daily.players} today</div>
+          </div>
+          <div className="flex flex-col items-center gap-1 text-center">
+            <StreakFlame n={result.daily.streak} size={36} />
+            <span className="text-[11px] font-semibold text-muted">day streak{result.daily.streak >= result.daily.best && result.daily.streak > 1 ? ' · best ever' : ''}</span>
+          </div>
+        </SoftPanel>
+      )}
+      {result.friendly && !result.daily && (
         <SoftPanel className="p-4 text-center text-sm text-muted">
           {room && room.duels > 0 && (
             <div className="mb-1 flex items-center justify-center gap-2 text-base text-text">
@@ -260,7 +293,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
     </>
   );
 
-  const againLabel = result.practice ? 'Play again' : result.friendly && room
+  const againLabel = result.daily ? 'Today’s leaderboard' : result.practice ? 'Play again' : result.friendly && room
     ? room.guest && (room.you === 'host' ? room.guest.ready : room.host.ready)
       ? `${result.opponent.name} wants a rematch`
       : 'Rematch'
@@ -286,7 +319,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         <span className="relative flex items-center justify-between gap-3">
           <span className="min-w-0">
             <span className="block truncate font-display text-3xl font-bold tracking-tight">{againLabel}</span>
-            <span className="block text-sm font-medium opacity-80">{result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly ? 'same room, new games' : '3 new random games'}</span>
+            <span className="block text-sm font-medium opacity-80">{result.daily ? 'see where you stand · new challenge tomorrow' : result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly ? 'same room, new games' : '3 new random games'}</span>
           </span>
           <motion.span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cream text-teal"
@@ -334,10 +367,11 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         {rating && <motion.div {...enter(3)}>{rating}</motion.div>}
         <motion.div {...enter(4)} className="grid gap-3 empty:hidden">{extras}</motion.div>
         <motion.div {...enter(5)} className="mt-auto pt-2">{actions}</motion.div>
+        <AdSlot me={me} where="result" layout="phone" />
       </div>
 
       {/* ---------- PC: one big panel, two columns ---------- */}
-      <div className="relative hidden min-h-full items-center justify-center p-8 lg:flex">
+      <div className="relative hidden min-h-full flex-col items-center justify-center gap-5 p-8 lg:flex">
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -360,6 +394,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
             {extras}
           </div>
         </motion.div>
+        <AdSlot me={me} where="result" layout="pc" className="max-w-[1060px]" />
       </div>
     </div>
   );

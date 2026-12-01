@@ -1,10 +1,13 @@
 import { capture } from './analytics';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { authenticate, changePassword, createGuest, login, register } from './auth';
-import { getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon } from './db';
+import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame } from './db';
+import { FREE_DAILY_DUELS, PREMIUM_PRICE, getFrame, nextUtcMidnight, utcDay } from './premium';
+import { checkoutEnabled, checkoutUrl } from './payments';
 import { PROFILE_ICONS, getProfileIcon } from './icons';
 import { RATING_TRACKS, isRatingTrack, type RatingTrack } from './domains';
 import { leagueFor } from './leagues';
+import { dailyState } from './daily';
 
 type AuthedRequest = Request & { user?: User };
 
@@ -34,9 +37,14 @@ export function publicRatings(userId: number) {
 function me(user: User) {
   const ratings = publicRatings(user.id);
   return {
-    user: { id: user.id, nickname: user.nickname, guest: !!user.is_guest, avatar: user.avatar_icon ?? null },
+    user: {
+      id: user.id, nickname: user.nickname, guest: !!user.is_guest, avatar: user.avatar_icon ?? null,
+      premium: !!user.premium, frame: user.avatar_frame ?? null,
+    },
     ratings,
     league: leagueFor(ratings.general.rating),
+    // Free accounts: ranked duels left today (Premium: unlimited).
+    daily: { used: dailyDuels(user.id, utcDay()), limit: user.premium ? null : FREE_DAILY_DUELS, resetsAt: nextUtcMidnight() },
   };
 }
 
@@ -88,7 +96,21 @@ export function createApi() {
     res.json({ token: r.user.token, ...me(r.user) });
   });
 
+  api.get('/config', (_req, res) => {
+    const client = process.env.ADSENSE_CLIENT || null;
+    res.json({
+      premium: { price: PREMIUM_PRICE, enabled: checkoutEnabled(), freeDailyDuels: FREE_DAILY_DUELS },
+      ads: client
+        ? { client, slots: { home: process.env.ADSENSE_SLOT_HOME || null, result: process.env.ADSENSE_SLOT_RESULT || null } }
+        : null,
+    });
+  });
+
+  // Daily challenge: today's games, your result and streak, the day's leaderboard.
+  api.get('/daily', requireAuth, (req: AuthedRequest, res) => res.json(dailyState(req.user!.id)));
+
   api.get('/me', requireAuth, (req: AuthedRequest, res) => {
+    touchLastSeen(req.user!.id);
     res.json(me(req.user!));
   });
 
@@ -100,6 +122,8 @@ export function createApi() {
       userId: r.user_id,
       nickname: r.nickname,
       avatar: r.avatar_icon ?? null,
+      premium: !!r.premium,
+      frame: r.avatar_frame ?? null,
       rating: Math.round(r.rating),
       wins: r.wins,
       losses: r.losses,
@@ -115,6 +139,8 @@ export function createApi() {
           userId: req.user!.id,
           nickname: req.user!.nickname,
           avatar: req.user!.avatar_icon ?? null,
+          premium: !!req.user!.premium,
+          frame: req.user!.avatar_frame ?? null,
           rating: Math.round(mine.rating),
           wins: mine.wins, losses: mine.losses, draws: mine.draws, games: mine.games,
           league: leagueFor(mine.rating).id,
@@ -126,7 +152,10 @@ export function createApi() {
   // ---- profile icons (registered accounts) ----
   const iconState = (user: User) => {
     const owned = new Set(ownedIcons(user.id));
-    for (const i of PROFILE_ICONS) if (i.price === 0) owned.add(i.id);
+    const fresh = getUserById(user.id);
+    for (const i of PROFILE_ICONS) {
+      if (i.tier === 'premium' ? !!fresh?.premium : i.price === 0) owned.add(i.id);
+    }
     return { coins: getCoins(user.id), owned: [...owned], selected: getUserById(user.id)?.avatar_icon ?? null };
   };
 
@@ -138,6 +167,7 @@ export function createApi() {
     if (req.user!.is_guest) return res.status(403).json({ error: 'not_registered' });
     const icon = getProfileIcon(req.params.id);
     if (!icon) return res.status(404).json({ error: 'not_found' });
+    if (icon.tier === 'premium') return res.status(402).json({ error: 'premium_required', ...iconState(req.user!) });
     const r = icon.price === 0 ? 'owned' : buyIcon(req.user!.id, icon.id, icon.price);
     if (r === 'not_enough_coins') return res.status(402).json({ error: r, ...iconState(req.user!) });
     res.json(iconState(req.user!));
@@ -147,6 +177,7 @@ export function createApi() {
     if (req.user!.is_guest) return res.status(403).json({ error: 'not_registered' });
     const icon = getProfileIcon(req.params.id);
     if (!icon) return res.status(404).json({ error: 'not_found' });
+    if (icon.tier === 'premium' && !req.user!.premium) return res.status(402).json({ error: 'premium_required' });
     if (icon.price > 0 && !ownsIcon(req.user!.id, icon.id)) return res.status(402).json({ error: 'not_owned' });
     setAvatarIcon(req.user!.id, icon.id);
     res.json(iconState(req.user!));
@@ -155,6 +186,26 @@ export function createApi() {
   api.delete('/icons/selected', requireAuth, (req: AuthedRequest, res) => {
     setAvatarIcon(req.user!.id, null);
     res.json(iconState(req.user!));
+  });
+
+  // ---- avatar border (frame) ----
+  api.post('/frame/:id', rateLimit(60, 10 * 60_000), requireAuth, (req: AuthedRequest, res) => {
+    if (req.user!.is_guest) return res.status(403).json({ error: 'not_registered' });
+    const frame = getFrame(req.params.id);
+    if (!frame) return res.status(404).json({ error: 'not_found' });
+    if (frame.premium && !req.user!.premium) return res.status(402).json({ error: 'premium_required' });
+    setAvatarFrame(req.user!.id, frame.id === 'none' ? null : frame.id);
+    res.json(me(getUserById(req.user!.id)!));
+  });
+
+  // ---- Premium checkout ----
+  api.get('/premium/checkout', rateLimit(30, 10 * 60_000), requireAuth, (req: AuthedRequest, res) => {
+    // Premium belongs to an account: a guest must sign up first so it can't be lost with the browser.
+    if (req.user!.is_guest) return res.status(403).json({ error: 'not_registered' });
+    if (req.user!.premium) return res.status(409).json({ error: 'already_premium' });
+    const url = checkoutUrl(req.user!.id);
+    if (!url || !checkoutEnabled()) return res.status(503).json({ error: 'not_configured' });
+    res.json({ url });
   });
 
   // ---- password ----

@@ -14,15 +14,19 @@ import { LeaderboardScreen } from './screens/LeaderboardScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { FriendScreen, RoomScreen } from './screens/FriendScreen';
 import { SelectGameScreen } from './screens/SelectGameScreen';
+import { PremiumScreen } from './screens/PremiumScreen';
+import { DailyScreen } from './screens/DailyScreen';
+import { useDaily } from './lib/daily';
+import { LimitSheet } from './components/LimitSheet';
 import { BanSheet } from './components/BanSheet';
 import { IntroSplash, shouldShowIntro } from './components/IntroSplash';
 import { ConsentBanner } from './components/ConsentBanner';
 import { pageview, track, identifyUser, resetUser } from './lib/analytics';
 import { play } from './lib/sound';
 
-export type Route = 'home' | 'leaderboard' | 'profile' | 'signup' | 'login' | 'friend' | 'games';
+export type Route = 'home' | 'leaderboard' | 'profile' | 'signup' | 'login' | 'friend' | 'games' | 'premium' | 'daily';
 
-const HASH: Record<Route, string> = { home: '/', leaderboard: '/clasament', profile: '/profil', signup: '/signup', login: '/login', friend: '/friend', games: '/select-game' };
+const HASH: Record<Route, string> = { home: '/', leaderboard: '/clasament', profile: '/profil', signup: '/signup', login: '/login', friend: '/friend', games: '/select-game', premium: '/premium', daily: '/daily' };
 
 function routeFromHash(): Route {
   const h = location.hash.replace(/^#\/?/, '');
@@ -32,6 +36,8 @@ function routeFromHash(): Route {
   if (h.startsWith('login')) return 'login';
   if (h.startsWith('friend')) return 'friend';
   if (h.startsWith('select-game')) return 'games';
+  if (h.startsWith('premium')) return 'premium';
+  if (h.startsWith('daily')) return 'daily';
   return 'home';
 }
 
@@ -63,7 +69,31 @@ function BanSheetHost({ open, onClose }: { open: boolean; onClose: () => void })
   );
 }
 
-function Game({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
+function Game(props: Parameters<typeof GameScreens>[0]) {
+  const duel = useDuel();
+  const [route, go] = useRoute();
+  // The "limit reached" sheet belongs to the moment Play was pressed: any navigation closes it.
+  useEffect(() => {
+    if (duel.limit) duel.clearLimit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route]);
+  return (
+    <>
+      <GameScreens {...props} />
+      {duel.limit && !props.me.user.premium && (
+        <LimitSheet
+          limit={duel.limit}
+          onClose={duel.clearLimit}
+          onPremium={() => { duel.clearLimit(); track('limit_premium_click'); go('premium'); }}
+          onFriend={() => { duel.clearLimit(); go('friend'); }}
+          onPractice={() => { duel.clearLimit(); go('games'); }}
+        />
+      )}
+    </>
+  );
+}
+
+function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
   setBanOpen: (open: boolean) => void;
   me: Me;
   refreshMe: () => void;
@@ -73,6 +103,7 @@ function Game({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
   const duel = useDuel();
   const { state } = duel;
   const [route, go] = useRoute();
+  const { daily, reload: reloadDaily } = useDaily();
 
   // The homepage text below the app (index.html, #about) is hidden while a duel is on screen.
   useEffect(() => {
@@ -93,10 +124,11 @@ function Game({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
     if (route === 'games') window.scrollTo({ top: 0 });
   }, [route]);
 
-  // Refresh ratings when a duel ends.
+  // Refresh ratings (and the daily challenge) when a duel ends.
   useEffect(() => {
     if (state.phase === 'result') refreshMe();
-  }, [state.phase, refreshMe]);
+    if (state.phase === 'result' || state.phase === 'idle') reloadDaily();
+  }, [state.phase, refreshMe, reloadDaily]);
 
   // Analytics: one virtual page per screen, plus the duel funnel as events.
   const screen = state.phase === 'idle' ? route : state.phase === 'searching' ? 'searching' : state.phase === 'result' ? 'result' : 'duel';
@@ -158,6 +190,10 @@ function Game({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
           room={state.result.friendly ? duel.room : null}
           onAgain={() => {
             track('result_action', { action: 'again', result: state.result!.result });
+            if (state.result!.daily) {
+              duel.reset();
+              return go('daily');
+            }
             if (state.result!.practice) return duel.practice(state.result!.practice);
             if (state.result!.friendly && duel.room) return duel.rematch();
             setBanOpen(true);
@@ -239,9 +275,24 @@ function Game({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
       />
     );
   }
+  if (route === 'daily') {
+    return (
+      <DailyScreen
+        me={me}
+        daily={daily}
+        connected={state.connected}
+        onPlay={() => {
+          track('daily_start', { streak: daily?.streak.current ?? 0 });
+          duel.daily();
+        }}
+        onBack={() => go('home')}
+      />
+    );
+  }
+  if (route === 'premium') return <PremiumScreen me={me} onBack={() => go('home')} onSignup={toSignup} />;
   if (route === 'leaderboard') return <LeaderboardScreen me={me} onBack={() => go('home')} onSignup={toSignup} onLogin={toLogin} />;
   if (route === 'profile') return <ProfileScreen me={me} onBack={() => go('home')} onSignup={toSignup} onLogin={toLogin} onLogout={onLogout} onMeChange={onAuthDone} />;
-  return <HomeScreen me={me} connected={state.connected} onPlay={() => setBanOpen(true)} onNavigate={go} />;
+  return <HomeScreen me={me} daily={daily} connected={state.connected} onPlay={() => setBanOpen(true)} onNavigate={go} />;
 }
 
 export default function App() {
@@ -291,6 +342,26 @@ export default function App() {
   useEffect(() => {
     void boot();
   }, [boot]);
+
+  // Back from the payment page (Stripe redirects to /?premium=thanks#/premium): the webhook
+  // usually lands within seconds, so check /me a few times until Premium is on.
+  useEffect(() => {
+    if (!me || me.user.premium || new URLSearchParams(location.search).get('premium') !== 'thanks') return;
+    let tries = 0;
+    const t = setInterval(() => {
+      tries++;
+      api.me().then((m) => {
+        setMe(m);
+        if (m.user.premium || tries >= 30) {
+          clearInterval(t);
+          if (m.user.premium) track('premium_activated');
+          history.replaceState(null, '', '/' + location.hash);
+        }
+      }).catch(() => {});
+    }, 2000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.user.id]);
 
   const logout = useCallback(() => {
     track('logout');

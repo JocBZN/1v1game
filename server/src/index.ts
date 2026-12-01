@@ -6,6 +6,7 @@ import cors from 'cors';
 import { mountAdmin } from './admin';
 import { flush as flushAnalytics, mountPosthogProxy } from './analytics';
 import { createApi } from './api';
+import { stripeWebhook } from './payments';
 import { db } from './db';
 import { SERVER_ROOT } from './paths';
 import { contentSecurityPolicy, mountSecurity } from './security';
@@ -37,6 +38,15 @@ app.get('/health', (_req, res) => res.json({ ok: true }));
 // Browser analytics go through our domain (see analytics.ts).
 mountPosthogProxy(app);
 app.get('/api/photo/:id', (req, res) => void serveImage(req, res));
+// Stripe signs the raw body, so this route must see it before the API's JSON parser.
+app.post('/api/webhooks/stripe', express.raw({ type: '*/*', limit: '512kb' }), stripeWebhook);
+// AdSense: ads.txt names the publisher allowed to sell ads on this domain.
+app.get('/ads.txt', (_req, res) => {
+  const pub = (process.env.ADSENSE_CLIENT ?? '').replace(/^ca-/, '');
+  if (!pub) return res.status(404).type('text/plain').send('');
+  res.type('text/plain').send(`google.com, ${pub}, DIRECT, f08c47fec0942fa0
+`);
+});
 app.use('/api', createApi());
 mountAdmin(app);
 // Generated SEO pages first: they own /quiz/space/, /flag-quiz/north-america/ … (and redirect the old /es/ … pages)

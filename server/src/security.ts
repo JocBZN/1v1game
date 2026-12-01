@@ -47,7 +47,22 @@ function analyticsOrigins() {
       /* ignore bad UMAMI_SRC */
     }
   }
-  return { script, connect, img, blobWorker: !!cfg.posthog };
+  // Google AdSense (only when ADSENSE_CLIENT is set): ads and Google's consent message load from
+  // many Google subdomains and show creatives from any https host, inside iframes.
+  const frame: string[] = [];
+  const ads = !!process.env.ADSENSE_CLIENT;
+  if (ads) {
+    const google = [
+      'https://pagead2.googlesyndication.com', 'https://*.googlesyndication.com', 'https://*.g.doubleclick.net',
+      'https://*.doubleclick.net', 'https://*.google.com', 'https://*.gstatic.com', 'https://*.googleadservices.com',
+      'https://*.adtrafficquality.google', 'https://fundingchoicesmessages.google.com',
+    ];
+    script.push(...google);
+    connect.push(...google);
+    img.push('https:');
+    frame.push(...google);
+  }
+  return { script, connect, img, frame, blobWorker: !!cfg.posthog };
 }
 
 export function contentSecurityPolicy(inlineScriptHashes: string[] = [], opts: { framable?: boolean } = {}): string {
@@ -63,6 +78,7 @@ export function contentSecurityPolicy(inlineScriptHashes: string[] = [], opts: {
     `connect-src ${[self, 'wss:', ...a.connect].join(' ')}`,
     // PostHog's session replay compresses in a blob: worker.
     `worker-src ${self}${a.blobWorker ? ' blob:' : ''}`,
+    ...(a.frame.length ? [`frame-src ${self} ${a.frame.join(' ')}`] : []),
     `manifest-src ${self}`,
     "object-src 'none'",
     `base-uri ${self}`,

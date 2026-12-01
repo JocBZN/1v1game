@@ -798,6 +798,11 @@ export function homeJsonLd(): string {
  * client/dist/index.html with the public URL, structured data and runtime config filled in, plus the
  * sha256 of the inline config script so the Content-Security-Policy can allow exactly that script.
  */
+const adsenseMeta = () => {
+  const c = process.env.ADSENSE_CLIENT;
+  return c && /^ca-pub-d+$/.test(c) ? `<meta name="google-adsense-account" content="${c}">` : '';
+};
+
 export function makeIndexRenderer(distDir: string): () => { html: string; inlineScriptHash: string } {
   let cached: { html: string; inlineScriptHash: string } | null = null;
   return () => {
@@ -807,7 +812,9 @@ export function makeIndexRenderer(distDir: string): () => { html: string; inline
     const html = tpl
       .replaceAll('__PUBLIC_URL__', publicUrl())
       .replace('<!--HOME_JSONLD-->', `${hreflangTags('/')}\n<script type="application/ld+json">${homeJsonLd()}</script>`)
-      .replace('<!--DUEL_CONFIG-->', `<script>${configScript}</script>`);
+      .replace('<!--DUEL_CONFIG-->', `<script>${configScript}</script>`)
+      // AdSense site ownership (the ad script itself loads later, only for players who see ads).
+      .replace('</head>', adsenseMeta() + '</head>');
     cached = { html, inlineScriptHash: scriptHash(configScript) };
     return cached;
   };
@@ -826,6 +833,9 @@ function privacyHtml(): string {
 ${section('What we store', 'Your nickname, a hashed password if you create an account (never the password itself), your ratings, and the results and moves of the duels you play. Rounds you play may be replayed to other players as a “ghost” opponent, shown with your nickname.')}
 ${section('Guests', 'Guests get a random nickname and a token saved in their browser. Guest data stays on our server until it is cleaned up; guests never appear on the leaderboard.')}
 ${section('Analytics', 'We count page views and game events (for example “duel finished”, with your score and rating change) to improve the game, linked to your account number, never to an email address. We use PostHog (hosted in the EU) for this. Cookies, Google Analytics, Microsoft Clarity and anonymised session recordings (what you tap on screen; typed text is hidden) only run if you accept them in the banner. You can change your mind by clearing this site’s data in your browser.')}
+${section('Premium and payments', 'Premium is a one-time purchase handled by Stripe, which acts as the seller (merchant of record): it collects your payment details, email and billing country and handles taxes and receipts under its own privacy policy. We only receive the order number, the amount and the account it was bought for. We never see your card number.')}
+${section('Visit counts', 'To count how many different people visit and from which countries, the server keeps a one-way (salted) hash of your IP address and the country it belongs to, looked up offline. The IP address itself is not stored and is never shared.')}
+${section('Advertising', 'Free accounts may see display ads from Google AdSense on the home and results screens (never during a duel, never for Premium players). In the EU and UK, Google asks for your consent first through its own message; if you agree, Google and its partners may use cookies to show more relevant ads, otherwise only non-personalised ads are shown. You can change your choice from the link in that message at any time.')}
 ${section('Your rights', `You can ask us to delete your account and all its data${contact ? ` by writing to <a href="mailto:${esc(contact)}">${esc(contact)}</a>` : ''}. We answer within 30 days.`)}
 ${section('Children', 'Duel is a general-audience game and does not knowingly collect personal data from children beyond a nickname.')}
 <p class="lead" style="font-size:14px">Last updated: ${new Date().toISOString().slice(0, 10)}</p>

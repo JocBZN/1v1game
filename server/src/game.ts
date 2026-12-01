@@ -1,22 +1,23 @@
 import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
-import { db, getQuestionStats, getRating, getRatings, getRecentResults, getUserById, recordQuestionAnswer, saveDuel, saveRating, type DuelPlayerRecord, type User } from './db';
+import { countDailyDuel, dailyDuels, pruneDailyDuels, db, getQuestionStats, getRating, getRatings, getRecentResults, getUserById, recordQuestionAnswer, saveDuel, saveRating, type DuelPlayerRecord, type User } from './db';
 import { RATING_TRACKS, isDomain, type DomainId, type RatingTrack } from './domains';
 import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type Slot, type SlotInit } from './duel/Duel';
 import { computeRatingUpdates } from './duel/results';
 import { buildBotDuel, buildGhostDuel, recordRound } from './ghost';
 import { freshRound, seenBy, seenByAll } from './freshness';
-import { onlineCount } from './socket';
 
 /** Recorded ("async") opponents are on hold: Play gives a live player or a bot. ASYNC_OPPONENTS=1 brings them back. */
 const ASYNC_OPPONENTS = process.env.ASYNC_OPPONENTS === '1';
 /** Search time before a bot: none when the site is quiet (3 people or fewer), 7 s when more are online. */
-export const searchTimeMs = () => (process.env.GHOST_AFTER_MS ? Number(process.env.GHOST_AFTER_MS) : onlineCount() > 3 ? 7_000 : 0);
+/** Search for a real person for 15 s before handing out a bot (GHOST_AFTER_MS overrides, e.g. in tests). */
+export const searchTimeMs = () => (process.env.GHOST_AFTER_MS ? Number(process.env.GHOST_AFTER_MS) : 15_000);
 import { leagueFor } from './leagues';
 import { capture } from './analytics';
 import { Matchmaker, type QueueEntry } from './matchmaking';
 import { availableDomains, getMode, pickDomains } from './modes';
 import { createRng, type Rng } from './rng';
+import { FREE_DAILY_DUELS, nextUtcMidnight, utcDay } from './premium';
 import { starsFromRate } from './modes/scoring';
 import { setLiveStars, type TriviaContent } from './modes/trivia';
 
@@ -30,6 +31,7 @@ function refreshLiveStars() {
   setLiveStars(m);
 }
 import { Rooms } from './rooms';
+import { dailyPlan, finishAttempt, hasPlayed, leaderboard, startAttempt, streakOf, today as dailyToday } from './daily';
 
 function snapshot(userId: number): Record<RatingTrack, RatingSnap> {
   const rows = getRatings(userId);
@@ -40,7 +42,7 @@ function snapshot(userId: number): Record<RatingTrack, RatingSnap> {
 
 /** How a duel came about, for analytics. */
 interface DuelMeta {
-  mode: 'live' | 'ghost' | 'bot' | 'friend' | 'practice';
+  mode: 'live' | 'ghost' | 'bot' | 'friend' | 'practice' | 'daily';
   /** ms each human spent in the queue (ranked duels) */
   waitMs?: Record<number, number>;
 }
@@ -52,6 +54,8 @@ type DuelExtra = {
   ratingChanges?: Record<string, { before: number; after: number }>;
   league?: { before: string; after: string };
   ratingFactors?: { streak: number };
+  /** Daily challenge result: score, place and streak. */
+  daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
 } | null;
 
 /** Games left out of normal matches; they only come up in private rooms. */
@@ -77,6 +81,8 @@ export class GameServer {
   private mm: Matchmaker;
   /** Active duel per user (humans only). */
   private duels = new Map<number, Duel>();
+  /** Kind of each running duel (live dashboard). */
+  private duelModes = new WeakMap<Duel, DuelMeta['mode']>();
   readonly rooms: Rooms;
 
   constructor(private io: Server) {
@@ -94,6 +100,8 @@ export class GameServer {
     this.mm.start();
     refreshLiveStars();
     setInterval(refreshLiveStars, 10 * 60_000).unref();
+    // Daily duel counters older than yesterday are no longer needed.
+    setInterval(() => pruneDailyDuels(utcDay(Date.now() - 2 * 86_400_000)), 60 * 60_000).unref();
   }
 
   private emit(userId: number, event: string, data?: unknown) {
@@ -119,10 +127,31 @@ export class GameServer {
   /** Game each queued player banned for their next duel (null = no ban). */
   private bans = new Map<number, DomainId | null>();
 
+  /** What everyone is doing right now (for /admin). */
+  liveState() {
+    const running = new Set(this.duels.values());
+    const modes: Record<string, number> = {};
+    for (const d of running) {
+      const m = this.duelModes.get(d) ?? 'live';
+      modes[m] = (modes[m] ?? 0) + 1;
+    }
+    const status = (userId: number): 'duel' | 'searching' | 'room' | 'home' =>
+      this.duels.has(userId) ? 'duel' : this.mm.has(userId) ? 'searching' : this.rooms.roomOf(userId) ? 'room' : 'home';
+    return { duels: running.size, playersInDuels: this.duels.size, searching: this.mm.size, modes, status };
+  }
+
   joinQueue(user: User, ban?: unknown) {
     this.bans.set(user.id, isDomain(ban) ? ban : null);
     if (this.duels.has(user.id)) {
       this.duels.get(user.id)!.reconnected(user.id);
+      return;
+    }
+    // Free accounts get FREE_DAILY_DUELS ranked duels a day; Premium is unlimited.
+    const fresh = getUserById(user.id);
+    const used = dailyDuels(user.id, utcDay());
+    if (!fresh?.premium && used >= FREE_DAILY_DUELS) {
+      capture(user.id, 'daily_limit_hit', { used, is_guest: !!user.is_guest });
+      this.emit(user.id, 'queue:limit', { used, limit: FREE_DAILY_DUELS, resetsAt: nextUtcMidnight() });
       return;
     }
     // Searching for a random opponent means leaving any private room.
@@ -183,6 +212,26 @@ export class GameServer {
     this.launch([me, opponent], plans, { mode: 'practice' }, { rated: false, practice: domain });
   }
 
+  /** Daily challenge: same games and questions for everyone, once a day, never rated. */
+  daily(user: User) {
+    if (this.duels.has(user.id)) return this.duels.get(user.id)!.reconnected(user.id);
+    const day = dailyToday();
+    if (hasPlayed(user.id, day) || !startAttempt(user.id, day)) return this.emit(user.id, 'daily:done');
+    this.mm.leave(user.id);
+    this.rooms.leave(user.id);
+    const { opponent, plans } = dailyPlan(day);
+    const me = this.humanSlot(user.id);
+    this.launch([me, opponent], plans, { mode: 'daily' }, {
+      rated: false,
+      daily: (summary) => {
+        finishAttempt(user.id, day, summary.totals[0], summary.winner === 0);
+        const lb = leaderboard(day, user.id, 1);
+        const st = streakOf(user.id, day);
+        return { day, score: summary.totals[0], rank: lb.you?.rank ?? null, players: lb.players, streak: st.current, best: st.best };
+      },
+    });
+  }
+
   forfeit(user: User) {
     const duel = this.duels.get(user.id);
     if (duel) capture(user.id, 'duel_forfeit_clicked');
@@ -192,7 +241,7 @@ export class GameServer {
 
   private humanSlot(userId: number): SlotInit {
     const u = getUserById(userId)!;
-    return { kind: 'human', userId, name: u.nickname, avatar: u.avatar_icon ?? null, ratings: snapshot(userId) };
+    return { kind: 'human', userId, name: u.nickname, avatar: u.avatar_icon ?? null, frame: u.avatar_frame ?? null, premium: !!u.premium, ratings: snapshot(userId) };
   }
 
   /** Persist ratings + duel; returns the per-slot extra payload for `duel:end`. */
@@ -252,12 +301,14 @@ export class GameServer {
     return extras;
   }
 
-  private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; onEnd?: (s: DuelSummary) => void } = {}) {
+  private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; daily?: (s: DuelSummary) => NonNullable<DuelExtra>['daily']; onEnd?: (s: DuelSummary) => void } = {}) {
     const rated = opts.rated ?? true;
     const id = crypto.randomUUID();
     const humans = slots.filter((s) => s.kind === 'human').map((s) => s.userId!);
     const startedAt = Date.now();
     const domains = plans.map((p) => p.domain);
+    // Every ranked duel counts towards the free daily limit (friend duels and practice are never rated).
+    if (rated) for (const uid of humans) countDailyDuel(uid, utcDay(startedAt));
     for (const slot of [0, 1] as Slot[]) {
       const s = slots[slot];
       if (s.kind !== 'human' || s.userId === null) continue;
@@ -298,6 +349,12 @@ export class GameServer {
         try {
           const extras = this.finalize(slots, summary, rated);
           if (opts.practice) for (const e of extras as DuelExtra[]) if (e) e.practice = opts.practice;
+          if (opts.daily) {
+            const d = opts.daily(summary);
+            const e = (extras[0] ?? {}) as NonNullable<DuelExtra>;
+            e.daily = d;
+            extras[0] = e;
+          }
           try {
             this.trackFinish(id, slots, summary, extras as [DuelExtra, DuelExtra], meta, Date.now() - startedAt);
           } catch (e) {
@@ -313,6 +370,7 @@ export class GameServer {
       },
     });
     for (const u of humans) this.duels.set(u, duel);
+    this.duelModes.set(duel, meta.mode);
     duel.start();
     return duel;
   }
@@ -428,6 +486,8 @@ export class GameServer {
     if (opponent.kind === 'ghost' && opponent.userId !== null) {
       const g = getUserById(opponent.userId);
       opponent.avatar = g?.avatar_icon ?? null;
+      opponent.frame = g?.avatar_frame ?? null;
+      opponent.premium = !!g?.premium;
     }
     this.launch([me, opponent], plans, { mode: opponent.kind === 'ghost' ? 'ghost' : 'bot', waitMs: { [a.userId]: Date.now() - a.joinedAt } });
   }
