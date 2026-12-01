@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SoundToggle } from '../components/SoundToggle';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Crown, Download, LogIn, Trophy, UserPlus, Users } from 'lucide-react';
@@ -10,7 +10,7 @@ import { useInstallPrompt } from '../lib/pwa';
 import { Avatar, LeagueIcon, TopicIcon, useAnimatedNumber } from '../components/ui';
 import { MysteryAvatar, VsBubble } from '../components/Fun';
 
-const StoryScene = lazy(() => import('../components/StoryScene'));
+import { HomeBackdrop } from '../components/HomeBackdrop';
 import { track } from '../lib/analytics';
 import { AdSlot } from '../components/AdSlot';
 import { PlayerName } from '../components/Frame';
@@ -283,7 +283,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
   return (
     <div className="relative min-h-full w-full">
 
-      <Suspense fallback={null}><StoryScene /></Suspense>
+      <HomeBackdrop />
 
       {/* ---------- phone / tablet ---------- */}
       <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-4 pb-8 pt-4 safe-bottom sm:px-6 md:max-w-xl lg:hidden">
