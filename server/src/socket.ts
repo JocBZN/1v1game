@@ -100,6 +100,7 @@ export function attachSockets(server: http.Server) {
       takeOver();
       game.joinRoom(user, payload?.code);
     });
+    socket.on('daily:start', () => game.daily(user));
     socket.on('practice:start', (payload) => {
       takeOver();
       game.practice(user, payload?.domain);

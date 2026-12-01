@@ -12,6 +12,8 @@ import { FloatingShapes, GameMarquee, MysteryAvatar, VsBubble } from '../compone
 import { track } from '../lib/analytics';
 import { AdSlot } from '../components/AdSlot';
 import { PlayerName } from '../components/Frame';
+import { DailyCard } from '../components/Daily';
+import type { DailyState } from '../lib/daily';
 
 /** "Beat one person at ___" with the game name rolling. */
 function RollingTitle({ big }: { big?: boolean }) {
@@ -148,8 +150,9 @@ function GameTiles() {
   );
 }
 
-export function HomeScreen({ me, onPlay, onNavigate, connected }: {
+export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected }: {
   me: Me;
+  daily: DailyState | null;
   onPlay: () => void;
   onNavigate: (to: Route) => void;
   connected: boolean;
@@ -271,6 +274,7 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
         <motion.div {...enter(1)}><RollingTitle /></motion.div>
         <motion.div {...enter(2)}><FaceOff me={me} onProfile={() => onNavigate('profile')} /></motion.div>
         <motion.div {...enter(3)}><PlayButton onPlay={onPlay} connected={connected} /></motion.div>
+        <motion.div {...enter(4)}><DailyCard daily={challenge} onOpen={() => onNavigate('daily')} /></motion.div>
         <motion.div {...enter(4)}>{secondary}</motion.div>
         {premiumLine}
         {guestLine}
@@ -305,6 +309,7 @@ export function HomeScreen({ me, onPlay, onNavigate, connected }: {
             </p>
             <FaceOff me={me} onProfile={() => onNavigate('profile')} />
             <PlayButton onPlay={onPlay} connected={connected} big />
+            <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
             {secondary}
             {premiumLine}
             {guestLine}

@@ -31,6 +31,7 @@ function refreshLiveStars() {
   setLiveStars(m);
 }
 import { Rooms } from './rooms';
+import { dailyPlan, finishAttempt, hasPlayed, leaderboard, startAttempt, streakOf, today as dailyToday } from './daily';
 
 function snapshot(userId: number): Record<RatingTrack, RatingSnap> {
   const rows = getRatings(userId);
@@ -41,7 +42,7 @@ function snapshot(userId: number): Record<RatingTrack, RatingSnap> {
 
 /** How a duel came about, for analytics. */
 interface DuelMeta {
-  mode: 'live' | 'ghost' | 'bot' | 'friend' | 'practice';
+  mode: 'live' | 'ghost' | 'bot' | 'friend' | 'practice' | 'daily';
   /** ms each human spent in the queue (ranked duels) */
   waitMs?: Record<number, number>;
 }
@@ -53,6 +54,8 @@ type DuelExtra = {
   ratingChanges?: Record<string, { before: number; after: number }>;
   league?: { before: string; after: string };
   ratingFactors?: { streak: number };
+  /** Daily challenge result: score, place and streak. */
+  daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
 } | null;
 
 /** Games left out of normal matches; they only come up in private rooms. */
@@ -209,6 +212,26 @@ export class GameServer {
     this.launch([me, opponent], plans, { mode: 'practice' }, { rated: false, practice: domain });
   }
 
+  /** Daily challenge: same games and questions for everyone, once a day, never rated. */
+  daily(user: User) {
+    if (this.duels.has(user.id)) return this.duels.get(user.id)!.reconnected(user.id);
+    const day = dailyToday();
+    if (hasPlayed(user.id, day) || !startAttempt(user.id, day)) return this.emit(user.id, 'daily:done');
+    this.mm.leave(user.id);
+    this.rooms.leave(user.id);
+    const { opponent, plans } = dailyPlan(day);
+    const me = this.humanSlot(user.id);
+    this.launch([me, opponent], plans, { mode: 'daily' }, {
+      rated: false,
+      daily: (summary) => {
+        finishAttempt(user.id, day, summary.totals[0], summary.winner === 0);
+        const lb = leaderboard(day, user.id, 1);
+        const st = streakOf(user.id, day);
+        return { day, score: summary.totals[0], rank: lb.you?.rank ?? null, players: lb.players, streak: st.current, best: st.best };
+      },
+    });
+  }
+
   forfeit(user: User) {
     const duel = this.duels.get(user.id);
     if (duel) capture(user.id, 'duel_forfeit_clicked');
@@ -278,7 +301,7 @@ export class GameServer {
     return extras;
   }
 
-  private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; onEnd?: (s: DuelSummary) => void } = {}) {
+  private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; daily?: (s: DuelSummary) => NonNullable<DuelExtra>['daily']; onEnd?: (s: DuelSummary) => void } = {}) {
     const rated = opts.rated ?? true;
     const id = crypto.randomUUID();
     const humans = slots.filter((s) => s.kind === 'human').map((s) => s.userId!);
@@ -326,6 +349,12 @@ export class GameServer {
         try {
           const extras = this.finalize(slots, summary, rated);
           if (opts.practice) for (const e of extras as DuelExtra[]) if (e) e.practice = opts.practice;
+          if (opts.daily) {
+            const d = opts.daily(summary);
+            const e = (extras[0] ?? {}) as NonNullable<DuelExtra>;
+            e.daily = d;
+            extras[0] = e;
+          }
           try {
             this.trackFinish(id, slots, summary, extras as [DuelExtra, DuelExtra], meta, Date.now() - startedAt);
           } catch (e) {

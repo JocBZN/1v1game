@@ -7,6 +7,7 @@ import { checkoutEnabled, checkoutUrl } from './payments';
 import { PROFILE_ICONS, getProfileIcon } from './icons';
 import { RATING_TRACKS, isRatingTrack, type RatingTrack } from './domains';
 import { leagueFor } from './leagues';
+import { dailyState } from './daily';
 
 type AuthedRequest = Request & { user?: User };
 
@@ -104,6 +105,9 @@ export function createApi() {
         : null,
     });
   });
+
+  // Daily challenge: today's games, your result and streak, the day's leaderboard.
+  api.get('/daily', requireAuth, (req: AuthedRequest, res) => res.json(dailyState(req.user!.id)));
 
   api.get('/me', requireAuth, (req: AuthedRequest, res) => {
     touchLastSeen(req.user!.id);

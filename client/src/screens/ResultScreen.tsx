@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { StreakFlame } from '../components/Daily';
 import confetti from 'canvas-confetti';
 import { ArrowRight, ArrowUpRight, Crown, Equal, Flag, Home, ShieldX, Trophy, Users } from 'lucide-react';
 import { DOMAINS, type DomainId } from '../lib/domains';
@@ -266,7 +267,20 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
           onSignup={onSignup}
         />
       )}
-      {result.friendly && (
+      {result.daily && (
+        <SoftPanel className="flex items-center justify-between gap-3 p-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Daily challenge</div>
+            <div className="font-display text-3xl font-bold tabular-nums">{result.daily.score} <span className="text-base text-muted">pts</span></div>
+            <div className="text-sm text-muted">#{result.daily.rank ?? '–'} of {result.daily.players} today</div>
+          </div>
+          <div className="flex flex-col items-center gap-1 text-center">
+            <StreakFlame n={result.daily.streak} size={36} />
+            <span className="text-[11px] font-semibold text-muted">day streak{result.daily.streak >= result.daily.best && result.daily.streak > 1 ? ' · best ever' : ''}</span>
+          </div>
+        </SoftPanel>
+      )}
+      {result.friendly && !result.daily && (
         <SoftPanel className="p-4 text-center text-sm text-muted">
           {room && room.duels > 0 && (
             <div className="mb-1 flex items-center justify-center gap-2 text-base text-text">
@@ -279,7 +293,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
     </>
   );
 
-  const againLabel = result.practice ? 'Play again' : result.friendly && room
+  const againLabel = result.daily ? 'Today’s leaderboard' : result.practice ? 'Play again' : result.friendly && room
     ? room.guest && (room.you === 'host' ? room.guest.ready : room.host.ready)
       ? `${result.opponent.name} wants a rematch`
       : 'Rematch'
@@ -305,7 +319,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         <span className="relative flex items-center justify-between gap-3">
           <span className="min-w-0">
             <span className="block truncate font-display text-3xl font-bold tracking-tight">{againLabel}</span>
-            <span className="block text-sm font-medium opacity-80">{result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly ? 'same room, new games' : '3 new random games'}</span>
+            <span className="block text-sm font-medium opacity-80">{result.daily ? 'see where you stand · new challenge tomorrow' : result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly ? 'same room, new games' : '3 new random games'}</span>
           </span>
           <motion.span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cream text-teal"

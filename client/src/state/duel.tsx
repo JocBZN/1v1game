@@ -75,6 +75,8 @@ export interface DuelResult {
   friendly?: boolean;
   /** Practice duel against a bot on one chosen game ("Select game"). */
   practice?: DomainId;
+  /** Daily challenge: score, place and streak. */
+  daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
 }
 
 export interface RoomMember {
@@ -255,6 +257,8 @@ interface DuelApi {
   createRoom(): void;
   /** Duel against a bot where every round is `domain`. */
   practice(domain: DomainId): void;
+  /** Today's daily challenge (once a day). */
+  daily(): void;
   joinRoom(code: string): void;
   rematch(): void;
   leaveRoom(): void;
@@ -368,6 +372,9 @@ export function DuelProvider({ children }: { children: ReactNode }) {
     },
     practice: (domain) => {
       getSocket().emit('practice:start', { domain });
+    },
+    daily: () => {
+      getSocket().emit('daily:start');
     },
     rematch: () => {
       dispatch({ type: 'reset' });
