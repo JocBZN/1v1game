@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { SoundToggle } from '../components/SoundToggle';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Crown, Download, LogIn, Trophy, UserPlus, Users } from 'lucide-react';
@@ -8,7 +8,9 @@ import { MATCH_DOMAINS } from '../lib/domains';
 import { LEAGUE_META, leagueProgress } from '../lib/leagues';
 import { useInstallPrompt } from '../lib/pwa';
 import { Avatar, LeagueIcon, TopicIcon, useAnimatedNumber } from '../components/ui';
-import { FloatingShapes, GameMarquee, MysteryAvatar, VsBubble } from '../components/Fun';
+import { FloatingShapes, MysteryAvatar, VsBubble } from '../components/Fun';
+
+const StoryScene = lazy(() => import('../components/StoryScene'));
 import { track } from '../lib/analytics';
 import { AdSlot } from '../components/AdSlot';
 import { PlayerName } from '../components/Frame';
@@ -128,22 +130,29 @@ function PlayButton({ onPlay, connected, big }: { onPlay: () => void; connected:
   );
 }
 
-/** PC: colourful tiles that pop in one by one and lift on hover. */
+/** Glossy glass squares, one per game: pop in one by one, tilt and shine on hover. */
 function GameTiles() {
   return (
-    <ul className="grid grid-cols-3 gap-3">
+    <ul className="grid grid-cols-3 gap-2.5 sm:gap-3">
       {MATCH_DOMAINS.map((d, i) => (
         <motion.li
           key={d.id}
-          initial={{ opacity: 0, y: 16, scale: 0.92 }}
+          initial={{ opacity: 0, y: 16, scale: 0.9 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ delay: 0.15 + i * 0.05, type: 'spring', stiffness: 260, damping: 20 }}
-          whileHover={{ y: -4, rotate: i % 2 ? 1.5 : -1.5 }}
-          className="flex cursor-default flex-col gap-2 rounded-3xl p-3.5"
-          style={{ background: d.soft }}
+          transition={{ delay: 0.15 + i * 0.04, type: 'spring', stiffness: 260, damping: 20 }}
+          whileHover={{ y: -5, rotate: i % 2 ? 2 : -2, scale: 1.03 }}
+          className="group relative flex aspect-square cursor-default flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[1.35rem] border border-white/70 p-2 text-center"
+          style={{
+            background: `linear-gradient(160deg, #ffffffcc 0%, ${d.soft} 38%, ${d.soft} 100%)`,
+            boxShadow: `inset 0 1px 0 #ffffff, inset 0 -10px 18px -10px ${d.color}55, 0 14px 26px -16px ${d.color}99`,
+          }}
         >
-          <TopicIcon domain={d.id} size={36} solid />
-          <div className="text-sm font-bold leading-tight" style={{ color: d.color }}>{d.name}</div>
+          {/* the pane of glass: a diagonal reflection and a soft top glare */}
+          <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgb(255_255_255/0.7)_0%,rgb(255_255_255/0.18)_40%,transparent_41%)]" />
+          <span aria-hidden className="pointer-events-none absolute inset-x-2 top-1 h-1/3 rounded-full bg-gradient-to-b from-white/60 to-transparent blur-[2px]" />
+          <span aria-hidden className="pointer-events-none absolute -inset-y-4 -left-1/2 w-1/3 rotate-12 bg-white/50 blur-md transition-transform duration-700 ease-out group-hover:translate-x-[420%]" />
+          <span className="relative drop-shadow-[0_6px_8px_rgb(70_66_94/0.25)]"><TopicIcon domain={d.id} size={34} solid /></span>
+          <span className="relative line-clamp-2 text-[12.5px] font-bold leading-tight" style={{ color: d.color }}>{d.name}</span>
         </motion.li>
       ))}
     </ul>
@@ -261,6 +270,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
   return (
     <div className="relative min-h-full w-full">
       <FloatingShapes />
+      <Suspense fallback={null}><StoryScene /></Suspense>
 
       {/* ---------- phone / tablet ---------- */}
       <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-4 pb-8 pt-4 safe-bottom sm:px-6 md:max-w-xl lg:hidden">
@@ -280,7 +290,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
             <span className="font-display text-lg font-bold">{MATCH_DOMAINS.length} games</span>
             <span className="text-xs text-muted">3 random ones each duel</span>
           </div>
-          <GameMarquee className="-mx-4 sm:-mx-6" />
+          <GameTiles />
         </motion.div>
         <motion.div {...enter(6)} className="mt-1">{steps}</motion.div>
         {install_}
@@ -293,7 +303,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-          className="grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 overflow-hidden rounded-[2.5rem] bg-surface/85 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45)] backdrop-blur"
+          className="grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
         >
           <div className="flex min-h-0 flex-col gap-4 [&>*]:shrink-0">
             <header className="flex items-center justify-between">
