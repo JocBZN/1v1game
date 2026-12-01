@@ -130,39 +130,22 @@ function PlayButton({ onPlay, connected, big }: { onPlay: () => void; connected:
   );
 }
 
-/** Glass bubbles, one per game: clear, blurred behind, a curved highlight on top and coloured light caught at the bottom. */
+/** Small soft squares, one per game: pop in one by one and lift on hover. */
 function GameTiles() {
   return (
-    <ul className="relative grid grid-cols-3 gap-3">
-      {/* soft colour behind the glass so it has something to bend */}
-      <span aria-hidden className="pointer-events-none absolute -inset-4 -z-0 bg-[radial-gradient(40%_30%_at_20%_15%,#ff697340,transparent),radial-gradient(40%_30%_at_80%_45%,#00b9be40,transparent),radial-gradient(45%_30%_at_30%_85%,#f6b73c40,transparent)] blur-xl" />
+    <ul className="grid grid-cols-3 gap-2.5 min-[380px]:grid-cols-4">
       {MATCH_DOMAINS.map((d, i) => (
         <motion.li
           key={d.id}
-          initial={{ opacity: 0, y: 16, scale: 0.9 }}
+          initial={{ opacity: 0, y: 14, scale: 0.9 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ delay: 0.15 + i * 0.04, type: 'spring', stiffness: 260, damping: 20 }}
-          whileHover={{ y: -4, scale: 1.04 }}
-          className="relative flex aspect-square cursor-default flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[28%] p-2 text-center backdrop-blur-md backdrop-saturate-[1.8]"
-          style={{
-            background: `radial-gradient(90% 55% at 50% 105%, ${d.color}38, transparent 70%), linear-gradient(160deg, rgb(255 255 255 / .5), rgb(255 255 255 / .14) 55%, rgb(255 255 255 / .3))`,
-            border: '1px solid rgb(255 255 255 / .55)',
-            boxShadow: [
-              'inset 0 1.5px 0.5px rgb(255 255 255 / .95)', // bright top rim
-              'inset 1.5px 0 1px rgb(255 255 255 / .45)',
-              'inset 0 -1.5px 1px rgb(70 66 94 / .12)', // darker bottom rim
-              `inset 0 -16px 22px -14px ${d.color}70`, // light caught in the base
-              `0 16px 26px -18px ${d.color}`,
-              '0 2px 5px rgb(70 66 94 / .10)',
-            ].join(','),
-          }}
+          whileHover={{ y: -4, rotate: i % 2 ? 2 : -2 }}
+          className="flex aspect-square cursor-default flex-col items-center justify-center gap-1 rounded-2xl p-1.5 text-center shadow-[0_10px_22px_-16px_rgb(70_66_94/0.55)]"
+          style={{ background: d.soft }}
         >
-          {/* the curved reflection of a window on top of the bubble */}
-          <span aria-hidden className="pointer-events-none absolute left-[9%] right-[9%] top-[4%] h-[42%] rounded-[50%_50%_45%_45%/80%_80%_25%_25%] bg-gradient-to-b from-white/80 via-white/25 to-transparent" />
-          {/* a small sharp glint */}
-          <span aria-hidden className="pointer-events-none absolute left-[16%] top-[12%] h-[7%] w-[14%] -rotate-[25deg] rounded-full bg-white/90 blur-[0.5px]" />
-          <span className="relative drop-shadow-[0_4px_6px_rgb(70_66_94/0.28)]"><TopicIcon domain={d.id} size={34} solid /></span>
-          <span className="relative line-clamp-2 text-[12.5px] font-bold leading-tight text-slate [text-shadow:0_1px_0_rgb(255_255_255/0.7)]">{d.name}</span>
+          <TopicIcon domain={d.id} size={28} solid />
+          <span className="line-clamp-2 text-[11px] font-bold leading-tight" style={{ color: d.color }}>{d.name}</span>
         </motion.li>
       ))}
     </ul>
