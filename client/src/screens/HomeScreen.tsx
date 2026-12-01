@@ -132,9 +132,9 @@ function PlayButton({ onPlay, connected, big }: { onPlay: () => void; connected:
 }
 
 /** Soft square per game; tap one to practise it alone. */
-function GameTiles({ onPick, disabled }: { onPick: (d: DomainId) => void; disabled?: boolean }) {
+function GameTiles({ onPick, disabled, pc }: { onPick: (d: DomainId) => void; disabled?: boolean; pc?: boolean }) {
   return (
-    <ul className="grid grid-cols-3 gap-3">
+    <ul className={pc ? 'grid grid-cols-4 gap-2.5' : 'grid grid-cols-3 gap-3'}>
       {MATCH_DOMAINS.map((d, i) => (
         <motion.li
           key={d.id}
@@ -148,11 +148,11 @@ function GameTiles({ onPick, disabled }: { onPick: (d: DomainId) => void; disabl
             whileHover={{ y: -4, rotate: i % 2 ? 1.5 : -1.5 }}
             whileTap={{ scale: 0.95 }}
             title={`Practise ${d.name}`}
-            className="flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-3xl p-2 text-center shadow-[0_12px_26px_-18px_rgb(70_66_94/0.6)] disabled:opacity-60"
+            className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-3xl p-1.5 text-center shadow-[0_12px_26px_-18px_rgb(70_66_94/0.6)] disabled:opacity-60"
             style={{ background: d.soft }}
           >
-            <TopicIcon domain={d.id} size={36} solid />
-            <span className="line-clamp-2 text-[12.5px] font-bold leading-tight" style={{ color: d.color }}>{d.name}</span>
+            <TopicIcon domain={d.id} size={pc ? 30 : 36} solid />
+            <span className={`line-clamp-2 font-bold leading-tight ${pc ? 'text-[11.5px]' : 'text-[12.5px]'}`} style={{ color: d.color }}>{d.name}</span>
           </motion.button>
         </motion.li>
       ))}
@@ -344,12 +344,9 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
               <Section title="Today" />
               <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
             </section>
-            <section className="flex min-h-0 flex-1 flex-col">
+            <section className="my-auto">
               <Section title="Practice a game" hint={`${MATCH_DOMAINS.length} games · no rating`} />
-              {/* Only the games scroll: the square itself stays put. */}
-              <div className="game-scroll -mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-1 [mask-image:linear-gradient(180deg,#000_calc(100%-28px),transparent)]">
-                <GameTiles onPick={onPractice} disabled={!connected} />
-              </div>
+              <GameTiles onPick={onPractice} disabled={!connected} pc />
             </section>
             <section className="shrink-0">{secondary}</section>
           </div>
