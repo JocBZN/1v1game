@@ -9,7 +9,7 @@ import type { DomainId } from '../lib/domains';
 import { LEAGUE_META, leagueProgress } from '../lib/leagues';
 import { useInstallPrompt } from '../lib/pwa';
 import { Avatar, LeagueIcon, TopicIcon, useAnimatedNumber } from '../components/ui';
-import { FloatingShapes, MysteryAvatar, VsBubble } from '../components/Fun';
+import { MysteryAvatar, VsBubble } from '../components/Fun';
 
 const StoryScene = lazy(() => import('../components/StoryScene'));
 import { track } from '../lib/analytics';
@@ -281,7 +281,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
 
   return (
     <div className="relative min-h-full w-full">
-      <FloatingShapes />
+
       <Suspense fallback={null}><StoryScene /></Suspense>
 
       {/* ---------- phone / tablet ---------- */}
@@ -294,11 +294,8 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
         <motion.section {...enter(2)} className="flex flex-col gap-3">
           <FaceOff me={me} onProfile={() => onNavigate('profile')} />
           <PlayButton onPlay={onPlay} connected={connected} />
-          {premiumLine}
-        </motion.section>
-        <motion.section {...enter(3)}>
-          <Section title="Today" />
           <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} />
+          {premiumLine}
         </motion.section>
         <motion.section {...enter(4)}>
           <Section title="Practice a game" hint={`${MATCH_DOMAINS.length} games · no rating`} />
@@ -332,6 +329,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
               <div className="flex flex-col gap-3">
                 <FaceOff me={me} onProfile={() => onNavigate('profile')} />
                 <PlayButton onPlay={onPlay} connected={connected} big />
+                <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
                 {premiumLine}
               </div>
             </div>
@@ -340,10 +338,6 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onPractic
           </div>
           {/* right: today, the games, the rest */}
           <div className="flex min-h-0 flex-col gap-5">
-            <section className="shrink-0">
-              <Section title="Today" />
-              <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
-            </section>
             <section className="my-auto">
               <Section title="Practice a game" hint={`${MATCH_DOMAINS.length} games · no rating`} />
               <GameTiles onPick={onPractice} disabled={!connected} pc />
