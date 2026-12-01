@@ -63,6 +63,18 @@ interface View {
  */
 export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<GlobeData>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The globe takes exactly the room that is left (width and height), so the round never scrolls.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [side, setSide] = useState(0);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const fit = () => setSide(Math.max(200, Math.floor(Math.min(box.clientWidth, box.clientHeight, 680))));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    return () => ro.disconnect();
+  });
   const [land, setLand] = useState(landCache);
   const [pin, setPin] = useState<[number, number] | null>(null);
   const [sent, setSent] = useState(false);
@@ -321,7 +333,7 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
   };
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <ItemHeader item={item} fb={fb} hideTimer result={result} />
       {!fb && shownEnd && (
         <div className="-mt-1.5">
@@ -330,7 +342,7 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
         </div>
       )}
 
-      <div className="mt-3 text-center">
+      <div className="mt-2 shrink-0 text-center">
         <div className="label">Pin the country</div>
         <h2 className="font-display text-3xl font-bold tracking-tight">{item.data.name}</h2>
         <p className="mt-0.5 text-xs text-muted">
@@ -338,10 +350,11 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
         </p>
       </div>
 
-      <div className="relative mx-auto mt-2 w-full max-w-[min(640px,max(260px,calc(100svh-370px)))]">
+      <div ref={boxRef} className="relative mt-2 flex min-h-[200px] flex-1 items-center justify-center">
+        <div className="relative" style={{ width: side || undefined, height: side || undefined }}>
         <canvas
           ref={canvasRef}
-          className="block aspect-square w-full cursor-grab touch-none select-none active:cursor-grabbing"
+          className="block h-full w-full cursor-grab touch-none select-none active:cursor-grabbing"
           data-no-tap-sound
           onPointerDown={(e) => {
             (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -415,9 +428,10 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
           <button type="button" className="btn btn-secondary h-11 w-11 rounded-full p-0 shadow-md" onClick={() => setZoom(view.current.zoomTo * 1.7)} aria-label="Zoom in"><Plus size={18} /></button>
           <button type="button" className="btn btn-secondary h-11 w-11 rounded-full p-0 shadow-md" onClick={() => setZoom(view.current.zoomTo / 1.7)} aria-label="Zoom out"><Minus size={18} /></button>
         </div>
+        </div>
       </div>
 
-      <button onClick={submit} disabled={locked || !pin} className="btn btn-primary mt-auto w-full py-3.5">
+      <button onClick={submit} disabled={locked || !pin} className="btn btn-primary mt-3 w-full shrink-0 py-3.5">
         {fb ? `+${fb.points}` : sent ? 'Checking…' : pin ? (<><MapPin size={18} /> Lock in</>) : 'Tap the globe to drop a pin'}
       </button>
     </div>
