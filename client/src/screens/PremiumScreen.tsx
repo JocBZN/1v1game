@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, BarChart3, Ban, Check, Crown, Infinity as InfinityIcon, Lock, PartyPopper, Sparkles, UserRound } from 'lucide-react';
+import { ArrowLeft, BarChart3, Ban, Check, Crown, Infinity as InfinityIcon, Lock, PartyPopper, Sparkles, UserRound, Wallpaper } from 'lucide-react';
+import { BACKGROUNDS } from '../../../server/src/premium';
 import { api, ApiError, type Me } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { track } from '../lib/analytics';
@@ -15,6 +16,11 @@ const PERKS = [
   { icon: InfinityIcon, title: 'Unlimited duels', text: 'Play ranked 1v1 as much as you want. Free accounts get 5 a day.' },
   { icon: UserRound, title: '20 characters', text: 'Fox, Robot, Ninja, Genius, Witch, Gym bro and more, only for Premium.' },
   { icon: Sparkles, title: '8 animated borders', text: 'Gold, Ocean spin, Flame, Sparkles… around your avatar in every duel.' },
+  {
+    icon: Wallpaper,
+    title: `${BACKGROUNDS.filter((b) => b.premium).length} backgrounds`,
+    text: 'Change the background behind the whole site: Space, Desert night with comets, Northern lights, Cozy cabin and more.',
+  },
   { icon: Crown, title: 'PRO name', text: 'A coloured name and a PRO badge your opponents and the leaderboard see.' },
   { icon: PartyPopper, title: 'Victory effects', text: 'A bigger celebration every time you win.' },
   { icon: BarChart3, title: 'Detailed stats', text: 'Win rate and record for every game in your profile.' },
