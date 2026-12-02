@@ -107,6 +107,26 @@ describe('premium', () => {
     db.COMPED_PREMIUM.createdBefore = cutoff;
   });
 
+  it('PRO name colours: Premium only, 1 to 3 valid colours, shown only while Premium', async () => {
+    const u = account('Rainbowed');
+    const send = (colors: unknown) => fetch(`${base}/name-colors`, { method: 'POST', headers: { authorization: `Bearer ${u.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ colors }) });
+    expect((await send(['#ff0000'])).status).toBe(402);
+    db.setPremium(u.id, true);
+    expect((await send([])).status).toBe(400);
+    expect((await send(['#ff0000', '#00ff00', '#0000ff', '#ffffff'])).status).toBe(400);
+    expect((await send(['red'])).status).toBe(400);
+    let me = await (await send(['#FF0000', '#00ff00'])).json() as any;
+    expect(me.user.colors).toEqual(['#ff0000', '#00ff00']);
+    const board = await (await get('/leaderboard/general', u.token)).json() as any;
+    expect(board).toBeTruthy();
+    db.setPremium(u.id, false);
+    me = await (await get('/me', u.token)).json() as any;
+    expect(me.user.colors).toBeNull();
+    db.setPremium(u.id, true);
+    me = await (await send(null)).json() as any;
+    expect(me.user.colors).toBeNull();
+  });
+
   it('page backgrounds need Premium and only show for Premium players', async () => {
     const u = account('Painter');
     expect((await post('/background/sunset', u.token)).status).toBe(402);

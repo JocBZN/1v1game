@@ -29,6 +29,8 @@ export interface SlotInit {
   frame?: string | null;
   /** Premium players show a PRO badge and a coloured name. */
   premium?: boolean;
+  /** PRO name colours (1–3), only for Premium players */
+  colors?: string[] | null;
   /** Snapshot at duel start (humans) or fixed rating (ghost/bot). */
   ratings: Record<RatingTrack, RatingSnap>;
 }
@@ -166,7 +168,7 @@ export class Duel {
   private publicPlayer(slot: Slot) {
     const s = this.slots[slot];
     const r = s.ratings.general.rating;
-    return { name: s.name, avatar: s.avatar ?? null, frame: s.frame ?? null, premium: !!s.premium, rating: Math.round(r), league: leagueFor(r).id, async: s.kind !== 'human' };
+    return { name: s.name, avatar: s.avatar ?? null, frame: s.frame ?? null, premium: !!s.premium, colors: s.colors ?? null, rating: Math.round(r), league: leagueFor(r).id, async: s.kind !== 'human' };
   }
 
   private roundWinsFor(slot: Slot): [number, number] {

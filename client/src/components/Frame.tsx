@@ -90,11 +90,22 @@ export function AvatarFrame({ frame, size, color, children }: { frame?: string |
 }
 
 /** A player's name, coloured with a PRO badge for Premium players. */
-export function PlayerName({ name, premium, className, badge = true, onDark }: { name: string; premium?: boolean; className?: string; badge?: boolean; /** on a dark panel: lighter colours */ onDark?: boolean }) {
+/** CSS for a player's chosen PRO name colours: one solid colour, or a left-to-right gradient. */
+export function nameColorStyle(colors: string[]): React.CSSProperties {
+  return colors.length === 1
+    ? { color: colors[0] }
+    : { backgroundImage: `linear-gradient(90deg, ${colors.join(', ')})`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' };
+}
+
+export function PlayerName({ name, premium, colors, className, badge = true, onDark }: { name: string; premium?: boolean; /** chosen PRO name colours (1–3) */ colors?: string[] | null; className?: string; badge?: boolean; /** on a dark panel: lighter colours */ onDark?: boolean }) {
   if (!premium) return <span className={className}>{name}</span>;
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1', className)}>
-      <span className={cn('truncate bg-gradient-to-r bg-clip-text text-transparent', onDark ? 'from-cyan via-orange to-red' : 'from-teal via-cyan to-red')}>{name}</span>
+      {colors && colors.length > 0 ? (
+        <span className="truncate" style={nameColorStyle(colors)}>{name}</span>
+      ) : (
+        <span className={cn('truncate bg-gradient-to-r bg-clip-text text-transparent', onDark ? 'from-cyan via-orange to-red' : 'from-teal via-cyan to-red')}>{name}</span>
+      )}
       {badge && (
         <span className={cn('inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px text-[9px] font-bold tracking-wider', onDark ? 'bg-cream text-slate' : 'bg-slate text-cream')} title="Premium player">
           <Crown size={9} /> PRO

@@ -125,6 +125,7 @@ addColumn('users', 'premium_at', 'INTEGER');
 addColumn('users', 'avatar_frame', 'TEXT');
 // Page background chosen by a Premium player (see BACKGROUNDS in premium.ts); null = the normal one.
 addColumn('users', 'app_bg', 'TEXT');
+addColumn('users', 'name_colors', 'TEXT');
 db.exec("UPDATE users SET app_bg = NULL WHERE app_bg = 'dots'"); // Confetti background was removed
 // Last time the app was open (for "visitors today" in /admin, not only players).
 addColumn('users', 'last_seen', 'INTEGER');
@@ -173,6 +174,7 @@ export interface User {
   premium?: number;
   premium_at?: number | null;
   avatar_frame?: string | null;
+  name_colors?: string | null;
   app_bg?: string | null;
 }
 
@@ -253,6 +255,8 @@ export function setPassword(userId: number, passHash: string, token: string) {
 const stmtSetPremium = db.prepare('UPDATE users SET premium = ?, premium_at = ? WHERE id = ?');
 const stmtSetFrame = db.prepare('UPDATE users SET avatar_frame = ? WHERE id = ?');
 const stmtSetBg = db.prepare('UPDATE users SET app_bg = ? WHERE id = ?');
+const stmtSetNameColors = db.prepare('UPDATE users SET name_colors = ? WHERE id = ?');
+export const setNameColors = (userId: number, colors: string[] | null) => void stmtSetNameColors.run(colors ? colors.join(',') : null, userId);
 export const setAppBackground = (userId: number, bg: string | null) => void stmtSetBg.run(bg, userId);
 
 // Premium given by hand (no purchase): only the account that already exists with exactly this
@@ -367,6 +371,7 @@ export interface LeaderboardRow {
   avatar_icon: string | null;
   premium: number;
   avatar_frame: string | null;
+  name_colors: string | null;
   rating: number;
   wins: number;
   losses: number;
@@ -375,7 +380,7 @@ export interface LeaderboardRow {
 }
 
 const stmtTop = db.prepare(`
-  SELECT r.user_id, u.nickname, u.avatar_icon, u.premium, u.avatar_frame, r.rating, r.wins, r.losses, r.draws, r.games
+  SELECT r.user_id, u.nickname, u.avatar_icon, u.premium, u.avatar_frame, u.name_colors, r.rating, r.wins, r.losses, r.draws, r.games
   FROM ratings r JOIN users u ON u.id = r.user_id
   WHERE r.track = ? AND r.games > 0 AND u.is_guest = 0
   ORDER BY r.rating DESC, r.games DESC, u.id ASC

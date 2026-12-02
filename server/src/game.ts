@@ -17,7 +17,7 @@ import { capture } from './analytics';
 import { Matchmaker, type QueueEntry } from './matchmaking';
 import { availableDomains, getMode, pickDomains } from './modes';
 import { createRng, type Rng } from './rng';
-import { FREE_DAILY_DUELS, nextUtcMidnight, utcDay } from './premium';
+import { FREE_DAILY_DUELS, nameColors, nextUtcMidnight, utcDay } from './premium';
 import { starsFromRate } from './modes/scoring';
 import { setLiveStars, type TriviaContent } from './modes/trivia';
 
@@ -257,7 +257,7 @@ export class GameServer {
 
   private humanSlot(userId: number): SlotInit {
     const u = getUserById(userId)!;
-    return { kind: 'human', userId, name: u.nickname, avatar: u.avatar_icon ?? null, frame: u.avatar_frame ?? null, premium: !!u.premium, ratings: snapshot(userId) };
+    return { kind: 'human', userId, name: u.nickname, avatar: u.avatar_icon ?? null, frame: u.avatar_frame ?? null, premium: !!u.premium, colors: nameColors(u.name_colors, u.premium), ratings: snapshot(userId) };
   }
 
   /** Persist ratings + duel; returns the per-slot extra payload for `duel:end`. */
@@ -514,6 +514,7 @@ export class GameServer {
       opponent.avatar = g?.avatar_icon ?? null;
       opponent.frame = g?.avatar_frame ?? null;
       opponent.premium = !!g?.premium;
+      opponent.colors = nameColors(g?.name_colors, g?.premium);
     }
     this.launch([me, opponent], plans, { mode: opponent.kind === 'ghost' ? 'ghost' : 'bot', waitMs: { [a.userId]: Date.now() - a.joinedAt } });
   }

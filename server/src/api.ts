@@ -1,8 +1,8 @@
 import { capture } from './analytics';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { authenticate, changePassword, createGuest, login, register } from './auth';
-import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground } from './db';
-import { FREE_DAILY_DUELS, PREMIUM_PRICE, getBackground, getFrame, nextUtcMidnight, utcDay } from './premium';
+import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground, setNameColors } from './db';
+import { FREE_DAILY_DUELS, PREMIUM_PRICE, cleanNameColors, getBackground, getFrame, nameColors, nextUtcMidnight, utcDay } from './premium';
 import { checkoutEnabled, checkoutUrl } from './payments';
 import { PROFILE_ICONS, getProfileIcon } from './icons';
 import { RATING_TRACKS, isRatingTrack, type RatingTrack } from './domains';
@@ -40,6 +40,7 @@ function me(user: User) {
     user: {
       id: user.id, nickname: user.nickname, guest: !!user.is_guest, avatar: user.avatar_icon ?? null,
       premium: !!user.premium, frame: user.avatar_frame ?? null,
+      colors: nameColors(user.name_colors, user.premium),
       // the page background only applies while Premium lasts
       bg: user.premium ? user.app_bg ?? null : null,
     },
@@ -125,6 +126,7 @@ export function createApi() {
       nickname: r.nickname,
       avatar: r.avatar_icon ?? null,
       premium: !!r.premium,
+      colors: nameColors(r.name_colors, r.premium),
       frame: r.avatar_frame ?? null,
       rating: Math.round(r.rating),
       wins: r.wins,
@@ -142,6 +144,7 @@ export function createApi() {
           nickname: req.user!.nickname,
           avatar: req.user!.avatar_icon ?? null,
           premium: !!req.user!.premium,
+          colors: nameColors(req.user!.name_colors, req.user!.premium),
           frame: req.user!.avatar_frame ?? null,
           rating: Math.round(mine.rating),
           wins: mine.wins, losses: mine.losses, draws: mine.draws, games: mine.games,
@@ -201,6 +204,16 @@ export function createApi() {
   });
 
   // ---- page background (Premium) ----
+  // PRO name colours: 1–3 colours (Premium), or { colors: null } for the default PRO gradient.
+  api.post('/name-colors', rateLimit(60, 10 * 60_000), requireAuth, (req: AuthedRequest, res) => {
+    if (!req.user!.premium) return res.status(402).json({ error: 'premium_required' });
+    const raw = req.body?.colors;
+    const colors = raw === null ? null : cleanNameColors(raw);
+    if (raw !== null && !colors) return res.status(400).json({ error: 'bad_colors' });
+    setNameColors(req.user!.id, colors);
+    res.json(me(getUserById(req.user!.id)!));
+  });
+
   api.post('/background/:id', rateLimit(60, 10 * 60_000), requireAuth, (req: AuthedRequest, res) => {
     const bg = getBackground(req.params.id);
     if (!bg) return res.status(404).json({ error: 'not_found' });

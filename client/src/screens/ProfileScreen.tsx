@@ -60,6 +60,7 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
           onChange={(avatar) => onMeChange({ ...me, user: { ...me.user, avatar } })}
           onFrame={(frame) => onMeChange({ ...me, user: { ...me.user, frame } })}
           onBackground={(m) => onMeChange(m)}
+          onNameColors={(m) => onMeChange(m)}
         />
       )}
 
@@ -67,7 +68,7 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
         <div className="flex items-center gap-4">
           <IconButton me={me} onOpen={() => setPicking(true)} />
           <div className="min-w-0">
-            <PlayerName name={data.user.nickname} premium={data.user.premium} className="truncate text-xl font-semibold" />
+            <PlayerName name={data.user.nickname} premium={data.user.premium} colors={me.user.colors} className="truncate text-xl font-semibold" />
             <div className="mt-0.5">
               <LeagueBadge league={data.league.id} />
             </div>

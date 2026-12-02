@@ -65,7 +65,7 @@ function celebratePremium() {
 }
 
 /** One side of the final score: light panel for you, dark slate for the opponent (same as the home face-off). */
-function Side({ name, avatar, frame, premium, wins, side, won, extra }: { name: string; avatar?: string | null; frame?: string | null; premium?: boolean; wins: number; side: 'me' | 'foe'; won: boolean; extra?: ReactNode }) {
+function Side({ name, avatar, frame, premium, colors, wins, side, won, extra }: { name: string; avatar?: string | null; frame?: string | null; premium?: boolean; colors?: string[] | null; wins: number; side: 'me' | 'foe'; won: boolean; extra?: ReactNode }) {
   const me = side === 'me';
   return (
     <motion.div
@@ -85,7 +85,7 @@ function Side({ name, avatar, frame, premium, wins, side, won, extra }: { name: 
         </motion.span>
       )}
       <Avatar name={name} icon={avatar} frame={frame} size={52} ring={me ? 'var(--color-teal)' : 'var(--color-red)'} />
-      <PlayerName name={name} premium={premium} onDark={!me} className="max-w-full truncate text-sm font-bold" />
+      <PlayerName name={name} premium={premium} colors={colors} onDark={!me} className="max-w-full truncate text-sm font-bold" />
       <div className={`font-display text-5xl font-bold leading-none tabular-nums ${me ? 'text-me' : 'text-red'}`}>{wins}</div>
       <div className={`text-[11px] font-semibold ${me ? 'text-muted' : 'opacity-70'}`}>rounds won</div>
       {extra}
@@ -179,13 +179,14 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
 
   const faceOff = (
     <div className="flex items-stretch gap-2 sm:gap-3">
-      <Side name={found?.you.name ?? 'You'} avatar={found?.you.avatar} frame={found?.you.frame} premium={found?.you.premium} wins={result.roundWins[0]} side="me" won={win} />
+      <Side name={found?.you.name ?? 'You'} avatar={found?.you.avatar} frame={found?.you.frame} premium={found?.you.premium} colors={found?.you.colors} wins={result.roundWins[0]} side="me" won={win} />
       <div className="relative z-10 shrink-0 self-center"><VsBubble size={52} /></div>
       <Side
         name={result.opponent.name}
         avatar={result.opponent.avatar}
         frame={result.opponent.frame}
         premium={result.opponent.premium}
+        colors={result.opponent.colors}
         wins={result.roundWins[1]}
         side="foe"
         won={loss}

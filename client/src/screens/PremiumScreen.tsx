@@ -21,7 +21,7 @@ const PERKS = [
     title: `${BACKGROUNDS.filter((b) => b.premium).length} backgrounds`,
     text: 'Change the background behind the whole site: Space, Desert night with comets, Northern lights, Cozy cabin and more.',
   },
-  { icon: Crown, title: 'PRO name', text: 'A coloured name and a PRO badge your opponents and the leaderboard see.' },
+  { icon: Crown, title: 'PRO name', text: 'A PRO badge and a name in colours you pick (up to 3, as a gradient) that opponents and the leaderboard see.' },
   { icon: PartyPopper, title: 'Victory effects', text: 'A bigger celebration every time you win.' },
   { icon: BarChart3, title: 'Detailed stats', text: 'Win rate and record for every game in your profile.' },
   { icon: Ban, title: 'No ads', text: 'The site stays completely ad-free for you.' },
@@ -80,7 +80,7 @@ export function PremiumScreen({ me, onBack, onSignup }: { me: Me; onBack: () => 
             One payment of <b className="text-cream">{price}</b>, yours forever. No subscription.
           </p>
           <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-cream/10 px-3 py-1.5 text-sm">
-            <PlayerName name={me.user.nickname} premium onDark className="font-bold" />
+            <PlayerName name={me.user.nickname} premium colors={me.user.colors} onDark className="font-bold" />
             <span className="opacity-70">is how others will see you</span>
           </div>
         </motion.div>

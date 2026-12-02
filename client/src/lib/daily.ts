@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getToken } from './api';
 import type { DomainId } from './domains';
 
-export interface DailyRow { rank: number; name: string; score: number; won: boolean; premium: boolean; frame: string | null; avatar: string | null; you: boolean }
+export interface DailyRow { rank: number; name: string; score: number; won: boolean; premium: boolean; colors?: string[] | null; frame: string | null; avatar: string | null; you: boolean }
 
 export interface DailyState {
   day: string;

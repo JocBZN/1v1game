@@ -8,6 +8,7 @@ export interface PlayerInfo {
   avatar?: string | null;
   frame?: string | null;
   premium?: boolean;
+  colors?: string[] | null;
   rating: number;
   league: League['id'];
   async: boolean;

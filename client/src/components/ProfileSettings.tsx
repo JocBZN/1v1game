@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, CircleDollarSign as Coin, Crown, KeyRound, Lock, Pencil, X } from 'lucide-react';
-import { BACKGROUNDS, FRAMES } from '../../../server/src/premium';
+import { Check, CircleDollarSign as Coin, Crown, KeyRound, Lock, Pencil, Pipette, Plus, RotateCcw, X } from 'lucide-react';
+import { BACKGROUNDS, FRAMES, MAX_NAME_COLORS } from '../../../server/src/premium';
+import { PlayerName } from './Frame';
 import { api, ApiError, setToken, type IconState, type Me } from '../lib/api';
 import { IconAvatar, PROFILE_ICONS, TIER_COLORS, TIER_LABEL, TIER_PRICE, getProfileIcon, type IconTier } from '../lib/icons';
 import { updateSocketToken } from '../lib/socket';
@@ -34,8 +35,8 @@ function Coins({ n, className = '' }: { n: number; className?: string }) {
 }
 
 /** Pick a profile icon: free ones and bought ones can be used, the rest cost coins. */
-export function IconPicker({ me, onChange, onFrame, onBackground, onClose }: { me: Me; onChange: (icon: string | null) => void; onFrame?: (frame: string | null) => void; onBackground?: (me: Me) => void; onClose: () => void }) {
-  const [tab, setTab] = useState<'icon' | 'bg'>('icon');
+export function IconPicker({ me, onChange, onFrame, onBackground, onNameColors, onClose }: { me: Me; onChange: (icon: string | null) => void; onFrame?: (frame: string | null) => void; onBackground?: (me: Me) => void; onNameColors?: (me: Me) => void; onClose: () => void }) {
+  const [tab, setTab] = useState<'icon' | 'style' | 'bg'>('icon');
   const [state, setState] = useState<IconState | null>(null);
   const [chosen, setChosen] = useState<string | null>(me.user.avatar ?? null);
   const [busy, setBusy] = useState(false);
@@ -73,28 +74,33 @@ export function IconPicker({ me, onChange, onFrame, onBackground, onClose }: { m
         role="dialog"
         aria-label="Choose a profile icon"
       >
-        <header className="flex items-center gap-3 border-b border-line px-5 py-4">
-          {/* two tabs: the profile icon, and the page background (Premium) */}
+        <header className="flex items-center gap-2 border-b border-line px-4 py-4 sm:gap-3 sm:px-5">
+          {/* three tabs: the profile icon; name colour and border; the page background (Premium) */}
           <div className="flex flex-1 gap-1 rounded-full bg-sunken p-1" role="tablist">
-            {([['icon', 'Profile icon'], ['bg', 'Background']] as const).map(([id, label]) => (
+            {([['icon', 'Icon'], ['style', 'Name & border'], ['bg', 'Background']] as const).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-sm font-bold transition ${tab === id ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+                className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] font-bold transition sm:px-3 sm:text-sm ${tab === id ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
               >
-                {id === 'bg' && <Crown size={13} />} {label}
+                {id !== 'icon' && <Crown size={12} className="shrink-0" />} {label}
               </button>
             ))}
           </div>
-          {state && <Coins n={state.coins} className="rounded-full bg-orange-soft px-3 py-1 text-sm text-orange-strong" />}
+          {state && tab === 'icon' && <Coins n={state.coins} className="rounded-full bg-orange-soft px-3 py-1 text-sm text-orange-strong" />}
           <button type="button" onClick={onClose} className="btn btn-ghost h-9 w-9 p-0" aria-label="Close"><X size={18} /></button>
         </header>
 
         {tab === 'bg' ? (
           <BackgroundPicker me={me} onBackground={onBackground} />
+        ) : tab === 'style' ? (
+          <div className="flex-1 overflow-y-auto px-5 pb-6">
+            <NameColorPicker me={me} onNameColors={onNameColors} />
+            {!me.user.guest && <FramePicker me={me} onFrame={onFrame} />}
+          </div>
         ) : (
         <>
         <div className="flex-1 overflow-y-auto px-5 pb-4">
@@ -138,7 +144,6 @@ export function IconPicker({ me, onChange, onFrame, onBackground, onClose }: { m
               </div>
             </section>
           ))}
-          {state && !me.user.guest && <FramePicker me={me} onFrame={onFrame} />}
         </div>
 
         <footer className="border-t border-line px-5 py-4 safe-bottom">
@@ -394,5 +399,138 @@ function BackgroundPicker({ me, onBackground }: { me: Me; onBackground?: (me: Me
       )}
       {error && <p className="mt-2 text-sm font-medium text-red">{error}</p>}
     </div>
+  );
+}
+
+/** A few colours that read well both on the light page and on dark panels. */
+const NAME_SWATCHES = ['#e63946', '#ff6973', '#ff8c42', '#f4b400', '#2bb673', '#00b9be', '#15788c', '#3a86ff', '#7b5cff', '#c04bd6', '#ff4fa3', '#46425e'];
+const DEFAULT_NAME = ['#15788c', '#00b9be', '#ff6973'];
+
+/** Premium: the colour of your PRO name, 1 to 3 colours (more than one makes a gradient). */
+function NameColorPicker({ me, onNameColors }: { me: Me; onNameColors?: (me: Me) => void }) {
+  const premium = !!me.user.premium;
+  const saved = me.user.colors ?? null;
+  const [colors, setColors] = useState<string[]>(saved ?? DEFAULT_NAME);
+  const [slot, setSlot] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const dirty = JSON.stringify(colors) !== JSON.stringify(saved ?? DEFAULT_NAME);
+
+  const setSlotColor = (c: string) => {
+    if (!premium) return;
+    setColors((cs) => cs.map((x, i) => (i === slot ? c.toLowerCase() : x)));
+    setMsg(null);
+  };
+  const addSlot = () => {
+    if (colors.length >= MAX_NAME_COLORS) return;
+    setColors((cs) => [...cs, cs[cs.length - 1]]);
+    setSlot(colors.length);
+    setMsg(null);
+  };
+  const removeSlot = (i: number) => {
+    if (colors.length <= 1) return;
+    setColors((cs) => cs.filter((_, k) => k !== i));
+    setSlot((s) => Math.max(0, Math.min(s, colors.length - 2)));
+    setMsg(null);
+  };
+  const save = async (next: string[] | null) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const m = await api.setNameColors(next);
+      setColors(m.user.colors ?? DEFAULT_NAME);
+      setSlot(0);
+      onNameColors?.(m);
+      setMsg({ ok: true, text: next ? 'Saved. Everyone sees your new name colours.' : 'Back to the default PRO colours.' });
+    } catch {
+      setMsg({ ok: false, text: 'Couldn’t save the colours.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mt-4">
+      <h3 className="label mb-2 flex items-center justify-between">
+        <span className="flex items-center gap-1.5" style={{ color: '#d94a55' }}>
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: `linear-gradient(135deg, ${colors.join(', ')})` }} />
+          Name colour
+        </span>
+        {!premium && <span className="flex items-center gap-1 text-xs text-muted"><Crown size={12} /> Premium</span>}
+      </h3>
+
+      {/* live preview, on the light page and on a dark panel */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="flex min-w-0 items-center justify-center rounded-2xl bg-surface px-3 py-3">
+          <PlayerName name={me.user.nickname} premium colors={colors} className="max-w-full text-base font-bold" />
+        </div>
+        <div className="flex min-w-0 items-center justify-center rounded-2xl bg-slate px-3 py-3">
+          <PlayerName name={me.user.nickname} premium colors={colors} onDark className="max-w-full text-base font-bold" />
+        </div>
+      </div>
+
+      <div className={`relative mt-3 ${premium ? '' : 'pointer-events-none select-none opacity-50'}`}>
+        {/* the 1–3 colours; tap one to change it */}
+        <div className="flex items-center gap-2">
+          {colors.map((c, i) => (
+            <div key={i} className="relative">
+              <button
+                type="button"
+                onClick={() => setSlot(i)}
+                className={`h-11 w-11 rounded-2xl border-2 transition ${slot === i ? 'border-text scale-105' : 'border-line'}`}
+                style={{ background: c }}
+                aria-label={`Colour ${i + 1}`}
+              />
+              {colors.length > 1 && (
+                <button type="button" onClick={() => removeSlot(i)} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-muted shadow-sm" aria-label={`Remove colour ${i + 1}`}>
+                  <X size={11} strokeWidth={3} />
+                </button>
+              )}
+            </div>
+          ))}
+          {colors.length < MAX_NAME_COLORS && (
+            <button type="button" onClick={addSlot} className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-dashed border-line-strong text-muted hover:text-text" aria-label="Add a colour">
+              <Plus size={18} />
+            </button>
+          )}
+          <span className="ml-1 text-xs text-muted">{colors.length === 1 ? 'Solid colour' : `Gradient · ${colors.length} colours`}</span>
+        </div>
+
+        {/* swatches + a free colour picker for the selected slot */}
+        <div className="mt-3 grid grid-cols-7 gap-2">
+          {NAME_SWATCHES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setSlotColor(c)}
+              className={`aspect-square rounded-full transition hover:scale-110 ${colors[slot] === c ? 'ring-2 ring-text ring-offset-2 ring-offset-bg' : ''}`}
+              style={{ background: c }}
+              aria-label={c}
+            />
+          ))}
+          <label className="relative flex aspect-square cursor-pointer items-center justify-center rounded-full bg-sunken text-muted hover:text-text" title="Any colour">
+            <Pipette size={15} />
+            <input type="color" value={colors[slot]} onChange={(e) => setSlotColor(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="Pick any colour" />
+          </label>
+        </div>
+
+        <div className="mt-4 flex gap-2">
+          <button type="button" disabled={busy || !dirty} onClick={() => void save(colors)} className="btn flex-1 bg-teal py-2.5 text-cream disabled:opacity-50">
+            <Check size={15} /> Save colours
+          </button>
+          {saved && (
+            <button type="button" disabled={busy} onClick={() => void save(null)} className="btn btn-secondary py-2.5" title="Back to the default PRO colours">
+              <RotateCcw size={15} /> Default
+            </button>
+          )}
+        </div>
+      </div>
+      {!premium && (
+        <button type="button" onClick={() => { location.hash = '/premium'; }} className="btn mt-3 w-full bg-red py-3 text-white">
+          <Crown size={15} /> Get Premium to colour your name
+        </button>
+      )}
+      {msg && <p className={`mt-2 text-sm font-medium ${msg.ok ? 'text-teal' : 'text-red'}`}>{msg.text}</p>}
+    </section>
   );
 }

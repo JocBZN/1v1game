@@ -69,7 +69,7 @@ function FaceOff({ me, onProfile }: { me: Me; onProfile: () => void }) {
         <div className="min-w-0 flex-1">
           {/* a long name ends in "…" instead of running into the edge */}
           <div className="truncate text-xs font-semibold text-muted" title={me.user.nickname}>
-            <PlayerName name={me.user.nickname} premium={me.user.premium} badge={false} className="max-w-full" />
+            <PlayerName name={me.user.nickname} premium={me.user.premium} colors={me.user.colors} badge={false} className="max-w-full" />
           </div>
           <div className="font-display text-2xl font-bold tabular-nums leading-none">{rating}</div>
           <div className="mt-1 flex items-center gap-1 text-[11px] font-semibold" style={{ color: league.color }}>

@@ -156,7 +156,7 @@ export function DailyScreen({ me, daily, connected, onPlay, onBack }: {
                     {r.rank === 1 ? <Crown size={16} className="mx-auto" /> : r.rank}
                   </span>
                   <Avatar name={r.name} icon={r.avatar} frame={r.frame} size={30} />
-                  <PlayerName name={r.name} premium={r.premium} className="min-w-0 flex-1 truncate text-sm font-semibold" />
+                  <PlayerName name={r.name} premium={r.premium} colors={r.colors} className="min-w-0 flex-1 truncate text-sm font-semibold" />
                   <span className="font-display font-bold tabular-nums">{r.score}</span>
                 </motion.li>
               ))}

@@ -79,7 +79,7 @@ function Reel({ domain }: { domain: DomainId }) {
   );
 }
 
-function Fighter({ name, avatar, frame, premium, league, side }: { name: string; avatar?: string | null; frame?: string | null; premium?: boolean; league: Found['you']['league']; side: 'me' | 'foe' }) {
+function Fighter({ name, avatar, frame, premium, colors, league, side }: { name: string; avatar?: string | null; frame?: string | null; premium?: boolean; colors?: string[] | null; league: Found['you']['league']; side: 'me' | 'foe' }) {
   return (
     <motion.div
       initial={{ x: side === 'me' ? -60 : 60, opacity: 0 }}
@@ -88,7 +88,7 @@ function Fighter({ name, avatar, frame, premium, league, side }: { name: string;
       className={`flex min-w-0 flex-1 flex-col items-center gap-2 rounded-3xl px-3 py-4 ${side === 'me' ? 'bg-surface/85 shadow-[0_10px_30px_-18px_rgb(70_66_94/0.5)]' : 'bg-slate text-cream'}`}
     >
       <Avatar name={name} icon={avatar} frame={frame} size={60} ring={side === 'me' ? 'var(--color-teal)' : 'var(--color-red)'} />
-      <PlayerName name={name} premium={premium} onDark={side === 'foe'} className="max-w-full truncate font-display text-lg font-bold" />
+      <PlayerName name={name} premium={premium} colors={colors} onDark={side === 'foe'} className="max-w-full truncate font-display text-lg font-bold" />
       <span className={side === 'foe' ? 'rounded-full bg-cream/90' : ''}><LeagueBadge league={league} small /></span>
     </motion.div>
   );
@@ -97,7 +97,7 @@ function Fighter({ name, avatar, frame, premium, league, side }: { name: string;
 export function VsHeader({ found, roundWins }: { found: Found; roundWins: [number, number] }) {
   return (
     <div className="flex items-center justify-between gap-2 sm:gap-3">
-      <Fighter name={found.you.name} avatar={found.you.avatar} frame={found.you.frame} premium={found.you.premium} league={found.you.league} side="me" />
+      <Fighter name={found.you.name} avatar={found.you.avatar} frame={found.you.frame} premium={found.you.premium} colors={found.you.colors} league={found.you.league} side="me" />
       <motion.div
         initial={{ scale: 2.2, opacity: 0, rotate: -12 }}
         animate={{ scale: 1, opacity: 1, rotate: 0 }}
@@ -108,7 +108,7 @@ export function VsHeader({ found, roundWins }: { found: Found; roundWins: [numbe
           <span className="mt-1 text-[13px] tabular-nums opacity-90">{roundWins[0]}:{roundWins[1]}</span>
         </VsBubble>
       </motion.div>
-      <Fighter name={found.opponent.name} avatar={found.opponent.avatar} frame={found.opponent.frame} premium={found.opponent.premium} league={found.opponent.league} side="foe" />
+      <Fighter name={found.opponent.name} avatar={found.opponent.avatar} frame={found.opponent.frame} premium={found.opponent.premium} colors={found.opponent.colors} league={found.opponent.league} side="foe" />
     </div>
   );
 }

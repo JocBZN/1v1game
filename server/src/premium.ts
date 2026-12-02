@@ -56,6 +56,22 @@ export interface Background {
 }
 
 /** Page backgrounds; 'default' is the normal cream page. Drawn by the client (App.tsx paints the body). */
+// ---------- PRO name colours ----------
+// A Premium player picks 1 to 3 colours for their name (3 = a gradient). Stored as "#rrggbb,#rrggbb".
+export const MAX_NAME_COLORS = 3;
+const HEX = /^#[0-9a-f]{6}$/;
+/** Validated, normalised list (lowercase #rrggbb), or null if the input is not a valid 1–3 colour list. */
+export function cleanNameColors(input: unknown): string[] | null {
+  if (!Array.isArray(input) || input.length < 1 || input.length > MAX_NAME_COLORS) return null;
+  const out = input.map((c) => (typeof c === 'string' ? c.trim().toLowerCase() : ''));
+  return out.every((c) => HEX.test(c)) ? out : null;
+}
+/** What others see: the stored colours while Premium is active, otherwise nothing. */
+export function nameColors(raw: string | null | undefined, premium: unknown): string[] | null {
+  if (!premium || !raw) return null;
+  return cleanNameColors(raw.split(','));
+}
+
 export const BACKGROUNDS: Background[] = [
   { id: 'default', name: 'Classic', premium: false, css: '#ffeecc' },
   { id: 'peach', name: 'Peach', premium: true, css: 'linear-gradient(160deg, #ffe1cf 0%, #ffc9b8 100%)' },

@@ -3,6 +3,7 @@
  * bot, once a day (Romania days). Scores go on a daily leaderboard; playing on consecutive days
  * builds a streak.
  */
+import { nameColors } from './premium';
 import crypto from 'node:crypto';
 import { db } from './db';
 import type { DomainId } from './domains';
@@ -105,17 +106,17 @@ export function streakOf(userId: number, day = today()): { current: number; best
   return { current, best: Math.max(best, current), playedToday };
 }
 
-export interface DailyRow { rank: number; name: string; score: number; won: boolean; premium: boolean; frame: string | null; avatar: string | null; you: boolean }
+export interface DailyRow { rank: number; name: string; score: number; won: boolean; premium: boolean; colors: string[] | null; frame: string | null; avatar: string | null; you: boolean }
 
 export function leaderboard(day = today(), viewerId?: number, limit = 20): { rows: DailyRow[]; players: number; you: DailyRow | null } {
   const all = db.prepare(`
-    SELECT r.user_id, r.score, r.won, u.nickname, u.premium, u.avatar_frame, u.avatar_icon
+    SELECT r.user_id, r.score, r.won, u.nickname, u.premium, u.avatar_frame, u.avatar_icon, u.name_colors
     FROM daily_results r JOIN users u ON u.id = r.user_id
     WHERE r.day = ? AND r.finished = 1 ORDER BY r.score DESC, r.started_at ASC`).all(day) as {
-    user_id: number; score: number; won: number; nickname: string; premium: number; avatar_frame: string | null; avatar_icon: string | null;
+    user_id: number; score: number; won: number; nickname: string; premium: number; avatar_frame: string | null; avatar_icon: string | null; name_colors: string | null;
   }[];
   const rows = all.map((r, i) => ({
-    rank: i + 1, name: r.nickname, score: r.score, won: !!r.won, premium: !!r.premium, frame: r.avatar_frame, avatar: r.avatar_icon, you: r.user_id === viewerId,
+    rank: i + 1, name: r.nickname, score: r.score, won: !!r.won, premium: !!r.premium, colors: nameColors(r.name_colors, r.premium), frame: r.avatar_frame, avatar: r.avatar_icon, you: r.user_id === viewerId,
   }));
   return { rows: rows.slice(0, limit), players: rows.length, you: rows.find((r) => r.you) ?? null };
 }
