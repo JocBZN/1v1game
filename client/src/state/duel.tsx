@@ -75,6 +75,8 @@ export interface DuelResult {
   friendly?: boolean;
   /** Practice duel against a bot on one chosen game ("Select game"). */
   practice?: DomainId;
+  /** coins earned in this duel */
+  coins?: number;
   /** Daily challenge: score, place and streak. */
   daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
 }

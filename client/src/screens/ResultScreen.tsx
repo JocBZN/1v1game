@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { StreakFlame } from '../components/Daily';
 import confetti from 'canvas-confetti';
-import { ArrowRight, ArrowUpRight, Crown, Equal, Flag, Home, ShieldX, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CircleDollarSign as Coin, Crown, Equal, Flag, Home, ShieldX, Trophy, Users } from 'lucide-react';
 import { DOMAINS, type DomainId } from '../lib/domains';
 import { LEAGUE_META, leagueRank } from '../lib/leagues';
 import type { DuelResult, Found, RatingChange, RoomState } from '../state/duel';
@@ -159,6 +159,16 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         {title}
       </motion.h1>
       <p className="mt-1 text-sm font-medium text-muted">{subtitle}</p>
+      {!!result.coins && (
+        <motion.p
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.5, type: 'spring', stiffness: 300, damping: 16 }}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-orange-soft px-3 py-1 text-sm font-bold text-orange-strong"
+        >
+          <Coin size={15} strokeWidth={2.4} /> +{result.coins} {result.coins === 1 ? 'coin' : 'coins'}
+        </motion.p>
+      )}
       {result.forfeit && (
         <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
           <Flag size={14} strokeWidth={2.4} /> {result.forfeit === 'you' ? 'You forfeited the duel.' : 'Your opponent forfeited.'}

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
-import { countDailyDuel, dailyDuels, pruneDailyDuels, db, getQuestionStats, getRating, getRatings, getRecentResults, getUserById, recordQuestionAnswer, saveDuel, saveRating, type DuelPlayerRecord, type User } from './db';
+import { addCoins, countDailyDuel, dailyDuels, pruneDailyDuels, db, getQuestionStats, getRating, getRatings, getRecentResults, getUserById, recordQuestionAnswer, saveDuel, saveRating, type DuelPlayerRecord, type User } from './db';
 import { RATING_TRACKS, isDomain, type DomainId, type RatingTrack } from './domains';
 import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type Slot, type SlotInit } from './duel/Duel';
 import { computeRatingUpdates } from './duel/results';
@@ -54,9 +54,21 @@ type DuelExtra = {
   ratingChanges?: Record<string, { before: number; after: number }>;
   league?: { before: string; after: string };
   ratingFactors?: { streak: number };
+  /** Coins earned in this duel (see COINS). */
+  coins?: number;
   /** Daily challenge result: score, place and streak. */
   daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
 } | null;
+
+/**
+ * Coins for a finished ranked duel or daily challenge: 3 for a win, 1 for a loss (2 for a draw).
+ * Nothing for friend rooms and practice (they could be farmed), nor for the player who forfeits.
+ */
+export const COINS = { win: 3, loss: 1, draw: 2 } as const;
+export function coinsFor(slot: Slot, summary: Pick<DuelSummary, 'winner' | 'forfeitSlot'>): number {
+  if (summary.forfeitSlot === slot) return 0;
+  return summary.winner === null ? COINS.draw : summary.winner === slot ? COINS.win : COINS.loss;
+}
 
 /** Games left out of normal matches; they only come up in private rooms. */
 export const PRIVATE_ONLY: readonly DomainId[] = ['cube'];
@@ -352,6 +364,16 @@ export class GameServer {
       onFinish: (summary) => {
         try {
           const extras = this.finalize(slots, summary, rated);
+          if (rated || meta.mode === 'daily') {
+            for (const slot of [0, 1] as Slot[]) {
+              const s = slots[slot];
+              if (s.kind !== 'human' || s.userId === null) continue;
+              const n = coinsFor(slot, summary);
+              if (!n) continue;
+              addCoins(s.userId, n);
+              extras[slot] = { ...((extras[slot] as NonNullable<DuelExtra>) ?? {}), coins: n };
+            }
+          }
           if (opts.practice) for (const e of extras as DuelExtra[]) if (e) e.practice = opts.practice;
           if (opts.daily) {
             const d = opts.daily(summary);

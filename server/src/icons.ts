@@ -1,6 +1,6 @@
 /**
  * Profile icons: the only pictures players can use. Free ones are open to every account; the rest are
- * bought with coins (earning coins is not built yet, so balances start at 0).
+ * bought with coins (earned in ranked duels and the daily challenge: 3 per win, 1 per loss; see COINS in game.ts).
  *
  * Shared with the client (which draws them), so keep this file free of server-only imports.
  */

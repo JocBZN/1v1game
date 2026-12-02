@@ -158,7 +158,7 @@ export function IconPicker({ me, onChange, onFrame, onClose }: { me: Me; onChang
             <p className="text-center text-sm text-muted">Tap an icon to see it.</p>
           )}
           {pick && !canUse && pick.tier !== 'premium' && state && state.coins < pick.price && (
-            <p className="mt-2 text-xs text-muted">You have {state.coins} coins. Ways to earn coins are coming soon.</p>
+            <p className="mt-2 text-xs text-muted">You have {state.coins} coins. Win a duel for 3 coins, lose one for 1.</p>
           )}
           {error && <p className="mt-2 text-sm font-medium text-red">{error}</p>}
           {me.user.avatar && (
