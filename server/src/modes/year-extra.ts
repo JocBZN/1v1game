@@ -264,6 +264,53 @@ const LAUNCHES: Row[] = [
   ['Crocs (shoes) first sold', 2002],
 ];
 
+/** More (added Dec 2026): classics and recent hits, first-release years. */
+const MORE_FILMS: Row[] = [
+  ['Citizen Kane', 1941], ['The Wizard of Oz', 1939], ['Gone with the Wind', 1939], ['Vertigo', 1958],
+  ['Some Like It Hot', 1959], ['Lawrence of Arabia', 1962], ['Dr. No', 1962], ['Goldfinger', 1964], ['Mary Poppins', 1964],
+  ['The Sound of Music', 1965], ['The Good, the Bad and the Ugly', 1966], ['2001: A Space Odyssey', 1968], 
+  ['Butch Cassidy and the Sundance Kid', 1969], ['The Godfather Part II', 1974], ['The Exorcist', 1973], 
+  ['One Flew Over the Cuckoo’s Nest', 1975], ['Taxi Driver', 1976], ['Grease', 1978], ['Alien', 1979],
+  ['Apocalypse Now', 1979], ['E.T. the Extra-Terrestrial', 1982], ['Top Gun', 1986], ['The Lion King', 1994],
+  ['Braveheart', 1995], ['Se7en', 1995], ['Men in Black', 1997], ['Saving Private Ryan', 1998],
+  ['Fight Club', 1999], ['The Sixth Sense', 1999], ['Monsters, Inc.', 2001],
+  ['The Lord of the Rings: The Fellowship of the Ring', 2001], ['Finding Nemo', 2003],
+  ['Pirates of the Caribbean: The Curse of the Black Pearl', 2003], ['The Incredibles', 2004], ['Batman Begins', 2005], ['Casino Royale', 2006],
+  ['Ratatouille', 2007], ['Iron Man', 2008], ['WALL-E', 2008], ['Avatar', 2009], ['Inception', 2010],
+  ['Toy Story 3', 2010], ['The Avengers', 2012], ['Interstellar', 2014], ['Guardians of the Galaxy', 2014],
+  ['Wicked: For Good', 2025], ['Zootopia 2', 2025], ['Avatar: Fire and Ash', 2025], 
+  ['Sinners', 2025], ['A Minecraft Movie', 2025], ['Jurassic World Rebirth', 2025], 
+];
+
+const MORE_GAMES: Row[] = [
+  
+  ['The Legend of Zelda', 1986], ['Street Fighter II', 1991], ['Mortal Kombat', 1992],
+  ['Myst', 1993], ['Warcraft: Orcs & Humans', 1994], ['Super Mario 64', 1996],
+  ['GoldenEye 007', 1997], 
+  ['The Legend of Zelda: Ocarina of Time', 1998], ['Halo: Combat Evolved', 2001],
+  ['Grand Theft Auto III', 2001], ['Grand Theft Auto: Vice City', 2002], ['Grand Theft Auto: San Andreas', 2004], ['World of Warcraft', 2004],
+  ['Half-Life 2', 2004], ['Wii Sports', 2006], ['Call of Duty 4: Modern Warfare', 2007],
+  ['Assassin’s Creed', 2007], ['League of Legends', 2009], ['Angry Birds', 2009], ['The Elder Scrolls V: Skyrim', 2011],
+  ['Portal 2', 2011], ['Dark Souls', 2011], ['Grand Theft Auto V', 2013], 
+  ['The Witcher 3: Wild Hunt', 2015], ['Undertale', 2015], ['Overwatch', 2016], ['Stardew Valley', 2016], ['PlayerUnknown’s Battlegrounds (early access)', 2017],
+  ['The Legend of Zelda: Breath of the Wild', 2017], ['Red Dead Redemption 2', 2018], ['Among Us', 2018],
+  ['Animal Crossing: New Horizons', 2020], ['Clash of Clans', 2012], ['Clash Royale', 2016], ['Brawl Stars (worldwide)', 2018],
+];
+
+const MORE_SONGS: Row[] = [
+  ['“Hey Jude” by The Beatles', 1968], ['“Imagine” by John Lennon', 1971], ['“Stairway to Heaven” by Led Zeppelin', 1971],
+  ['“Hotel California” by the Eagles', 1977], ['“Stayin’ Alive” by the Bee Gees', 1977],
+  ['“Billie Jean” by Michael Jackson', 1983], ['“Like a Virgin” by Madonna', 1984], 
+  ['“Nothing Compares 2 U” by Sinéad O’Connor', 1990], ['“Gangsta’s Paradise” by Coolio', 1995], 
+  ['“Dragostea din tei” by O-Zone', 2003],
+  ['“Crazy in Love” by Beyoncé', 2003], ['“Hey Ya!” by Outkast', 2003], ['“Umbrella” by Rihanna', 2007],
+  ['“Poker Face” by Lady Gaga', 2008], ['“Rolling in the Deep” by Adele', 2010], ['“Somebody That I Used to Know” by Gotye', 2011],
+  ['“Gangnam Style” by Psy', 2012], ['“Get Lucky” by Daft Punk', 2013], ['“Happy” by Pharrell Williams', 2013], ['“Uptown Funk” by Mark Ronson ft. Bruno Mars', 2014],
+  ['“Shape of You” by Ed Sheeran', 2017], ['“Old Town Road” by Lil Nas X', 2018], ['“Bad Guy” by Billie Eilish', 2019], ['“Blinding Lights” by The Weeknd', 2019],
+  ['“Flowers” by Miley Cyrus', 2023], ['“Golden” from KPop Demon Hunters', 2025],
+];
+
 export const EXTRA_YEAR_QUESTIONS: Row[] = [
   ...tagged('film', FILMS), ...tagged('video game', GAMES), ...tagged('song', SONGS), ...tagged('album', ALBUMS), ...tagged('TV series: first episode', SERIES), ...LAUNCHES,
+  ...tagged('film', MORE_FILMS), ...tagged('video game', MORE_GAMES), ...tagged('song', MORE_SONGS),
 ].filter(([, y]) => Number.isInteger(y) && y !== 0 && y <= 2026);
