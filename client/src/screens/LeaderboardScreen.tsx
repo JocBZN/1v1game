@@ -214,7 +214,7 @@ export function LeaderboardScreen({ me, onBack, onSignup, onLogin }: { me: Me; o
         </div>
 
         {data && (
-          <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-bg via-bg/95 to-transparent px-4 pt-8 safe-bottom">
+          <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-gradient-to-t from-bg via-bg/95 to-transparent px-4 pt-8 safe-bottom sm:-mx-6 sm:px-6">
             <div className="mx-auto max-w-md pb-3 md:max-w-xl lg:max-w-2xl">
               {data.guest ? (
                 <motion.button

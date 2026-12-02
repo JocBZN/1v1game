@@ -42,7 +42,7 @@
     <style>
       /* Homepage text and links. It sits OUTSIDE #root, so it never depends on the app or an API call:
          crawlers and visitors always get the H1 and the links (below the game once the app is running). */
-      .seo { border-top: 1px solid #ecd9b4; background: #ffeecc; font-family: Inter, system-ui, sans-serif; color: #46425e; }
+      .seo { position: relative; z-index: 1; border-top: 1px solid #ecd9b4; background: #ffeecc; font-family: Inter, system-ui, sans-serif; color: #46425e; }
       .seo > div { max-width: 40rem; margin: 0 auto; padding: 1.25rem 1.25rem 1.5rem; text-align: center; }
       .seo .legal { margin: 0.5rem 0 0; font-size: 0.85rem; }
       .seo h1 { font-size: clamp(2rem, 7vw, 2.6rem); line-height: 1.05; letter-spacing: -0.04em; margin: 1rem 0 0.75rem; }
