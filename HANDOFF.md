@@ -6,6 +6,12 @@
 ## Proiectul pe scurt
 - **1v1game.net** („Duel”): duel 1v1 în browser, 3 runde pe jocuri alese la întâmplare din **12**: trivia, steaguri, șah, cub Rubik, Split the shape, Guess the color, One-shot golf, Timeline, Opinion, Release year, The right price, Followers. Câștigi 2 din 3.
 
+## 2 dec: paginile traduse sunt înapoi (SEO)
+- Commit-ul `9fabf14` (28 nov, „English only”) a fost anulat: `/es/ /pt/ /fr/ /de/ /it/ /ro/ /pl/ /tr/` răspund din nou 200, cu hreflang reciproc în pagini și în `sitemap-i18n.xml` (189 URL-uri × 9 limbi). Motiv: în Search Console tocmai paginile traduse erau pe pozițiile 2–10, iar redirectul în masă spre `/` le scotea din index.
+- Homepage-ul are din nou în HTML linkuri spre toate paginile de joc (`nav aria-label="Games"`) și spre limbi, ca Google să le găsească și fără sitemap.
+- URL-urile necunoscute dau acum **404 + `X-Robots-Tag: noindex`** (tot cu aplicația în pagină), nu 200 cu homepage-ul (soft 404).
+- De făcut în Search Console după deploy: retrimite `sitemap_index.xml` și cere indexarea pentru `/ro/`, `/es/`.
+
 ## 30 nov, seara: statistici live la /admin + căutare 15 s
 
 - `https://1v1game.net/admin` (orice user, parola = `ADMIN_TOKEN` din Railway Variables, setat pe 30 nov). Se reîncarcă singură la 10 s.

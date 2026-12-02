@@ -49,7 +49,7 @@ app.get('/ads.txt', (_req, res) => {
 });
 app.use('/api', createApi());
 mountAdmin(app);
-// Generated SEO pages first: they own /quiz/space/, /flag-quiz/north-america/ … (and redirect the old /es/ … pages)
+// Generated multilingual pages first: they own /es/, /quiz/space/, /flag-quiz/north-america/ …
 // The mental math game was retired: send old links and search traffic to the games hub.
 app.get(['/mental-math', '/mental-math/'], (_req, res) => res.redirect(301, '/1v1-games'));
 mountSeoPack(app);
@@ -99,9 +99,11 @@ if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
       },
     }),
   );
-  // Anything else that isn't a file or an API route gets the app (it uses #hash routes).
+  // Anything else that isn't a file or an API route gets the app (it uses #hash routes), but as a
+  // real 404 + noindex: an unknown URL answering 200 with the home page is a soft 404 for Google.
   app.get('/{*page}', (req, res) => {
     if (path.extname(req.path)) return res.status(404).send('Not found');
+    res.status(404).setHeader('X-Robots-Tag', 'noindex');
     sendIndex(req, res);
   });
   console.log(`[duel] serving client from ${CLIENT_DIST}`);
