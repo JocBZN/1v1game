@@ -1,13 +1,17 @@
 /**
- * Illustrated Premium page backgrounds (flat SVG scenes, drawn here as text so the client and the
- * server share them). Each is 1600×1000 and fills the screen with "slice"; the art sits mostly at
- * the sides, top and bottom because the app puts a light, see-through column behind its content.
+ * Illustrated Premium page backgrounds, drawn here as SVG text so the client and the server share them.
+ *
+ * Art direction: one family of minimalist posters. Each scene is a few flat, carefully chosen colors,
+ * layered silhouettes for depth (atmospheric perspective), one focal element, lots of empty space and a
+ * fine film grain. No outlines, no clip-art props. Every scene is 1600×1000 and fills the screen with
+ * "slice"; the focal art sits at the sides (the app puts a light column behind its content in the
+ * middle) and phones show the left side, so the left third always holds something.
  */
 
 const W = 1600;
 const H = 1000;
 
-/** Tiny seeded random generator, so stars and snow land in the same places every time. */
+/** Small seeded random generator, so every scene is drawn the same way every time. */
 function rng(seed: number) {
   let s = seed >>> 0;
   return () => {
@@ -15,315 +19,292 @@ function rng(seed: number) {
     return s / 4294967296;
   };
 }
-const r1 = (n: number) => Math.round(n * 10) / 10;
+const n1 = (v: number) => Math.round(v * 10) / 10;
 
-function svg(defs: string, body: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs>${body}</svg>`;
+/** Smooth 1-D value noise in [0, 1]. */
+function noise(seed: number) {
+  const rnd = rng(seed);
+  const v = Array.from({ length: 256 }, rnd);
+  return (x: number) => {
+    const i = Math.floor(x), f = x - i, t = (1 - Math.cos(f * Math.PI)) / 2;
+    return v[i & 255] * (1 - t) + v[(i + 1) & 255] * t;
+  };
 }
-const uri = (s: string) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
-/** CSS for the `background` shorthand: the scene, centered and covering, over a fallback color. */
-const css = (s: string, fallback: string) => `${uri(s)} center / cover no-repeat, ${fallback}`;
 
-function stars(seed: number, n: number, color: string, maxR = 2.2, area = { x: 0, y: 0, w: W, h: H }) {
+/**
+ * A filled silhouette from the left edge to the right edge, closed at the bottom.
+ * `ridged` folds the noise into sharp peaks (mountains); otherwise it rolls (hills, forest lines).
+ */
+function ridge(seed: number, base: number, amp: number, scale: number, ridged = false, fill = '#000', extra = '') {
+  const a = noise(seed), b = noise(seed + 101), c = noise(seed + 202);
+  let d = `M0 ${H}`;
+  for (let x = 0; x <= W; x += 8) {
+    let v = a(x / scale) * 0.62 + b((x / scale) * 2.1) * 0.27 + c((x / scale) * 4.7) * 0.11;
+    if (ridged) v = Math.pow(1 - Math.abs(2 * v - 1), 1.6);
+    d += ` L${x} ${n1(base - amp * v)}`;
+  }
+  return `<path d="${d} L${W} ${H}Z" fill="${fill}"${extra}/>`;
+}
+
+/** Film grain over the whole scene: the detail that makes flat color feel printed, not generated. */
+const GRAIN_DEF = `<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0"/></filter>`;
+const grain = (opacity: number) => `<rect width="${W}" height="${H}" filter="url(#grain)" opacity="${opacity}" style="mix-blend-mode:overlay"/>`;
+
+function svg(defs: string, body: string, grainOpacity = 0.35): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>${GRAIN_DEF}${defs}</defs>${body}${grain(grainOpacity)}</svg>`;
+}
+const css = (s: string, fallback: string) => `url("data:image/svg+xml,${encodeURIComponent(s)}") center / cover no-repeat, ${fallback}`;
+
+/** Dust of stars: many tiny, a few brighter ones with a soft halo. */
+function starfield(seed: number, n: number, area = { x: 0, y: 0, w: W, h: H }, color = '#fff') {
   const rnd = rng(seed);
   let out = '';
   for (let i = 0; i < n; i++) {
-    const x = area.x + rnd() * area.w, y = area.y + rnd() * area.h, r = 0.5 + rnd() * maxR;
-    out += `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}" fill="${color}" opacity="${r1(0.35 + rnd() * 0.65)}"/>`;
+    const x = n1(area.x + rnd() * area.w), y = n1(area.y + rnd() * area.h), big = rnd() > 0.94;
+    const r = big ? 1.3 + rnd() * 0.9 : 0.35 + rnd() * 0.8;
+    if (big) out += `<circle cx="${x}" cy="${y}" r="${n1(r * 4)}" fill="${color}" opacity=".08"/>`;
+    out += `<circle cx="${x}" cy="${y}" r="${n1(r)}" fill="${color}" opacity="${n1(0.35 + rnd() * 0.6)}"/>`;
   }
   return out;
 }
 
-function snow(seed: number, n: number, color = '#fff') {
-  return stars(seed, n, color, 3.4);
+/** A slender conifer silhouette: a stack of three narrowing tiers. */
+function conifer(x: number, base: number, h: number, fill: string) {
+  const w = h * 0.36;
+  const tier = (top: number, bottom: number, half: number) => `M${n1(x)} ${n1(base - top)} L${n1(x + half)} ${n1(base - bottom)} L${n1(x - half)} ${n1(base - bottom)}Z`;
+  return `<path d="${tier(h, h * 0.52, w * 0.36)} ${tier(h * 0.78, h * 0.28, w * 0.44)} ${tier(h * 0.55, h * 0.06, w * 0.5)}" fill="${fill}"/>` +
+    `<rect x="${n1(x - h * 0.018)}" y="${n1(base - h * 0.08)}" width="${n1(h * 0.036)}" height="${n1(h * 0.08)}" fill="${fill}"/>`;
+}
+function forest(seed: number, x0: number, x1: number, base: number, hMin: number, hMax: number, fill: string, gap = 26) {
+  const rnd = rng(seed);
+  let out = '';
+  for (let x = x0; x < x1; x += gap * (0.6 + rnd() * 0.8)) out += conifer(x, base + rnd() * 10, hMin + rnd() * (hMax - hMin), fill);
+  return out;
 }
 
-function pine(x: number, y: number, s: number, green: string, snowy = false) {
-  // y is the base of the trunk; s scales the tree (s=1 → 150px tall)
-  const t = (dx: number, dy: number) => `${r1(x + dx * s)},${r1(y + dy * s)}`;
-  let p = `<rect x="${r1(x - 7 * s)}" y="${r1(y - 18 * s)}" width="${r1(14 * s)}" height="${r1(18 * s)}" fill="#6b4a32"/>`;
-  p += `<polygon points="${t(-55, -18)} ${t(0, -80)} ${t(55, -18)}" fill="${green}"/>`;
-  p += `<polygon points="${t(-44, -55)} ${t(0, -118)} ${t(44, -55)}" fill="${green}"/>`;
-  p += `<polygon points="${t(-32, -92)} ${t(0, -150)} ${t(32, -92)}" fill="${green}"/>`;
-  if (snowy) {
-    p += `<polygon points="${t(-16, -128)} ${t(0, -150)} ${t(16, -128)} ${t(6, -124)} ${t(0, -130)} ${t(-7, -123)}" fill="#fff"/>`;
-    p += `<path d="M${t(-44, -55)} Q${t(-22, -66)} ${t(0, -58)} Q${t(22, -66)} ${t(44, -55)} L${t(30, -70)} L${t(-30, -70)}Z" fill="#fff" opacity=".9"/>`;
-    p += `<path d="M${t(-55, -18)} Q${t(-26, -30)} ${t(0, -22)} Q${t(26, -30)} ${t(55, -18)} L${t(40, -34)} L${t(-40, -34)}Z" fill="#fff" opacity=".9"/>`;
-  }
-  return p;
-}
+// ─────────────────────────────────────────────── Medieval: a keep at dusk, a second one far away
 
-// ---------------------------------------------------------------- medieval
-
-function castle(x: number, base: number, s: number, flip = false) {
-  const stone = '#8d8aa6', dark = '#6f6b8c', roof = '#b8434e';
-  const g = (inner: string) => `<g transform="translate(${x} ${base}) scale(${flip ? -s : s} ${s})">${inner}</g>`;
-  let c = '';
-  // keep wall
-  c += `<rect x="-160" y="-230" width="320" height="230" fill="${stone}"/>`;
-  for (let i = 0; i < 8; i++) c += `<rect x="${-160 + i * 42}" y="-252" width="24" height="24" fill="${stone}"/>`;
-  // towers
-  for (const tx of [-200, 150]) {
-    c += `<rect x="${tx}" y="-360" width="70" height="360" fill="${dark}"/>`;
-    c += `<polygon points="${tx - 12},-360 ${tx + 35},-450 ${tx + 82},-360" fill="${roof}"/>`;
-    c += `<line x1="${tx + 35}" y1="-450" x2="${tx + 35}" y2="-500" stroke="#4a4560" stroke-width="4"/>`;
-    c += `<polygon points="${tx + 37},-500 ${tx + 80},-488 ${tx + 37},-476" fill="#f2c14e"/>`;
-    c += `<rect x="${tx + 25}" y="-300" width="20" height="34" rx="10" fill="#3d3953"/>`;
-    c += `<rect x="${tx + 25}" y="-180" width="20" height="34" rx="10" fill="#f6d27a"/>`;
-  }
-  // central tower
-  c += `<rect x="-55" y="-420" width="110" height="200" fill="${stone}"/>`;
-  c += `<polygon points="-72,-420 0,-540 72,-420" fill="${roof}"/>`;
-  c += `<line x1="0" y1="-540" x2="0" y2="-600" stroke="#4a4560" stroke-width="5"/>`;
-  c += `<polygon points="2,-600 62,-584 2,-568" fill="#3f6fd1"/>`;
-  c += `<rect x="-16" y="-370" width="32" height="50" rx="16" fill="#f6d27a"/>`;
-  // gate
-  c += `<path d="M-50 0 V-90 A50 50 0 0 1 50 -90 V0Z" fill="#4a3426"/>`;
-  for (let i = -40; i <= 40; i += 20) c += `<line x1="${i}" y1="-130" x2="${i}" y2="0" stroke="#2d2019" stroke-width="5"/>`;
-  // stones
-  for (let i = 0; i < 14; i++) c += `<rect x="${-150 + (i % 7) * 44 + (i > 6 ? 20 : 0)}" y="${i > 6 ? -60 : -150}" width="30" height="10" rx="3" fill="${dark}" opacity=".5"/>`;
-  return g(c);
-}
-
-function banner(x: number, y: number, color: string, emblem: string) {
-  return `<g transform="translate(${x} ${y})"><rect x="-4" y="-10" width="98" height="10" rx="5" fill="#7a5a3c"/>` +
-    `<path d="M0 0 H90 V150 L45 125 L0 150Z" fill="${color}"/><path d="M8 8 H82 V138 L45 116 L8 138Z" fill="none" stroke="#f2c14e" stroke-width="3"/>` +
-    `<text x="45" y="85" text-anchor="middle" font-size="46" font-family="serif" fill="#f2c14e">${emblem}</text></g>`;
+function keep(x: number, base: number, s: number, fill: string, lit: string) {
+  const merlons = (x0: number, x1: number, top: number, w = 14) => {
+    let d = '';
+    for (let mx = x0; mx + w <= x1 + 0.1; mx += w * 2) d += `M${n1(mx)} ${top} h${w} v-${w} h-${w}Z `;
+    return d;
+  };
+  const p = [
+    // curtain wall, central keep, two slim towers with conical roofs
+    `M-150 0 V-150 H150 V0Z`, merlons(-150, 150, -150),
+    `M-62 -150 V-330 H62 V-150Z`, merlons(-62, 62, -330, 12.4),
+    `M-196 0 V-250 H-128 V0Z`, `M-204 -250 L-162 -352 L-120 -250Z`,
+    `M128 0 V-280 H196 V0Z`, `M120 -280 L162 -392 L204 -280Z`,
+  ].join(' ');
+  return `<g transform="translate(${x} ${base}) scale(${s})"><path d="${p}" fill="${fill}"/>` +
+    `<path d="M-162 -352 V-392 M162 -392 V-432" stroke="${fill}" stroke-width="3"/>` +
+    `<path d="M-160 -392 l26 7 l-26 7Z M164 -432 l26 7 l-26 7Z" fill="${fill}"/>` +
+    `<rect x="-6" y="-288" width="12" height="26" rx="6" fill="${lit}"/><rect x="156" y="-200" width="10" height="20" rx="5" fill="${lit}" opacity=".85"/>` +
+    `<rect x="-168" y="-170" width="10" height="20" rx="5" fill="${lit}" opacity=".7"/></g>`;
 }
 
 const medieval = svg(
-  `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6fa8"/><stop offset=".55" stop-color="#f0b98a"/><stop offset="1" stop-color="#f7d9a8"/></linearGradient>`,
-  `<rect width="${W}" height="${H}" fill="url(#sky)"/>` +
-    `<circle cx="1330" cy="250" r="70" fill="#ffe7a8" opacity=".9"/>` +
-    `<path d="M0 760 Q200 690 420 730 T860 720 T1280 700 T1600 730 V1000 H0Z" fill="#7f9b6a"/>` +
-    `<path d="M0 820 Q260 780 520 810 T1060 800 T1600 790 V1000 H0Z" fill="#5f7d52"/>` +
-    castle(260, 820, 0.95) +
-    castle(1370, 810, 0.8, true) +
-    banner(620, 40, '#b8434e', '♛') + banner(890, 40, '#3f6fd1', '⚜') +
-    `<path d="M0 1000 V900 Q400 870 800 900 T1600 900 V1000Z" fill="#a08a6e"/>` +
-    Array.from({ length: 22 }, (_, i) => `<rect x="${i * 76}" y="${915 + (i % 2) * 30}" width="60" height="24" rx="6" fill="#8a7559"/>`).join(''),
+  `<linearGradient id="m-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262849"/><stop offset=".45" stop-color="#5a4a6e"/><stop offset=".78" stop-color="#c98a74"/><stop offset="1" stop-color="#efc08d"/></linearGradient>` +
+    `<radialGradient id="m-moon"><stop offset=".55" stop-color="#f6e7c6" stop-opacity=".22"/><stop offset="1" stop-color="#f6e7c6" stop-opacity="0"/></radialGradient>`,
+  `<rect width="${W}" height="${H}" fill="url(#m-sky)"/>` +
+    starfield(11, 90, { x: 0, y: 0, w: W, h: 380 }, '#f6e7c6') +
+    `<circle cx="1290" cy="250" r="190" fill="url(#m-moon)"/><circle cx="1290" cy="250" r="66" fill="#f6e7c6"/>` +
+    ridge(3, 720, 120, 520, false, '#8a6a7f') +
+    keep(1360, 690, 0.42, '#7a5d76', '#f1c27d') +
+    ridge(5, 800, 110, 430, false, '#5b4766') +
+    ridge(8, 905, 90, 380, false, '#3a2e4a') +
+    keep(195, 868, 0.88, '#3a2e4a', '#f1c27d') +
+    `<path d="M0 ${H} V955 Q400 925 800 950 T${W} 945 V${H}Z" fill="#2a2138"/>`,
+  0.3,
 );
 
-// ---------------------------------------------------------------- poker table
+// ─────────────────────────────────────────────── Poker table: felt, two cards, a stack of chips
 
-function chip(x: number, y: number, color: string) {
-  return `<g transform="translate(${x} ${y})"><ellipse rx="34" ry="13" cy="8" fill="#0006"/><ellipse rx="34" ry="13" fill="${color}"/>` +
-    `<ellipse rx="22" ry="8" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/><ellipse rx="34" ry="13" fill="none" stroke="#0003" stroke-width="2"/></g>`;
+const SPADE = 'M0 -46 C10 -30 46 -8 46 18 C46 36 30 46 14 40 C8 37 4 33 2 29 C4 40 9 50 18 56 H-18 C-9 50 -4 40 -2 29 C-4 33 -8 37 -14 40 C-30 46 -46 36 -46 18 C-46 -8 -10 -30 0 -46Z';
+const HEART = 'M0 46 C-12 30 -46 10 -46 -14 C-46 -34 -30 -46 -16 -46 C-6 -46 -1 -38 0 -32 C1 -38 6 -46 16 -46 C30 -46 46 -34 46 -14 C46 10 12 30 0 46Z';
+
+function playingCard(x: number, y: number, rot: number, suit: string, ink: string) {
+  return `<g transform="translate(${x} ${y}) rotate(${rot})">` +
+    `<rect x="-128" y="-176" width="256" height="352" rx="20" fill="#000" opacity=".22" transform="translate(10 14)"/>` +
+    `<rect x="-128" y="-176" width="256" height="352" rx="20" fill="#f4efe4"/>` +
+    `<rect x="-114" y="-162" width="228" height="324" rx="12" fill="none" stroke="${ink}" stroke-opacity=".12" stroke-width="2"/>` +
+    `<path d="${suit}" fill="${ink}" transform="scale(1.35)"/>` +
+    `<path d="${suit}" fill="${ink}" transform="translate(-94 -128) scale(.32)"/>` +
+    `<path d="${suit}" fill="${ink}" transform="translate(94 128) rotate(180) scale(.32)"/></g>`;
 }
-function chipStack(x: number, y: number, color: string, n: number) {
-  let s = '';
-  for (let i = 0; i < n; i++) s += chip(x, y - i * 9, color);
-  return s;
-}
-function card(x: number, y: number, rot: number, rank: string, suit: string, red: boolean) {
-  const c = red ? '#d4344a' : '#26243a';
-  return `<g transform="translate(${x} ${y}) rotate(${rot})"><rect x="-58" y="-82" width="116" height="164" rx="12" fill="#0005" transform="translate(5 7)"/>` +
-    `<rect x="-58" y="-82" width="116" height="164" rx="12" fill="#fffdf6" stroke="#d8d2c4" stroke-width="2"/>` +
-    `<text x="-44" y="-50" font-size="28" font-weight="700" font-family="Georgia,serif" fill="${c}">${rank}</text>` +
-    `<text x="0" y="22" text-anchor="middle" font-size="66" font-family="serif" fill="${c}">${suit}</text></g>`;
+function chip(x: number, y: number, r: number, face: string, edge: string) {
+  return `<g transform="translate(${x} ${y})"><circle r="${r}" fill="#000" opacity=".22" transform="translate(6 9)"/>` +
+    `<circle r="${r}" fill="${face}"/><circle r="${r - 3}" fill="none" stroke="${edge}" stroke-width="${n1(r * 0.2)}" stroke-dasharray="${n1(r * 0.42)} ${n1(r * 0.42)}"/>` +
+    `<circle r="${n1(r * 0.62)}" fill="none" stroke="${edge}" stroke-opacity=".55" stroke-width="2"/><circle r="${n1(r * 0.5)}" fill="${face}"/></g>`;
 }
 
 const poker = svg(
-  `<radialGradient id="felt" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#2f9a62"/><stop offset=".7" stop-color="#1c7449"/><stop offset="1" stop-color="#0f4f31"/></radialGradient>` +
-    `<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4f2b"/><stop offset="1" stop-color="#5a3018"/></linearGradient>` +
-    `<pattern id="suits" width="160" height="160" patternUnits="userSpaceOnUse"><text x="30" y="60" font-size="40" fill="#ffffff10">♠</text><text x="110" y="140" font-size="40" fill="#ffffff10">♥</text><text x="110" y="60" font-size="40" fill="#ffffff10">♦</text><text x="30" y="140" font-size="40" fill="#ffffff10">♣</text></pattern>`,
-  `<rect width="${W}" height="${H}" fill="url(#wood)"/>` +
-    `<rect x="60" y="60" width="${W - 120}" height="${H - 120}" rx="420" fill="#3d2112"/>` +
-    `<rect x="78" y="78" width="${W - 156}" height="${H - 156}" rx="400" fill="url(#felt)"/>` +
-    `<rect x="78" y="78" width="${W - 156}" height="${H - 156}" rx="400" fill="url(#suits)"/>` +
-    `<rect x="190" y="190" width="${W - 380}" height="${H - 380}" rx="300" fill="none" stroke="#f2d27a55" stroke-width="4"/>` +
-    card(250, 330, -14, 'A', '♠', false) + card(330, 345, 9, 'K', '♥', true) +
-    card(1300, 660, 12, 'Q', '♦', true) + card(1385, 640, -8, 'J', '♣', false) +
-    chipStack(230, 700, '#d4344a', 5) + chipStack(320, 760, '#2f5fc2', 3) + chipStack(150, 780, '#f2c14e', 4) +
-    chipStack(1350, 300, '#26243a', 4) + chipStack(1445, 350, '#d4344a', 6) + chipStack(1260, 250, '#f2c14e', 2) +
-    `<g transform="translate(1440 820) rotate(-20)"><rect x="-38" y="-38" width="76" height="76" rx="14" fill="#fffdf6"/><circle r="8" fill="#26243a"/><circle cx="-20" cy="-20" r="8" fill="#26243a"/><circle cx="20" cy="20" r="8" fill="#26243a"/></g>`,
+  `<radialGradient id="p-felt" cx=".5" cy=".5" r=".72"><stop offset="0" stop-color="#22694c"/><stop offset=".7" stop-color="#174d38"/><stop offset="1" stop-color="#0d3324"/></radialGradient>`,
+  `<rect width="${W}" height="${H}" fill="url(#p-felt)"/>` +
+    `<rect x="70" y="70" width="${W - 140}" height="${H - 140}" rx="430" fill="none" stroke="#d8b46a" stroke-opacity=".35" stroke-width="2"/>` +
+    `<rect x="86" y="86" width="${W - 172}" height="${H - 172}" rx="414" fill="none" stroke="#d8b46a" stroke-opacity=".18" stroke-width="1"/>` +
+    playingCard(170, 820, -16, SPADE, '#1c1f24') + playingCard(330, 800, 7, HEART, '#b5333c') +
+    chip(1330, 170, 74, '#b5333c', '#f4efe4') + chip(1475, 250, 62, '#1c1f24', '#d8b46a') + chip(1395, 330, 52, '#f4efe4', '#174d38'),
+  0.32,
 );
 
-// ---------------------------------------------------------------- royal red
+// ─────────────────────────────────────────────── Royal red: art-deco fans in gold on oxblood
 
-function flourish(x: number, y: number, sx: number, sy: number) {
-  return `<g transform="translate(${x} ${y}) scale(${sx} ${sy})" fill="none" stroke="#e9c46a" stroke-width="5" stroke-linecap="round">` +
-    `<path d="M0 0 C80 0 120 40 120 100 C120 150 80 170 55 150 C35 134 45 105 70 108"/>` +
-    `<path d="M0 0 C0 80 40 120 100 120 C150 120 170 80 150 55 C134 35 105 45 108 70"/>` +
-    `<path d="M20 20 C90 30 100 60 130 40" opacity=".7"/><circle cx="12" cy="12" r="10" fill="#e9c46a"/>` +
-    `<circle cx="160" cy="20" r="5" fill="#fff3d6" stroke="none"/><circle cx="20" cy="160" r="5" fill="#fff3d6" stroke="none"/></g>`;
+function decoFan(cx: number, cy: number, rot: number, gold: string) {
+  let g = '';
+  for (let r = 90; r <= 330; r += 48) g += `<path d="M${r} 0 A${r} ${r} 0 0 0 0 ${-r}" fill="none" stroke="${gold}" stroke-width="${r === 330 ? 3 : 1.6}" stroke-opacity="${r === 330 ? 0.9 : 0.55}"/>`;
+  for (let i = 1; i < 9; i++) {
+    const a = (i / 9) * (Math.PI / 2);
+    g += `<line x1="${n1(90 * Math.cos(a))}" y1="${n1(-90 * Math.sin(a))}" x2="${n1(330 * Math.cos(a))}" y2="${n1(-330 * Math.sin(a))}" stroke="${gold}" stroke-opacity=".38" stroke-width="1.4"/>`;
+  }
+  g += `<path d="M0 0 L90 0 A90 90 0 0 0 0 -90Z" fill="${gold}" opacity=".9"/>`;
+  return `<g transform="translate(${cx} ${cy}) rotate(${rot})">${g}</g>`;
 }
-function crown(x: number, y: number, s: number) {
-  return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-60 30 L-70 -40 L-30 -5 L0 -55 L30 -5 L70 -40 L60 30Z" fill="#e9c46a" stroke="#b8862f" stroke-width="4"/>` +
-    `<rect x="-62" y="28" width="124" height="20" rx="5" fill="#d9ad4f"/><circle cx="0" cy="-58" r="8" fill="#fff3d6"/><circle cx="-70" cy="-43" r="7" fill="#fff3d6"/><circle cx="70" cy="-43" r="7" fill="#fff3d6"/>` +
-    `<circle cx="0" cy="38" r="7" fill="#c21d3a"/><circle cx="-35" cy="38" r="6" fill="#2f5fc2"/><circle cx="35" cy="38" r="6" fill="#2f5fc2"/></g>`;
-}
-function rose(x: number, y: number, s: number) {
-  return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 40 Q-5 90 -20 140" stroke="#2e6b3f" stroke-width="7" fill="none"/>` +
-    `<path d="M-8 90 Q-50 70 -60 95 Q-30 110 -8 90" fill="#3d8a52"/><path d="M8 75 Q50 55 62 80 Q30 95 8 75" fill="#3d8a52"/>` +
-    `<circle r="42" fill="#c41e3e"/><circle cx="-4" cy="-3" r="31" fill="#e0314f"/><circle cx="2" cy="-6" r="20" fill="#c41e3e"/><circle cx="-1" cy="-8" r="10" fill="#a5122e"/>` +
-    `<path d="M-30 -18 A34 34 0 0 1 22 -30 M28 -10 A30 30 0 0 1 -6 26 M-16 12 A18 18 0 0 1 -14 -20" stroke="#ff8197" stroke-width="4" fill="none" stroke-linecap="round"/></g>`;
+
+/** A tall art-deco column: hairlines, a stack of chevrons and a sunburst cap. */
+function decoPillar(x: number, gold: string) {
+  let g = `<line x1="-46" y1="170" x2="-46" y2="830" stroke="${gold}" stroke-opacity=".45" stroke-width="1.2"/><line x1="46" y1="170" x2="46" y2="830" stroke="${gold}" stroke-opacity=".45" stroke-width="1.2"/>`;
+  for (let y = 330; y <= 690; y += 30) g += `<path d="M-30 ${y} L0 ${y - 18} L30 ${y}" fill="none" stroke="${gold}" stroke-opacity="${n1(0.25 + ((y - 330) / 360) * 0.5)}" stroke-width="1.6"/>`;
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI + (i / 8) * Math.PI;
+    g += `<line x1="0" y1="260" x2="${n1(70 * Math.cos(a))}" y2="${n1(260 + 70 * Math.sin(a))}" stroke="${gold}" stroke-opacity=".5" stroke-width="1.2"/>`;
+  }
+  g += `<path d="M-70 260 A70 70 0 0 1 70 260" fill="none" stroke="${gold}" stroke-width="2"/><circle cy="260" r="14" fill="${gold}"/>`;
+  g += `<path d="M0 730 l14 14 l-14 14 l-14 -14Z" fill="${gold}"/><line x1="-46" y1="790" x2="46" y2="790" stroke="${gold}" stroke-opacity=".6"/>`;
+  return `<g transform="translate(${x} 0)">${g}</g>`;
 }
 
 const royal = svg(
-  `<radialGradient id="rg" cx=".5" cy=".45" r=".8"><stop offset="0" stop-color="#c81d3c"/><stop offset=".6" stop-color="#8e0f27"/><stop offset="1" stop-color="#4f0614"/></radialGradient>` +
-    `<pattern id="damask" width="120" height="120" patternUnits="userSpaceOnUse"><path d="M60 10 Q78 40 60 60 Q42 40 60 10Z M60 110 Q78 80 60 60 Q42 80 60 110Z M10 60 Q40 42 60 60 Q40 78 10 60Z M110 60 Q80 42 60 60 Q80 78 110 60Z" fill="#ffffff0d"/><circle cx="0" cy="0" r="6" fill="#e9c46a22"/><circle cx="120" cy="0" r="6" fill="#e9c46a22"/><circle cx="0" cy="120" r="6" fill="#e9c46a22"/><circle cx="120" cy="120" r="6" fill="#e9c46a22"/></pattern>`,
-  `<rect width="${W}" height="${H}" fill="url(#rg)"/><rect width="${W}" height="${H}" fill="url(#damask)"/>` +
-    `<rect x="36" y="36" width="${W - 72}" height="${H - 72}" fill="none" stroke="#e9c46a" stroke-width="6"/>` +
-    `<rect x="52" y="52" width="${W - 104}" height="${H - 104}" fill="none" stroke="#e9c46a88" stroke-width="2"/>` +
-    flourish(60, 60, 1.3, 1.3) + flourish(W - 60, 60, -1.3, 1.3) + flourish(60, H - 60, 1.3, -1.3) + flourish(W - 60, H - 60, -1.3, -1.3) +
-    crown(260, 500, 1.4) + crown(1340, 500, 1.4) +
-    rose(220, 760, 1) + rose(300, 820, 0.8) + rose(1380, 760, 1) + rose(1300, 820, 0.8) +
-    Array.from({ length: 30 }, (_, i) => `<circle cx="${100 + i * 48.3}" cy="110" r="7" fill="#fff3d6" stroke="#e9c46a" stroke-width="2"/>`).join('') +
-    stars(41, 40, '#ffe39a', 2.4),
+  `<radialGradient id="r-bg" cx=".5" cy=".42" r=".85"><stop offset="0" stop-color="#8a1a2b"/><stop offset=".65" stop-color="#5f0f1e"/><stop offset="1" stop-color="#3a0812"/></radialGradient>` +
+    `<pattern id="r-pin" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M11 0 V22" stroke="#000" stroke-opacity=".09" stroke-width="1"/></pattern>`,
+  `<rect width="${W}" height="${H}" fill="url(#r-bg)"/><rect width="${W}" height="${H}" fill="url(#r-pin)"/>` +
+    decoFan(0, H, 0, '#d4ad62') + decoFan(W, 0, 180, '#d4ad62') + decoPillar(230, '#d4ad62') + decoPillar(W - 230, '#d4ad62') +
+    `<g fill="none" stroke="#d4ad62"><rect x="44" y="44" width="${W - 88}" height="${H - 88}" stroke-opacity=".55" stroke-width="1.5"/>` +
+    `<rect x="56" y="56" width="${W - 112}" height="${H - 112}" stroke-opacity=".3" stroke-width="1"/></g>` +
+    // stepped deco corners on the two quiet corners
+    `<path d="M44 140 H80 V80 H140 V44 M${W - 44} ${H - 140} H${W - 80} V${H - 80} H${W - 140} V${H - 44}" fill="none" stroke="#d4ad62" stroke-width="2.5"/>` +
+    `<path d="M240 160 l10 -10 l10 10 l-10 10Z M${W - 260} ${H - 160} l10 -10 l10 10 l-10 10Z" fill="#d4ad62"/>`,
+  0.3,
 );
 
-// ---------------------------------------------------------------- space
+// ─────────────────────────────────────────────── Space: a lit planet with a thin ring, a far moon
 
 const space = svg(
-  `<linearGradient id="sp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#140f35"/><stop offset=".55" stop-color="#241a5c"/><stop offset="1" stop-color="#0b1a3d"/></linearGradient>` +
-    `<radialGradient id="neb1"><stop offset="0" stop-color="#c04bd6" stop-opacity=".55"/><stop offset="1" stop-color="#c04bd6" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="neb2"><stop offset="0" stop-color="#2fc4d6" stop-opacity=".45"/><stop offset="1" stop-color="#2fc4d6" stop-opacity="0"/></radialGradient>` +
-    `<linearGradient id="pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb36b"/><stop offset="1" stop-color="#d9496a"/></linearGradient>` +
-    `<linearGradient id="pl2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fe3ff"/><stop offset="1" stop-color="#3a64d6"/></linearGradient>`,
-  `<rect width="${W}" height="${H}" fill="url(#sp)"/>` +
-    `<ellipse cx="300" cy="300" rx="420" ry="260" fill="url(#neb1)"/><ellipse cx="1300" cy="760" rx="460" ry="280" fill="url(#neb2)"/>` +
-    stars(7, 260, '#fff', 2) + stars(9, 30, '#ffe7a8', 3) +
-    // ringed planet
-    `<g transform="translate(1310 260)"><ellipse rx="190" ry="44" fill="none" stroke="#ffd9a8" stroke-width="14" opacity=".55" transform="rotate(-18)"/>` +
-    `<circle r="120" fill="url(#pl)"/><path d="M-110 -30 Q0 -10 112 -50" stroke="#ffffff33" stroke-width="16" fill="none"/><path d="M-118 30 Q0 50 116 10" stroke="#00000022" stroke-width="18" fill="none"/>` +
-    `<path d="M-180 60 A190 44 -18 0 0 175 -60" fill="none" stroke="#ffd9a8" stroke-width="14" opacity=".9" transform="rotate(0)"/></g>` +
-    // small planet and moon
-    `<circle cx="240" cy="760" r="80" fill="url(#pl2)"/><circle cx="215" cy="735" r="16" fill="#ffffff33"/><circle cx="270" cy="790" r="10" fill="#00000022"/>` +
-    `<circle cx="420" cy="180" r="34" fill="#e8e4f5"/><circle cx="410" cy="172" r="7" fill="#c9c3e0"/><circle cx="432" cy="192" r="5" fill="#c9c3e0"/>` +
-    // rocket
-    `<g transform="translate(1420 760) rotate(35)"><path d="M0 -90 Q36 -40 30 40 H-30 Q-36 -40 0 -90Z" fill="#f5f2ff"/><circle cy="-20" r="14" fill="#3a64d6" stroke="#9aa6d6" stroke-width="5"/>` +
-    `<path d="M-30 10 L-55 60 L-30 45Z M30 10 L55 60 L30 45Z" fill="#ff6b6b"/><path d="M-18 40 Q0 110 18 40Z" fill="#ffb347"/><path d="M-9 40 Q0 80 9 40Z" fill="#fff1a8"/></g>` +
-    // shooting star
-    `<path d="M620 110 L820 40" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/><circle cx="820" cy="40" r="5" fill="#fff"/>`,
+  `<linearGradient id="s-bg" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#0d1030"/><stop offset="1" stop-color="#070818"/></linearGradient>` +
+    `<radialGradient id="s-neb" cx=".75" cy=".3" r=".5"><stop offset="0" stop-color="#4a3a8c" stop-opacity=".35"/><stop offset="1" stop-color="#4a3a8c" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="s-planet" cx=".72" cy=".22" r=".95"><stop offset="0" stop-color="#f3b48a"/><stop offset=".38" stop-color="#d0685a"/><stop offset=".7" stop-color="#5a2448"/><stop offset="1" stop-color="#1a0f2c"/></radialGradient>` +
+    `<radialGradient id="s-moon" cx=".3" cy=".3" r=".9"><stop offset="0" stop-color="#d9dcef"/><stop offset=".6" stop-color="#8d90b5"/><stop offset="1" stop-color="#2a2c4a"/></radialGradient>` +
+    `<clipPath id="s-front"><rect x="-800" y="0" width="1600" height="400"/></clipPath>`,
+  `<rect width="${W}" height="${H}" fill="url(#s-bg)"/><rect width="${W}" height="${H}" fill="url(#s-neb)"/>` +
+    starfield(17, 420) +
+    `<g transform="translate(250 930) rotate(-14)"><ellipse rx="610" ry="92" fill="none" stroke="#f0c9a6" stroke-opacity=".35" stroke-width="3"/></g>` +
+    `<circle cx="250" cy="930" r="400" fill="url(#s-planet)"/>` +
+    `<circle cx="250" cy="930" r="400" fill="none" stroke="#ffc8a0" stroke-opacity=".28" stroke-width="5"/>` +
+    `<g transform="translate(250 930) rotate(-14)" clip-path="url(#s-front)"><ellipse rx="610" ry="92" fill="none" stroke="#f0c9a6" stroke-opacity=".75" stroke-width="3"/><ellipse rx="575" ry="84" fill="none" stroke="#f0c9a6" stroke-opacity=".3" stroke-width="1.5"/></g>` +
+    `<circle cx="1330" cy="230" r="38" fill="url(#s-moon)"/>` +
+    `<ellipse cx="1330" cy="230" rx="150" ry="40" fill="none" stroke="#9aa0d8" stroke-opacity=".18" stroke-width="1" transform="rotate(-20 1330 230)"/>`,
+  0.28,
 );
 
-// ---------------------------------------------------------------- cozy cabin
+// ─────────────────────────────────────────────── Cozy cabin: a lit window in the woods at blue hour
+
+function cabinHouse(x: number, base: number, s: number) {
+  const body = '#1b1726', warm = '#ffc56f';
+  return `<g transform="translate(${x} ${base}) scale(${s})">` +
+    `<circle cx="-6" cy="-70" r="150" fill="${warm}" opacity=".10"/><circle cx="-6" cy="-70" r="80" fill="${warm}" opacity=".12"/>` +
+    `<path d="M-130 0 V-110 L0 -230 L130 -110 V0Z" fill="${body}"/>` +
+    `<rect x="62" y="-236" width="28" height="70" fill="${body}"/>` +
+    `<rect x="-40" y="-120" width="64" height="74" rx="4" fill="${warm}"/><path d="M-8 -120 V-46 M-40 -84 H24" stroke="${body}" stroke-width="5"/>` +
+    `<rect x="54" y="-82" width="40" height="82" rx="3" fill="#2c2438"/>` +
+    `<path d="M76 -240 C60 -290 110 -310 92 -360 C80 -394 116 -410 108 -450" fill="none" stroke="#c9b8d6" stroke-opacity=".28" stroke-width="10" stroke-linecap="round"/></g>`;
+}
 
 const cabin = svg(
-  `<linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2a5a"/><stop offset="1" stop-color="#3d4f8f"/></linearGradient>` +
-    `<radialGradient id="glow" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#ffb347" stop-opacity=".55"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>`,
-  `<rect width="${W}" height="${H}" fill="#9a6440"/>` +
-    Array.from({ length: 14 }, (_, i) => `<rect x="0" y="${i * 72}" width="${W}" height="70" fill="${i % 2 ? '#a86d45' : '#93603d'}"/><line x1="0" y1="${i * 72 + 70}" x2="${W}" y2="${i * 72 + 70}" stroke="#6e4428" stroke-width="3"/>` +
-      `<circle cx="${(i * 377) % W}" cy="${i * 72 + 35}" r="6" fill="#7a4c2e" opacity=".6"/>`).join('') +
-    // window with a snowy night
-    `<g transform="translate(150 170)"><rect x="-14" y="-14" width="328" height="388" rx="10" fill="#5a3820"/><rect width="300" height="360" fill="url(#win)"/>` +
-    stars(3, 20, '#fff', 1.8, { x: 0, y: 0, w: 300, h: 200 }) +
-    `<circle cx="225" cy="70" r="28" fill="#fff3c4"/><path d="M0 260 Q80 220 150 250 T300 240 V360 H0Z" fill="#e9f1ff"/>` +
-    pine(70, 300, 0.7, '#2e5e4e', true) + pine(230, 310, 0.55, '#2e5e4e', true) +
-    `<rect x="143" width="14" height="360" fill="#5a3820"/><rect y="173" width="300" height="14" fill="#5a3820"/>` +
-    `<rect x="-30" y="370" width="360" height="26" rx="6" fill="#6e4428"/><circle cx="40" cy="352" r="18" fill="#d9463e"/><rect x="34" y="320" width="12" height="20" fill="#3d8a52"/></g>` +
-    // fireplace
-    `<g transform="translate(1200 420)"><rect x="-40" y="-30" width="380" height="40" rx="8" fill="#6e4428"/>` +
-    `<rect x="0" y="10" width="300" height="420" fill="#8d8aa6"/>` +
-    Array.from({ length: 12 }, (_, i) => `<rect x="${(i % 4) * 75 + (Math.floor(i / 4) % 2 ? 0 : 20)}" y="${30 + Math.floor(i / 4) * 40}" width="55" height="28" rx="5" fill="#a19eb8"/>`).join('') +
-    `<path d="M50 430 V230 A100 100 0 0 1 250 230 V430Z" fill="#2b1d17"/><ellipse cx="150" cy="330" rx="140" ry="120" fill="url(#glow)"/>` +
-    `<rect x="85" y="400" width="130" height="18" rx="8" fill="#6b4a32"/><rect x="100" y="388" width="100" height="16" rx="8" fill="#7d5639" transform="rotate(-8 150 396)"/>` +
-    `<path d="M110 400 Q100 340 135 300 Q130 345 150 350 Q150 300 175 270 Q170 330 195 345 Q205 375 190 400Z" fill="#ff8a3d"/>` +
-    `<path d="M128 400 Q125 360 148 335 Q148 368 162 372 Q172 352 178 348 Q185 380 172 400Z" fill="#ffd166"/>` +
-    `<rect x="40" y="-90" width="30" height="60" rx="6" fill="#f3e6c8"/><path d="M55 -90 Q50 -110 58 -118 Q62 -104 55 -90" fill="#ffb347"/>` +
-    `<rect x="230" y="-80" width="70" height="50" rx="6" fill="#3d8a52"/><path d="M265 -80 Q240 -120 265 -140 Q290 -120 265 -80" fill="#4fa868"/></g>` +
-    // string lights
-    `<path d="M0 40 Q200 110 400 50 T800 50 T1200 50 T1600 40" fill="none" stroke="#3d2618" stroke-width="3"/>` +
-    Array.from({ length: 16 }, (_, i) => { const x = 50 + i * 100; const y = 45 + 34 * Math.abs(Math.sin((x / 400) * Math.PI)); return `<circle cx="${x}" cy="${r1(y + 14)}" r="16" fill="#ffd166" opacity=".25"/><circle cx="${x}" cy="${r1(y + 14)}" r="8" fill="${['#ffd166', '#ff8a5c', '#ffe9a8'][i % 3]}"/>`; }).join('') +
-    // rug
-    `<ellipse cx="800" cy="990" rx="700" ry="120" fill="#b8434e"/><ellipse cx="800" cy="990" rx="620" ry="90" fill="none" stroke="#f2c14e" stroke-width="8" stroke-dasharray="26 14"/>`,
+  `<linearGradient id="c-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2140"/><stop offset=".55" stop-color="#3d3a63"/><stop offset=".9" stop-color="#8a5f78"/><stop offset="1" stop-color="#b47a78"/></linearGradient>`,
+  `<rect width="${W}" height="${H}" fill="url(#c-sky)"/>` +
+    starfield(23, 120, { x: 0, y: 0, w: W, h: 520 }, '#f2e6d8') +
+    `<path d="M1286 196 A54 54 0 1 0 1338 262 A44 44 0 1 1 1286 196Z" fill="#f2e6d8"/>` +
+    ridge(31, 760, 90, 600, false, '#4b4062') +
+    forest(5, -10, W + 20, 790, 70, 120, '#3a3150', 22) +
+    ridge(37, 880, 60, 500, false, '#272037') +
+    forest(9, -20, 60, 900, 200, 300, '#1b1726', 40) +
+    forest(12, 1150, W + 30, 905, 180, 320, '#1b1726', 46) +
+    cabinHouse(185, 905, 0.92) +
+    `<path d="M0 ${H} V930 Q500 905 900 930 T${W} 920 V${H}Z" fill="#1b1726"/>`,
+  0.3,
 );
 
-// ---------------------------------------------------------------- winter
+// ─────────────────────────────────────────────── Winter: icy ridges, a low pale sun
 
 const winter = svg(
-  `<linearGradient id="ws" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9cdf0"/><stop offset="1" stop-color="#e6f2fc"/></linearGradient>`,
-  `<rect width="${W}" height="${H}" fill="url(#ws)"/>` +
-    `<circle cx="1250" cy="170" r="60" fill="#fffaf0" opacity=".9"/>` +
-    `<path d="M0 640 L220 330 L330 470 L520 260 L760 600 L960 380 L1140 560 L1330 300 L1600 620 V1000 H0Z" fill="#8fb1d6"/>` +
-    `<path d="M220 330 L260 386 L235 372 L205 400 L180 386Z M520 260 L575 338 L540 322 L505 352 L470 330Z M960 380 L1005 444 L975 430 L945 452 L920 436Z M1330 300 L1390 384 L1350 366 L1312 396 L1280 372Z" fill="#fff"/>` +
-    `<path d="M0 760 Q300 660 640 740 T1250 720 T1600 700 V1000 H0Z" fill="#f4f8ff"/>` +
-    pine(120, 820, 1.2, '#2f6b5a', true) + pine(260, 790, 0.9, '#3a7a66', true) + pine(400, 830, 0.7, '#2f6b5a', true) +
-    pine(1260, 810, 1.1, '#2f6b5a', true) + pine(1420, 840, 1.35, '#3a7a66', true) + pine(1540, 800, 0.8, '#2f6b5a', true) +
-    `<path d="M0 900 Q400 850 800 890 T1600 880 V1000 H0Z" fill="#fff"/>` +
-    // snowman
-    `<g transform="translate(1100 870)"><circle r="56" fill="#fff" stroke="#d6e4f5" stroke-width="3"/><circle cy="-80" r="40" fill="#fff" stroke="#d6e4f5" stroke-width="3"/>` +
-    `<circle cx="-13" cy="-88" r="4" fill="#2b2d42"/><circle cx="13" cy="-88" r="4" fill="#2b2d42"/><path d="M0 -78 L30 -72 L0 -70Z" fill="#ff8c42"/>` +
-    `<rect x="-34" y="-128" width="68" height="10" rx="3" fill="#2b2d42"/><rect x="-22" y="-160" width="44" height="34" rx="4" fill="#2b2d42"/>` +
-    `<path d="M-38 -48 Q0 -34 38 -48 L42 -36 Q0 -22 -42 -36Z" fill="#d9463e"/><path d="M26 -40 L36 0 L22 0Z" fill="#d9463e"/></g>` +
-    snow(13, 180),
+  `<linearGradient id="w-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d9e8"/><stop offset=".7" stop-color="#eef2f6"/><stop offset="1" stop-color="#f7f4ef"/></linearGradient>`,
+  `<rect width="${W}" height="${H}" fill="url(#w-sky)"/>` +
+    `<circle cx="1230" cy="360" r="150" fill="#fff" opacity=".35"/><circle cx="1230" cy="360" r="74" fill="#fffaf2"/>` +
+    ridge(41, 640, 300, 380, true, '#b4c7da') +
+    ridge(43, 720, 240, 330, true, '#97afc7') +
+    ridge(47, 820, 160, 420, false, '#d9e3ec') +
+    forest(14, 0, 420, 835, 50, 90, '#6f8aa6', 20) + forest(16, 1180, W, 830, 50, 95, '#6f8aa6', 20) +
+    ridge(53, 925, 70, 520, false, '#f4f6f9') +
+    forest(18, -10, 210, 940, 150, 230, '#4f6a86', 38) + forest(21, 1400, W + 30, 945, 140, 240, '#4f6a86', 40),
+  0.22,
 );
 
-// ---------------------------------------------------------------- christmas
+// ─────────────────────────────────────────────── Christmas: baubles hanging from the top, deep pine
 
-function ornament(x: number, y: number, c: string, r = 13) {
-  return `<circle cx="${r1(x)}" cy="${r1(y)}" r="${r}" fill="${c}"/><circle cx="${r1(x - r / 3)}" cy="${r1(y - r / 3)}" r="${r / 3.2}" fill="#ffffff88"/>`;
-}
-function gift(x: number, y: number, w: number, h: number, c: string, ribbon: string) {
-  return `<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h}" width="${w}" height="${h}" rx="6" fill="${c}"/><rect x="${-w / 2 - 6}" y="${-h - 6}" width="${w + 12}" height="24" rx="6" fill="${c}" stroke="#0002" stroke-width="2"/>` +
-    `<rect x="-9" y="${-h - 6}" width="18" height="${h + 6}" fill="${ribbon}"/><path d="M0 ${-h - 6} C-40 ${-h - 50} -50 ${-h - 10} 0 ${-h - 6} C50 ${-h - 10} 40 ${-h - 50} 0 ${-h - 6}Z" fill="${ribbon}"/></g>`;
-}
-function xmasTree(x: number, base: number, s: number) {
-  let t = `<g transform="translate(${x} ${base}) scale(${s})"><rect x="-22" y="-60" width="44" height="60" fill="#6b4a32"/>`;
-  t += `<polygon points="-190,-60 0,-260 190,-60" fill="#1f7a4d"/><polygon points="-150,-200 0,-380 150,-200" fill="#23895a"/><polygon points="-110,-330 0,-480 110,-330" fill="#2a9a66"/>`;
-  t += `<path d="M-160 -100 Q0 -50 150 -130" stroke="#f2c14e" stroke-width="7" fill="none"/><path d="M-120 -240 Q0 -190 120 -260" stroke="#f2c14e" stroke-width="7" fill="none"/><path d="M-80 -360 Q0 -330 80 -380" stroke="#f2c14e" stroke-width="6" fill="none"/>`;
-  const balls: [number, number, string][] = [[-120, -90, '#d9463e'], [-40, -80, '#3f6fd1'], [60, -105, '#f2c14e'], [130, -80, '#d9463e'], [-90, -230, '#f2c14e'], [10, -220, '#d9463e'], [90, -240, '#3f6fd1'], [-50, -350, '#3f6fd1'], [40, -360, '#d9463e'], [-10, -420, '#f2c14e']];
-  for (const [bx, by, c] of balls) t += ornament(bx, by, c, 15);
-  t += `<path d="M0 -540 L14 -505 L52 -505 L22 -482 L33 -446 L0 -468 L-33 -446 L-22 -482 L-52 -505 L-14 -505Z" fill="#ffd24d" stroke="#e9a91f" stroke-width="3"/></g>`;
-  return t;
+function bauble(x: number, len: number, r: number, color: string, shade: string, gold: string) {
+  return `<line x1="${x}" y1="0" x2="${x}" y2="${len}" stroke="${gold}" stroke-opacity=".7" stroke-width="1.5"/>` +
+    `<rect x="${n1(x - r * 0.22)}" y="${len}" width="${n1(r * 0.44)}" height="${n1(r * 0.3)}" rx="2" fill="${gold}"/>` +
+    `<circle cx="${x}" cy="${n1(len + r * 0.3 + r)}" r="${r}" fill="${color}"/>` +
+    `<circle cx="${x}" cy="${n1(len + r * 0.3 + r)}" r="${r}" fill="url(#x-shade-${shade})"/>` +
+    `<ellipse cx="${n1(x - r * 0.38)}" cy="${n1(len + r * 0.3 + r * 0.6)}" rx="${n1(r * 0.18)}" ry="${n1(r * 0.28)}" fill="#fff" opacity=".35" transform="rotate(30 ${n1(x - r * 0.38)} ${n1(len + r * 0.3 + r * 0.6)})"/>`;
 }
 
 const christmas = svg(
-  `<linearGradient id="xs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2f5e"/><stop offset="1" stop-color="#3b4f8c"/></linearGradient>`,
-  `<rect width="${W}" height="${H}" fill="url(#xs)"/>` + stars(23, 70, '#fff', 1.6, { x: 0, y: 0, w: W, h: 500 }) +
-    `<circle cx="1180" cy="150" r="54" fill="#fff6d6"/>` +
-    `<path d="M0 780 Q400 700 800 760 T1600 740 V1000 H0Z" fill="#eef4ff"/>` +
-    // house with lit windows on the right
-    `<g transform="translate(1370 800)"><rect x="-150" y="-190" width="300" height="190" fill="#b8434e"/><polygon points="-180,-180 0,-320 180,-180" fill="#4a3426"/>` +
-    `<path d="M-185 -178 L0 -322 L185 -178" fill="none" stroke="#fff" stroke-width="14" stroke-linejoin="round"/>` +
-    `<rect x="-110" y="-140" width="60" height="60" fill="#ffd166"/><rect x="50" y="-140" width="60" height="60" fill="#ffd166"/><rect x="-28" y="-100" width="56" height="100" fill="#5a3820"/>` +
-    `<circle cx="0" cy="-130" r="26" fill="none" stroke="#2a9a66" stroke-width="10"/><circle cx="0" cy="-106" r="6" fill="#d9463e"/></g>` +
-    xmasTree(270, 840, 1.05) +
-    gift(130, 880, 90, 70, '#d9463e', '#f2c14e') + gift(420, 890, 110, 80, '#3f6fd1', '#fff') + gift(330, 905, 70, 55, '#f2c14e', '#d9463e') +
-    gift(1170, 890, 90, 70, '#2a9a66', '#d9463e') +
-    `<path d="M0 930 Q400 880 800 920 T1600 910 V1000 H0Z" fill="#fff"/>` +
-    // garland with lights along the top
-    `<path d="M-20 30 Q200 140 400 40 T800 40 T1200 40 T1620 30" fill="none" stroke="#1f7a4d" stroke-width="22" stroke-linecap="round"/>` +
-    Array.from({ length: 16 }, (_, i) => { const x = 50 + i * 100; const y = 35 + 52 * Math.abs(Math.sin((x / 400) * Math.PI)); return ornament(x, y + 18, ['#d9463e', '#f2c14e', '#3f6fd1', '#ff8ab0'][i % 4], 11); }).join('') +
-    snow(29, 140),
+  `<radialGradient id="x-bg" cx=".5" cy=".4" r=".85"><stop offset="0" stop-color="#1d4a3a"/><stop offset="1" stop-color="#0c241c"/></radialGradient>` +
+    `<radialGradient id="x-shade-a" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>`,
+  `<rect width="${W}" height="${H}" fill="url(#x-bg)"/>` +
+    starfield(29, 70, { x: 0, y: 0, w: W, h: H }, '#e8c77e') +
+    bauble(90, 180, 46, '#b3262f', 'a', '#d9b56c') + bauble(205, 90, 30, '#d9b56c', 'a', '#d9b56c') + bauble(300, 260, 38, '#efe6d2', 'a', '#d9b56c') +
+    bauble(395, 130, 24, '#b3262f', 'a', '#d9b56c') +
+    bauble(1200, 150, 28, '#efe6d2', 'a', '#d9b56c') + bauble(1300, 240, 44, '#b3262f', 'a', '#d9b56c') + bauble(1420, 110, 34, '#d9b56c', 'a', '#d9b56c') +
+    bauble(1520, 300, 40, '#b3262f', 'a', '#d9b56c') +
+    // a single minimal tree in the lower left
+    `<g transform="translate(230 960)"><path d="M0 -380 L120 -150 H70 L150 0 H-150 L-70 -150 H-120Z" fill="#2a6b50"/>` +
+    `<path d="M0 -380 L120 -150 H70 L150 0 H0Z" fill="#000" opacity=".14"/>` +
+    [[-30, -300], [25, -250], [-55, -200], [40, -120], [-15, -160], [-90, -60], [10, -80], [85, -40], [-40, -30], [55, -190]].map(([lx, ly]) => `<circle cx="${lx}" cy="${ly}" r="9" fill="#e8c77e" opacity=".18"/><circle cx="${lx}" cy="${ly}" r="3.2" fill="#f3d58f"/>`).join('') +
+    `<path d="M0 -426 l9 22 h23 l-18 14 l7 22 l-21 -13 l-21 13 l7 -22 l-18 -14 h23Z" fill="#e8c77e"/></g>` +
+    `<path d="M0 ${H} V962 H${W} V${H}Z" fill="#0a1d17"/>`,
+  0.3,
 );
 
-// ---------------------------------------------------------------- summer mountains
-
-function flower(x: number, y: number, c: string) {
-  return `<line x1="${x}" y1="${y}" x2="${x}" y2="${y + 26}" stroke="#3d8a52" stroke-width="3"/>` +
-    [0, 72, 144, 216, 288].map((a) => `<circle cx="${r1(x + 8 * Math.cos((a * Math.PI) / 180))}" cy="${r1(y + 8 * Math.sin((a * Math.PI) / 180))}" r="7" fill="${c}"/>`).join('') +
-    `<circle cx="${x}" cy="${y}" r="5" fill="#ffd166"/>`;
-}
+// ─────────────────────────────────────────────── Summer peaks: a Swiss travel poster
 
 const summer = svg(
-  `<linearGradient id="ss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc6f2"/><stop offset="1" stop-color="#d9f1ff"/></linearGradient>` +
-    `<linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5bb8d9"/><stop offset="1" stop-color="#3a8fbf"/></linearGradient>`,
-  `<rect width="${W}" height="${H}" fill="url(#ss)"/>` +
-    `<circle cx="1300" cy="170" r="110" fill="#ffe27a" opacity=".35"/><circle cx="1300" cy="170" r="72" fill="#ffd84d"/>` +
-    `<g fill="#fff" opacity=".95"><ellipse cx="300" cy="160" rx="110" ry="34"/><ellipse cx="360" cy="135" rx="70" ry="40"/><ellipse cx="900" cy="110" rx="90" ry="26"/><ellipse cx="950" cy="92" rx="55" ry="32"/></g>` +
-    `<path d="M0 600 L240 300 L380 440 L560 240 L800 560 L1000 330 L1180 500 L1380 280 L1600 560 V1000 H0Z" fill="#7d93b8"/>` +
-    `<path d="M240 300 L280 350 L252 342 L226 360 L205 345Z M560 240 L610 306 L578 294 L548 316 L520 298Z M1380 280 L1428 344 L1396 330 L1366 352 L1340 334Z" fill="#fff"/>` +
-    `<path d="M0 700 Q260 560 520 650 T1060 620 T1600 640 V1000 H0Z" fill="#6cbf6a"/>` +
-    `<path d="M0 780 Q300 700 640 760 T1260 740 T1600 760 V1000 H0Z" fill="#58a958"/>` +
-    `<ellipse cx="800" cy="860" rx="420" ry="70" fill="url(#lake)"/><path d="M560 850 H700 M860 870 H1000 M700 885 H820" stroke="#ffffff88" stroke-width="5" stroke-linecap="round"/>` +
-    pine(100, 860, 1.3, '#2f7a45') + pine(230, 830, 1, '#3a8a50') + pine(340, 880, 0.8, '#2f7a45') +
-    pine(1300, 850, 1.1, '#2f7a45') + pine(1450, 880, 1.4, '#3a8a50') + pine(1560, 840, 0.9, '#2f7a45') +
-    `<path d="M0 930 Q400 890 800 920 T1600 915 V1000 H0Z" fill="#4c9a4f"/>` +
-    flower(470, 920, '#ff7aa8') + flower(530, 945, '#fff') + flower(1100, 930, '#ffd166') + flower(1160, 950, '#ff7aa8') + flower(1220, 925, '#b48cff') + flower(420, 960, '#ffd166') +
-    `<path d="M640 230 q12 -12 24 0 q12 -12 24 0" stroke="#2b2d42" stroke-width="3" fill="none"/><path d="M720 270 q9 -9 18 0 q9 -9 18 0" stroke="#2b2d42" stroke-width="3" fill="none"/>`,
+  `<linearGradient id="u-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9d7e2"/><stop offset=".65" stop-color="#e6efe0"/><stop offset="1" stop-color="#f8ecd2"/></linearGradient>` +
+    `<linearGradient id="u-lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dbcc0"/><stop offset="1" stop-color="#4f9aa3"/></linearGradient>`,
+  `<rect width="${W}" height="${H}" fill="url(#u-sky)"/>` +
+    `<circle cx="1250" cy="250" r="96" fill="#f8d98a"/>` +
+    ridge(61, 600, 340, 360, true, '#9ec3c9') +
+    ridge(67, 700, 230, 300, true, '#77a9a6') +
+    ridge(71, 790, 120, 460, false, '#5a9383') +
+    forest(24, 0, 460, 800, 40, 80, '#3f7765', 18) + forest(26, 1120, W, 800, 40, 80, '#3f7765', 18) +
+    `<rect y="840" width="${W}" height="70" fill="url(#u-lake)"/>` +
+    `<path d="M120 862 H300 M520 880 H640 M980 868 H1140 M1300 888 H1420" stroke="#e8f4f2" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>` +
+    ridge(77, 925, 40, 520, false, '#2f6553') +
+    forest(31, -10, 260, 935, 140, 230, '#24503f', 34) + forest(33, 1380, W + 30, 935, 140, 240, '#24503f', 36),
+  0.22,
 );
 
 export interface Scene { id: string; name: string; css: string }
 
 export const SCENES: Scene[] = [
-  { id: 'medieval', name: 'Medieval', css: css(medieval, '#d9b48a') },
-  { id: 'poker', name: 'Poker table', css: css(poker, '#1c7449') },
-  { id: 'royal', name: 'Royal red', css: css(royal, '#8e0f27') },
-  { id: 'space', name: 'Space', css: css(space, '#1a1446') },
-  { id: 'cabin', name: 'Cozy cabin', css: css(cabin, '#9a6440') },
-  { id: 'winter', name: 'Winter', css: css(winter, '#dbeaf8') },
-  { id: 'christmas', name: 'Christmas', css: css(christmas, '#2a3c72') },
-  { id: 'summer', name: 'Summer peaks', css: css(summer, '#9fd6f5') },
+  { id: 'medieval', name: 'Medieval', css: css(medieval, '#5a4a6e') },
+  { id: 'poker', name: 'Poker table', css: css(poker, '#174d38') },
+  { id: 'royal', name: 'Royal red', css: css(royal, '#5f0f1e') },
+  { id: 'space', name: 'Space', css: css(space, '#0b0d26') },
+  { id: 'cabin', name: 'Cozy cabin', css: css(cabin, '#3d3a63') },
+  { id: 'winter', name: 'Winter', css: css(winter, '#dfe7ef') },
+  { id: 'christmas', name: 'Christmas', css: css(christmas, '#163b2e') },
+  { id: 'summer', name: 'Summer peaks', css: css(summer, '#cfe5e2') },
 ];
