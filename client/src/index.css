@@ -305,11 +305,18 @@ html.has-bg .default-deco {
 }
 @media (min-width: 640px) {
   .page-bg-veil {
-    background: rgb(255 243 220 / 0.8);
+    background: rgb(255 243 220 / 0.9);
     left: 50%;
     right: auto;
     width: min(calc(100% - 48px), 700px);
     transform: translateX(-50%);
     box-shadow: 0 0 60px rgb(0 0 0 / 0.18);
+  }
+}
+
+/* Wide screens (Premium, Leaderboard, duels) are up to 768px: the column must cover them with room. */
+@media (min-width: 1024px) {
+  .page-bg-veil {
+    width: min(calc(100% - 48px), 840px);
   }
 }
