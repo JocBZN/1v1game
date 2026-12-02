@@ -48,10 +48,12 @@ const DEFS: [string, string, IconTier][] = [
   ['wand', 'Magic wand', 'epic'], ['telescope', 'Telescope', 'epic'],
   // legendary (2)
   ['rainbow', 'Rainbow', 'legendary'], ['orbit', 'Orbit', 'legendary'],
-  // premium characters (12): unlocked by Premium, drawn by client/src/components/Characters.tsx
+  // premium characters (20): unlocked by Premium, drawn by client/src/components/Characters.tsx
   ['char-fox', 'Fox', 'premium'], ['char-cat', 'Cat', 'premium'], ['char-robot', 'Robot', 'premium'], ['char-ninja', 'Ninja', 'premium'],
   ['char-astro', 'Astronaut', 'premium'], ['char-owl', 'Owl', 'premium'], ['char-dino', 'Dino', 'premium'], ['char-alien', 'Alien', 'premium'],
   ['char-bear', 'Bear', 'premium'], ['char-bunny', 'Bunny', 'premium'], ['char-ghost', 'Ghost', 'premium'], ['char-dragon', 'Dragon', 'premium'],
+  ['char-genius', 'Genius', 'premium'], ['char-drunk', 'Drunkard', 'premium'], ['char-witch', 'Witch', 'premium'], ['char-boss', 'Boss lady', 'premium'],
+  ['char-scientist', 'Scientist', 'premium'], ['char-fighter', 'Fighter', 'premium'], ['char-worker', 'Worker', 'premium'], ['char-gymbro', 'Gym bro', 'premium'],
 ];
 
 export const PROFILE_ICONS: ProfileIcon[] = DEFS.map(([id, name, tier]) => ({

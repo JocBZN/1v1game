@@ -13,7 +13,7 @@ const FRAMES = ['gold', 'ocean', 'flame', 'sparkle'];
 
 const PERKS = [
   { icon: InfinityIcon, title: 'Unlimited duels', text: 'Play ranked 1v1 as much as you want. Free accounts get 5 a day.' },
-  { icon: UserRound, title: '12 characters', text: 'Fox, Robot, Ninja, Astronaut, Dragon and more, only for Premium.' },
+  { icon: UserRound, title: '20 characters', text: 'Fox, Robot, Ninja, Genius, Witch, Gym bro and more, only for Premium.' },
   { icon: Sparkles, title: '8 animated borders', text: 'Gold, Ocean spin, Flame, Sparkles… around your avatar in every duel.' },
   { icon: Crown, title: 'PRO name', text: 'A coloured name and a PRO badge your opponents and the leaderboard see.' },
   { icon: PartyPopper, title: 'Victory effects', text: 'A bigger celebration every time you win.' },
