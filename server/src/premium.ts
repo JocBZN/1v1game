@@ -40,3 +40,28 @@ export const FRAMES: Frame[] = [
 ];
 const FRAME_BY_ID = new Map(FRAMES.map((f) => [f.id, f]));
 export const getFrame = (id: unknown): Frame | undefined => (typeof id === 'string' ? FRAME_BY_ID.get(id) : undefined);
+
+export interface Background {
+  id: string;
+  name: string;
+  /** true = needs Premium */
+  premium: boolean;
+  /** CSS `background` for the page behind the game (light, so all text stays readable) */
+  css: string;
+}
+
+/** Page backgrounds; 'default' is the normal cream page. Drawn by the client (App.tsx paints the body). */
+export const BACKGROUNDS: Background[] = [
+  { id: 'default', name: 'Classic', premium: false, css: '#ffeecc' },
+  { id: 'peach', name: 'Peach', premium: true, css: 'linear-gradient(160deg, #ffe1cf 0%, #ffc9b8 100%)' },
+  { id: 'mint', name: 'Mint', premium: true, css: 'linear-gradient(160deg, #e3f7ec 0%, #bfe9d6 100%)' },
+  { id: 'sky', name: 'Sky', premium: true, css: 'linear-gradient(180deg, #dff1ff 0%, #bcdcf5 100%)' },
+  { id: 'lavender', name: 'Lavender', premium: true, css: 'linear-gradient(160deg, #efe6ff 0%, #d9c9f7 100%)' },
+  { id: 'sunset', name: 'Sunset', premium: true, css: 'linear-gradient(170deg, #ffe7b3 0%, #ffc4a8 55%, #f7b2c4 100%)' },
+  { id: 'aurora', name: 'Aurora', premium: true, css: 'linear-gradient(135deg, #d4f5ef 0%, #e2e0ff 50%, #ffe0ec 100%)' },
+  { id: 'lagoon', name: 'Lagoon', premium: true, css: 'linear-gradient(160deg, #d2f0ef 0%, #a9e2e4 100%)' },
+  { id: 'dots', name: 'Confetti', premium: true, css: 'radial-gradient(circle at 10px 10px, #ff697333 3px, transparent 3.5px) 0 0 / 34px 34px, radial-gradient(circle at 27px 27px, #00b9be33 3px, transparent 3.5px) 0 0 / 34px 34px, #fff3dc' },
+  { id: 'grid', name: 'Grid paper', premium: true, css: 'linear-gradient(#46425e12 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, #46425e12 1px, transparent 1px) 0 0 / 28px 28px, #fff7e8' },
+];
+const BG_BY_ID = new Map(BACKGROUNDS.map((b) => [b.id, b]));
+export const getBackground = (id: unknown): Background | undefined => (typeof id === 'string' ? BG_BY_ID.get(id) : undefined);

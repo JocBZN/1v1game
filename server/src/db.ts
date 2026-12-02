@@ -123,6 +123,8 @@ addColumn('users', 'coins', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'premium', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('users', 'premium_at', 'INTEGER');
 addColumn('users', 'avatar_frame', 'TEXT');
+// Page background chosen by a Premium player (see BACKGROUNDS in premium.ts); null = the normal one.
+addColumn('users', 'app_bg', 'TEXT');
 // Last time the app was open (for "visitors today" in /admin, not only players).
 addColumn('users', 'last_seen', 'INTEGER');
 db.exec(`
@@ -170,6 +172,7 @@ export interface User {
   premium?: number;
   premium_at?: number | null;
   avatar_frame?: string | null;
+  app_bg?: string | null;
 }
 
 const stmtInsertUser = db.prepare('INSERT INTO users (nickname, token, created_at, is_guest, pass_hash) VALUES (?, ?, ?, ?, ?)');
@@ -248,6 +251,8 @@ export function setPassword(userId: number, passHash: string, token: string) {
 
 const stmtSetPremium = db.prepare('UPDATE users SET premium = ?, premium_at = ? WHERE id = ?');
 const stmtSetFrame = db.prepare('UPDATE users SET avatar_frame = ? WHERE id = ?');
+const stmtSetBg = db.prepare('UPDATE users SET app_bg = ? WHERE id = ?');
+export const setAppBackground = (userId: number, bg: string | null) => void stmtSetBg.run(bg, userId);
 const stmtPurchase = db.prepare(`
   INSERT INTO purchases (order_id, user_id, provider, status, total_cents, currency, email, created_at)
   VALUES (@order_id, @user_id, @provider, @status, @total_cents, @currency, @email, @created_at)

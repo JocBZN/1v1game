@@ -59,6 +59,7 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
           onClose={() => setPicking(false)}
           onChange={(avatar) => onMeChange({ ...me, user: { ...me.user, avatar } })}
           onFrame={(frame) => onMeChange({ ...me, user: { ...me.user, frame } })}
+          onBackground={(m) => onMeChange(m)}
         />
       )}
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check, CircleDollarSign as Coin, Crown, KeyRound, Lock, Pencil, X } from 'lucide-react';
-import { FRAMES } from '../../../server/src/premium';
+import { BACKGROUNDS, FRAMES } from '../../../server/src/premium';
 import { api, ApiError, setToken, type IconState, type Me } from '../lib/api';
 import { IconAvatar, PROFILE_ICONS, TIER_COLORS, TIER_LABEL, TIER_PRICE, getProfileIcon, type IconTier } from '../lib/icons';
 import { updateSocketToken } from '../lib/socket';
@@ -34,7 +34,8 @@ function Coins({ n, className = '' }: { n: number; className?: string }) {
 }
 
 /** Pick a profile icon: free ones and bought ones can be used, the rest cost coins. */
-export function IconPicker({ me, onChange, onFrame, onClose }: { me: Me; onChange: (icon: string | null) => void; onFrame?: (frame: string | null) => void; onClose: () => void }) {
+export function IconPicker({ me, onChange, onFrame, onBackground, onClose }: { me: Me; onChange: (icon: string | null) => void; onFrame?: (frame: string | null) => void; onBackground?: (me: Me) => void; onClose: () => void }) {
+  const [tab, setTab] = useState<'icon' | 'bg'>('icon');
   const [state, setState] = useState<IconState | null>(null);
   const [chosen, setChosen] = useState<string | null>(me.user.avatar ?? null);
   const [busy, setBusy] = useState(false);
@@ -73,11 +74,29 @@ export function IconPicker({ me, onChange, onFrame, onClose }: { me: Me; onChang
         aria-label="Choose a profile icon"
       >
         <header className="flex items-center gap-3 border-b border-line px-5 py-4">
-          <h2 className="flex-1 font-display text-xl font-bold">Profile icon</h2>
+          {/* two tabs: the profile icon, and the page background (Premium) */}
+          <div className="flex flex-1 gap-1 rounded-full bg-sunken p-1" role="tablist">
+            {([['icon', 'Profile icon'], ['bg', 'Background']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={`flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-sm font-bold transition ${tab === id ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+              >
+                {id === 'bg' && <Crown size={13} />} {label}
+              </button>
+            ))}
+          </div>
           {state && <Coins n={state.coins} className="rounded-full bg-orange-soft px-3 py-1 text-sm text-orange-strong" />}
           <button type="button" onClick={onClose} className="btn btn-ghost h-9 w-9 p-0" aria-label="Close"><X size={18} /></button>
         </header>
 
+        {tab === 'bg' ? (
+          <BackgroundPicker me={me} onBackground={onBackground} />
+        ) : (
+        <>
         <div className="flex-1 overflow-y-auto px-5 pb-4">
           {!state && !error && <p className="py-10 text-center text-sm text-muted">Loading…</p>}
           {state && TIERS.map((tier) => (
@@ -172,6 +191,8 @@ export function IconPicker({ me, onChange, onFrame, onClose }: { me: Me; onChang
             </button>
           )}
         </footer>
+        </>
+        )}
       </div>
     </div>
   );
@@ -306,5 +327,72 @@ function FramePicker({ me, onFrame }: { me: Me; onFrame?: (frame: string | null)
       </div>
       {error && <p className="mt-2 text-sm font-medium text-red">{error}</p>}
     </section>
+  );
+}
+
+/** Premium: the page background behind the whole site. Free players see them locked. */
+function BackgroundPicker({ me, onBackground }: { me: Me; onBackground?: (me: Me) => void }) {
+  const [current, setCurrent] = useState<string>(me.user.bg ?? 'default');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const premium = !!me.user.premium;
+  const choose = async (id: string, locked: boolean) => {
+    if (locked) {
+      location.hash = '/premium';
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const m = await api.setBackground(id);
+      setCurrent(m.user.bg ?? 'default');
+      onBackground?.(m);
+    } catch {
+      setError('Couldn’t change the background.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex-1 overflow-y-auto px-5 pb-6">
+      <p className="mt-4 text-sm text-muted">
+        {premium ? 'Pick the background behind the whole game.' : 'Backgrounds come with Premium.'}
+      </p>
+      <div className="mt-3 grid grid-cols-3 gap-3">
+        {BACKGROUNDS.map((b) => {
+          const locked = b.premium && !premium;
+          const sel = current === b.id;
+          return (
+            <button
+              key={b.id}
+              type="button"
+              disabled={busy}
+              onClick={() => void choose(b.id, locked)}
+              className={`relative flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition ${sel ? 'bg-surface ring-2 ring-teal' : 'hover:bg-surface'}`}
+              title={b.name}
+            >
+              <span className="block aspect-[4/3] w-full rounded-xl border border-line" style={{ background: b.css }} />
+              <span className="max-w-full truncate text-xs font-semibold">{b.name}</span>
+              {locked && (
+                <span className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-surface text-muted shadow-sm">
+                  <Lock size={11} strokeWidth={2.6} />
+                </span>
+              )}
+              {sel && (
+                <span className="absolute left-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-teal text-cream shadow-sm">
+                  <Check size={12} strokeWidth={3} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {!premium && (
+        <button type="button" onClick={() => { location.hash = '/premium'; }} className="btn mt-5 w-full bg-red py-3 text-white">
+          <Crown size={15} /> Get Premium
+        </button>
+      )}
+      {error && <p className="mt-2 text-sm font-medium text-red">{error}</p>}
+    </div>
   );
 }

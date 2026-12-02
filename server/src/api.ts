@@ -1,8 +1,8 @@
 import { capture } from './analytics';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { authenticate, changePassword, createGuest, login, register } from './auth';
-import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame } from './db';
-import { FREE_DAILY_DUELS, PREMIUM_PRICE, getFrame, nextUtcMidnight, utcDay } from './premium';
+import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground } from './db';
+import { FREE_DAILY_DUELS, PREMIUM_PRICE, getBackground, getFrame, nextUtcMidnight, utcDay } from './premium';
 import { checkoutEnabled, checkoutUrl } from './payments';
 import { PROFILE_ICONS, getProfileIcon } from './icons';
 import { RATING_TRACKS, isRatingTrack, type RatingTrack } from './domains';
@@ -40,6 +40,8 @@ function me(user: User) {
     user: {
       id: user.id, nickname: user.nickname, guest: !!user.is_guest, avatar: user.avatar_icon ?? null,
       premium: !!user.premium, frame: user.avatar_frame ?? null,
+      // the page background only applies while Premium lasts
+      bg: user.premium ? user.app_bg ?? null : null,
     },
     ratings,
     league: leagueFor(ratings.general.rating),
@@ -195,6 +197,15 @@ export function createApi() {
     if (!frame) return res.status(404).json({ error: 'not_found' });
     if (frame.premium && !req.user!.premium) return res.status(402).json({ error: 'premium_required' });
     setAvatarFrame(req.user!.id, frame.id === 'none' ? null : frame.id);
+    res.json(me(getUserById(req.user!.id)!));
+  });
+
+  // ---- page background (Premium) ----
+  api.post('/background/:id', rateLimit(60, 10 * 60_000), requireAuth, (req: AuthedRequest, res) => {
+    const bg = getBackground(req.params.id);
+    if (!bg) return res.status(404).json({ error: 'not_found' });
+    if (bg.premium && !req.user!.premium) return res.status(402).json({ error: 'premium_required' });
+    setAppBackground(req.user!.id, bg.id === 'default' ? null : bg.id);
     res.json(me(getUserById(req.user!.id)!));
   });
 

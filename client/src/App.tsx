@@ -25,6 +25,7 @@ import { BanSheet } from './components/BanSheet';
 import { ConsentBanner } from './components/ConsentBanner';
 import { pageview, track, identifyUser, resetUser } from './lib/analytics';
 import { play } from './lib/sound';
+import { getBackground } from '../../server/src/premium';
 
 export type Route = 'home' | 'leaderboard' | 'profile' | 'signup' | 'login' | 'friend' | 'games' | 'premium' | 'daily';
 
@@ -313,6 +314,14 @@ export default function App() {
   const refreshMe = useCallback(() => {
     api.me().then(setMe).catch(() => {});
   }, []);
+
+  // Premium page background (chosen under Profile → Background), painted behind the whole site.
+  const bgId = me?.user.premium ? me.user.bg ?? null : null;
+  useEffect(() => {
+    const bg = getBackground(bgId);
+    document.body.style.background = bg && bg.id !== 'default' ? bg.css : '#ffeecc';
+    document.body.style.backgroundAttachment = 'fixed';
+  }, [bgId]);
 
   // Analytics: browser events belong to the same person as the server's game events.
   useEffect(() => {

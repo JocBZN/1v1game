@@ -16,7 +16,7 @@ export interface League {
 }
 
 export interface Me {
-  user: { id: number; nickname: string; guest: boolean; avatar?: string | null; premium?: boolean; frame?: string | null };
+  user: { id: number; nickname: string; guest: boolean; avatar?: string | null; premium?: boolean; frame?: string | null; /** Premium page background id (null = normal) */ bg?: string | null };
   ratings: Record<RatingTrack, TrackStats>;
   league: League;
   /** Ranked duels today; limit null = Premium (unlimited). */
@@ -108,6 +108,7 @@ export const api = {
   config: () => request<PublicConfig>('/config'),
   checkout: () => request<{ url: string }>('/premium/checkout'),
   setFrame: (id: string) => request<Me>(`/frame/${encodeURIComponent(id)}`, { method: 'POST', body: '{}' }),
+  setBackground: (id: string) => request<Me>(`/background/${encodeURIComponent(id)}`, { method: 'POST', body: '{}' }),
   changePassword: (current: string, next: string) =>
     request<Me & { token: string }>('/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
 };

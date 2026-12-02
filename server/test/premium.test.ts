@@ -90,6 +90,22 @@ describe('premium', () => {
     expect(me.user).toMatchObject({ avatar: 'char-fox', frame: 'gold', premium: true });
   });
 
+  it('page backgrounds need Premium and only show for Premium players', async () => {
+    const u = account('Painter');
+    expect((await post('/background/sunset', u.token)).status).toBe(402);
+    expect((await post('/background/nope', u.token)).status).toBe(404);
+    expect((await post('/background/default', u.token)).status).toBe(200);
+    db.setPremium(u.id, true);
+    let me = await (await post('/background/sunset', u.token)).json() as any;
+    expect(me.user.bg).toBe('sunset');
+    db.setPremium(u.id, false);
+    me = await (await get('/me', u.token)).json() as any;
+    expect(me.user.bg).toBeNull(); // lapsed Premium: back to the classic page
+    db.setPremium(u.id, true);
+    me = await (await post('/background/default', u.token)).json() as any;
+    expect(me.user.bg).toBeNull();
+  });
+
   it('counts ranked duels per UTC day', async () => {
     const u = account('Counter');
     const { utcDay } = await import('../src/premium');
