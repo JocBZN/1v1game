@@ -19,7 +19,7 @@ export function FloatingShapes({ calm }: { calm?: boolean }) {
     { c: PALETTE[1], s: 150, x: '60%', y: '80%', r: 999, d: 20 },
   ];
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+    <div aria-hidden className="default-deco pointer-events-none fixed inset-0 overflow-hidden">
       {shapes.map((p, i) => (
         <motion.div
           key={i}

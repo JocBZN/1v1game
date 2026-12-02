@@ -51,6 +51,8 @@ export interface Background {
   css: string;
   /** an illustrated scene (scenes.ts): the app adds a light, see-through column behind its content */
   scene?: boolean;
+  /** inline SVG markup for an animated scene (the page draws it inline so only the moving parts repaint) */
+  svg?: string;
 }
 
 /** Page backgrounds; 'default' is the normal cream page. Drawn by the client (App.tsx paints the body). */

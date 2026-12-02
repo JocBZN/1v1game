@@ -273,6 +273,17 @@ h1, h2, .font-display {
   z-index: -1;
   pointer-events: none;
 }
+.page-bg-art,
+.page-bg-art > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+html.has-bg .default-deco {
+  display: none;
+}
 .page-bg-veil {
   position: absolute;
   inset: 0 10px;

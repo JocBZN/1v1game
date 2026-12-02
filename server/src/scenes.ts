@@ -296,9 +296,108 @@ const summer = svg(
   0.22,
 );
 
-export interface Scene { id: string; name: string; css: string }
+// ─────────────────────────────────────────────── animated scenes (drawn inline, so only the moving parts repaint)
+
+/** Plain SVG (no grain filter: it would be redrawn every frame) with its own looping CSS animations. */
+function animatedSvg(defs: string, style: string, body: string): string {
+  const calm = '@media (prefers-reduced-motion: reduce){*{animation:none!important}}';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs><style>${style}${calm}</style>${body}</svg>`;
+}
+
+/** Stars that twinkle, each on its own rhythm. */
+function twinkles(seed: number, n: number, area: { x: number; y: number; w: number; h: number }, color: string) {
+  const rnd = rng(seed);
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const x = n1(area.x + rnd() * area.w), y = n1(area.y + rnd() * area.h), r = n1(0.9 + rnd() * 1.4);
+    const dur = n1(2.4 + rnd() * 3.6), delay = n1(-rnd() * 6);
+    out += `<g class="tw" style="animation-duration:${dur}s;animation-delay:${delay}s;transform-origin:${x}px ${y}px">` +
+      `<circle cx="${x}" cy="${y}" r="${n1(r * 3.5)}" fill="${color}" opacity=".12"/><circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>` +
+      (r > 1.9 ? `<path d="M${x - r * 5} ${y} H${x + r * 5} M${x} ${y - r * 5} V${y + r * 5}" stroke="${color}" stroke-opacity=".35" stroke-width=".8"/>` : '') +
+      `</g>`;
+  }
+  return out;
+}
+
+// Desert at night: dunes under a Milky Way, twinkling stars, a comet every 10 seconds.
+const desertNight = animatedSvg(
+  `<linearGradient id="dn-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0e26"/><stop offset=".55" stop-color="#1d1d45"/><stop offset=".85" stop-color="#4a3659"/><stop offset="1" stop-color="#7a5265"/></linearGradient>` +
+    `<radialGradient id="dn-way"><stop offset="0" stop-color="#b9b3ff" stop-opacity=".16"/><stop offset=".6" stop-color="#9c8fe0" stop-opacity=".07"/><stop offset="1" stop-color="#9c8fe0" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="dn-glow"><stop offset="0" stop-color="#f4e9d0" stop-opacity=".16"/><stop offset="1" stop-color="#f4e9d0" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="dn-core"><stop offset="0" stop-color="#fff0e0" stop-opacity=".14"/><stop offset="1" stop-color="#fff0e0" stop-opacity="0"/></radialGradient>` +
+    `<linearGradient id="dn-d1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6e4e5e"/><stop offset="1" stop-color="#4a3450"/></linearGradient>` +
+    `<linearGradient id="dn-d2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4b3347"/><stop offset="1" stop-color="#2f2138"/></linearGradient>` +
+    `<linearGradient id="dn-d3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c1f2e"/><stop offset="1" stop-color="#1a1220"/></linearGradient>` +
+    `<linearGradient id="dn-tail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>`,
+  `.tw{animation:tw ease-in-out infinite}@keyframes tw{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.15;transform:scale(.6)}}` +
+    `.comet{opacity:0;animation:comet 20s linear infinite}` +
+    `@keyframes comet{0%{opacity:0;transform:translate(0,0)}1%{opacity:1}7%{opacity:.9}9%{opacity:0;transform:translate(-480px,200px)}100%{opacity:0;transform:translate(-480px,200px)}}`,
+  `<rect width="${W}" height="${H}" fill="url(#dn-sky)"/>` +
+    `<ellipse cx="800" cy="330" rx="1050" ry="150" fill="url(#dn-way)" transform="rotate(-24 800 330)"/>` +
+    `<ellipse cx="760" cy="350" rx="700" ry="60" fill="url(#dn-core)" transform="rotate(-24 800 330)"/>` +
+    starfield(51, 380, { x: 0, y: 0, w: W, h: 760 }, '#e9e6ff') +
+    twinkles(53, 46, { x: 0, y: 0, w: W, h: 700 }, '#fff7e2') +
+    `<g class="comet"><g transform="translate(1640 70) rotate(157)"><path d="M-260 0 L0 -2.2 L0 2.2Z" fill="url(#dn-tail)"/><circle r="3.4" fill="#fff"/><circle r="10" fill="#fff" opacity=".18"/></g></g>` +
+    `<g class="comet" style="animation-delay:10s"><g transform="translate(600 50) rotate(157)"><path d="M-200 0 L0 -1.8 L0 1.8Z" fill="url(#dn-tail)"/><circle r="2.8" fill="#fff"/><circle r="8" fill="#fff" opacity=".18"/></g></g>` +
+    `<circle cx="1380" cy="210" r="150" fill="url(#dn-glow)"/><path d="M1356 160 A50 50 0 1 0 1404 222 A40 40 0 1 1 1356 160Z" fill="#f4e9d0"/>` +
+    `<path d="M0 760 C220 700 380 720 560 770 C700 808 820 760 980 730 C1160 696 1360 740 1600 700 V${H} H0Z" fill="url(#dn-d1)"/>` +
+    `<path d="M0 850 C160 800 300 790 470 830 C650 872 760 860 900 830 C1080 792 1260 800 1600 860 V${H} H0Z" fill="url(#dn-d2)"/>` +
+    `<path d="M-20 930 C200 870 420 880 620 940 C760 980 900 960 1040 920 C1220 868 1420 880 1620 930 V${H} H-20Z" fill="url(#dn-d3)"/>` +
+    // the ridge of the near dune catches the moon
+    `<path d="M-20 930 C200 870 420 880 620 940" fill="none" stroke="#c99a8a" stroke-opacity=".35" stroke-width="2"/>`,
+);
+
+// Northern lights: green and violet curtains drifting over a dark ridge, mirrored in a still lake.
+function auroraCurtains(id: string) {
+  return `<g class="a1"><path d="M-100 330 C200 230 420 380 700 290 C960 210 1200 330 1700 250 L1700 620 C1200 700 960 560 700 640 C420 720 200 580 -100 660Z" fill="url(#${id}-g1)"/></g>` +
+    `<g class="a2"><path d="M-100 420 C260 320 520 470 820 380 C1100 300 1330 420 1700 360 L1700 640 C1330 700 1100 600 820 660 C520 720 260 620 -100 680Z" fill="url(#${id}-g2)"/></g>` +
+    `<g class="a3"><path d="M-100 300 C180 230 420 300 700 250 C960 200 1220 280 1700 220 L1700 520 C1220 580 960 480 700 540 C420 600 180 500 -100 560Z" fill="url(#${id}-g3)"/></g>`;
+}
+const auroraGrad = (id: string) =>
+  `<linearGradient id="${id}-g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ff2b0" stop-opacity="0"/><stop offset=".55" stop-color="#4fe3a6" stop-opacity=".55"/><stop offset="1" stop-color="#2bb4a0" stop-opacity="0"/></linearGradient>` +
+  `<linearGradient id="${id}-g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a77bff" stop-opacity="0"/><stop offset=".5" stop-color="#8f6bff" stop-opacity=".38"/><stop offset="1" stop-color="#4fe3a6" stop-opacity="0"/></linearGradient>` +
+  `<linearGradient id="${id}-g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8ffe6" stop-opacity="0"/><stop offset=".6" stop-color="#7cf5c4" stop-opacity=".32"/><stop offset="1" stop-color="#7cf5c4" stop-opacity="0"/></linearGradient>`;
+
+/** Faint, irregular vertical rays: what makes a band of light read as an aurora curtain. */
+function rays(seed: number) {
+  const rnd = rng(seed);
+  let out = '';
+  for (let x = 0; x < 420; x += 4 + rnd() * 14) out += `<rect x="${n1(x)}" width="${n1(1 + rnd() * 5)}" height="1000" fill="#fff" fill-opacity="${n1(0.2 + rnd() * 0.3)}"/>`;
+  return out;
+}
+
+const aurora = animatedSvg(
+  `<linearGradient id="au-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#060b1c"/><stop offset=".7" stop-color="#0f1d33"/><stop offset="1" stop-color="#173040"/></linearGradient>` +
+    auroraGrad('au') +
+    `<pattern id="au-ray" width="420" height="1000" patternUnits="userSpaceOnUse"><rect width="420" height="1000" fill="#fff" fill-opacity=".72"/>${rays(71)}</pattern>` +
+    `<mask id="au-rays"><rect x="-200" width="2000" height="${H}" fill="url(#au-ray)"/></mask>` +
+    `<clipPath id="au-lake"><rect y="840" width="${W}" height="${H - 840}"/></clipPath>`,
+  `.a1{animation:a1 14s ease-in-out infinite alternate}.a2{animation:a2 19s ease-in-out infinite alternate}.a3{animation:a3 11s ease-in-out infinite alternate}` +
+    `.a1,.a2,.a3{transform-box:view-box;transform-origin:800px 640px}` +
+    `@keyframes a1{0%{transform:translateX(-60px) scaleY(.9);opacity:.75}100%{transform:translateX(80px) scaleY(1.12);opacity:1}}` +
+    `@keyframes a2{0%{transform:translateX(90px) scaleY(1.1) skewX(-4deg);opacity:.5}100%{transform:translateX(-70px) scaleY(.92) skewX(4deg);opacity:.95}}` +
+    `@keyframes a3{0%{transform:translateX(-40px) scaleY(.85);opacity:.25}100%{transform:translateX(60px) scaleY(1.15);opacity:.8}}` +
+    `.tw{animation:tw ease-in-out infinite}@keyframes tw{0%,100%{opacity:1}50%{opacity:.2}}`,
+  `<rect width="${W}" height="${H}" fill="url(#au-sky)"/>` +
+    starfield(61, 300, { x: 0, y: 0, w: W, h: 800 }, '#dfe9ff') +
+    twinkles(63, 26, { x: 0, y: 0, w: W, h: 600 }, '#ffffff') +
+    `<g mask="url(#au-rays)">${auroraCurtains('au')}</g>` +
+    ridge(67, 800, 210, 360, true, '#0d1a26') +
+    forest(41, -10, W + 20, 846, 40, 80, '#08121b', 16) +
+    `<rect y="840" width="${W}" height="${H - 840}" fill="#0b1824"/>` +
+    // the lake mirrors the sky, softer
+    `<g clip-path="url(#au-lake)" opacity=".35"><g transform="translate(0 1680) scale(1 -1)">${auroraCurtains('au')}</g></g>` +
+    `<path d="M140 880 H360 M620 905 H760 M1010 888 H1230 M1340 915 H1470" stroke="#8fe9c8" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/>`,
+);
+
+export interface Scene { id: string; name: string; css: string; /** inline SVG for animated scenes */ svg?: string }
+
+/** Inline version for the page: only used for animated scenes, so their animations stay cheap. */
+const animated = (id: string, name: string, markup: string, fallback: string): Scene => ({ id, name, css: css(markup, fallback), svg: markup });
 
 export const SCENES: Scene[] = [
+  animated('desert-night', 'Desert night', desertNight, '#1d1d45'),
+  animated('aurora', 'Northern lights', aurora, '#0f1d33'),
   { id: 'medieval', name: 'Medieval', css: css(medieval, '#5a4a6e') },
   { id: 'poker', name: 'Poker table', css: css(poker, '#174d38') },
   { id: 'royal', name: 'Royal red', css: css(royal, '#5f0f1e') },

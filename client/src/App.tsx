@@ -318,8 +318,17 @@ export default function App() {
   // Premium page background (chosen under Profile → Background), painted behind the whole site.
   const bgId = me?.user.premium ? me.user.bg ?? null : null;
   const pageBg = getBackground(bgId);
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 639px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
   useEffect(() => {
     document.documentElement.classList.toggle('has-scene', !!pageBg?.scene);
+    // the app's own faint decorations (home icons, floating shapes) belong to the classic page only
+    document.documentElement.classList.toggle('has-bg', !!pageBg && pageBg.id !== 'default');
   }, [pageBg]);
 
   // Analytics: browser events belong to the same person as the server's game events.
@@ -408,9 +417,17 @@ export default function App() {
     <>
       {pageBg && pageBg.id !== 'default' && (
         // fixed layer behind everything (body backgrounds can't stay put on phones)
-        <div aria-hidden className="page-bg" style={{ background: pageBg.css }}>
-          {pageBg.scene && <div className="page-bg-veil" />}
-        </div>
+        pageBg.svg ? (
+          // animated scenes are drawn inline, so only their moving parts repaint
+          <div aria-hidden className="page-bg">
+            <div className="page-bg-art" dangerouslySetInnerHTML={{ __html: narrow ? pageBg.svg.replace('xMidYMid slice', 'xMinYMid slice') : pageBg.svg }} />
+            <div className="page-bg-veil" />
+          </div>
+        ) : (
+          <div aria-hidden className="page-bg" style={{ background: pageBg.css }}>
+            {pageBg.scene && <div className="page-bg-veil" />}
+          </div>
+        )
       )}
       {content}
       <ConsentBanner />

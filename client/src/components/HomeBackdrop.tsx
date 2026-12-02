@@ -13,7 +13,7 @@ const SPOTS: [string, string, number, number][] = [
 
 export function HomeBackdrop() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+    <div aria-hidden className="default-deco pointer-events-none fixed inset-0 overflow-hidden">
       <div className="absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-red/15 blur-3xl" />
       <div className="absolute -bottom-48 -right-40 h-[36rem] w-[36rem] rounded-full bg-cyan/15 blur-3xl" />
       {MATCH_DOMAINS.map((d, i) => {
