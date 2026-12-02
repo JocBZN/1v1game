@@ -253,6 +253,15 @@ const stmtSetPremium = db.prepare('UPDATE users SET premium = ?, premium_at = ? 
 const stmtSetFrame = db.prepare('UPDATE users SET avatar_frame = ? WHERE id = ?');
 const stmtSetBg = db.prepare('UPDATE users SET app_bg = ? WHERE id = ?');
 export const setAppBackground = (userId: number, bg: string | null) => void stmtSetBg.run(bg, userId);
+
+// Premium given by hand (no purchase): only the account that already exists with exactly this
+// nickname (same capitals), created before the cutoff, so a new account can never pick it up.
+export const COMPED_PREMIUM = { nickname: 'Honduras', createdBefore: Date.UTC(2026, 11, 2, 21) };
+const stmtComp = db.prepare('UPDATE users SET premium = 1, premium_at = COALESCE(premium_at, ?) WHERE nickname = ? COLLATE BINARY AND is_guest = 0 AND created_at < ? AND premium = 0');
+export function grantCompedPremium() {
+  stmtComp.run(Date.now(), COMPED_PREMIUM.nickname, COMPED_PREMIUM.createdBefore);
+}
+grantCompedPremium();
 const stmtPurchase = db.prepare(`
   INSERT INTO purchases (order_id, user_id, provider, status, total_cents, currency, email, created_at)
   VALUES (@order_id, @user_id, @provider, @status, @total_cents, @currency, @email, @created_at)

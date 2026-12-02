@@ -90,6 +90,23 @@ describe('premium', () => {
     expect(me.user).toMatchObject({ avatar: 'char-fox', frame: 'gold', premium: true });
   });
 
+  it('Premium is given by hand only to the existing account named exactly Honduras', async () => {
+    const res = await fetch(`${base}/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nickname: 'Honduras', password: 'secret123' }) });
+    const fresh = (await res.json()) as any;
+    expect(fresh.user.premium).toBe(false); // a new sign-up never gets it
+    const cutoff = db.COMPED_PREMIUM.createdBefore;
+    db.COMPED_PREMIUM.createdBefore = 0; // as if this account were made after the cutoff
+    db.grantCompedPremium();
+    expect(db.getUserById(fresh.user.id)!.premium).toBe(0); // created after the cutoff
+    const old = account('Guatemala');
+    db.grantCompedPremium();
+    expect(db.getUserById(old.id)!.premium).toBe(0);
+    db.COMPED_PREMIUM.createdBefore = Date.now() + 1000; // the real, older Honduras account
+    db.grantCompedPremium();
+    expect(db.getUserById(fresh.user.id)!.premium).toBe(1);
+    db.COMPED_PREMIUM.createdBefore = cutoff;
+  });
+
   it('page backgrounds need Premium and only show for Premium players', async () => {
     const u = account('Painter');
     expect((await post('/background/sunset', u.token)).status).toBe(402);
