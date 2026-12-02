@@ -125,6 +125,7 @@ addColumn('users', 'premium_at', 'INTEGER');
 addColumn('users', 'avatar_frame', 'TEXT');
 // Page background chosen by a Premium player (see BACKGROUNDS in premium.ts); null = the normal one.
 addColumn('users', 'app_bg', 'TEXT');
+db.exec("UPDATE users SET app_bg = NULL WHERE app_bg = 'dots'"); // Confetti background was removed
 // Last time the app was open (for "visitors today" in /admin, not only players).
 addColumn('users', 'last_seen', 'INTEGER');
 db.exec(`

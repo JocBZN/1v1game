@@ -264,3 +264,41 @@ h1, h2, .font-display {
 @keyframes drift {
   50% { transform: translateY(-10px); }
 }
+
+/* Premium page background (Profile → Background): a fixed layer behind the whole app. Illustrated
+   scenes get a light, see-through column behind the content so every text stays readable. */
+.page-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.page-bg-veil {
+  position: absolute;
+  inset: 0 10px;
+  background: rgb(255 243 220 / 0.72);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+/* Phones see a narrow slice of the wide scene: show its left side, where the main art is. */
+@media (max-width: 639px) {
+  .page-bg {
+    background-position: left center !important;
+  }
+}
+/* The big homepage card already has its own light panel. */
+@media (min-width: 1024px) {
+  html:has(.home-lg) .page-bg-veil {
+    display: none;
+  }
+}
+@media (min-width: 640px) {
+  .page-bg-veil {
+    background: rgb(255 243 220 / 0.8);
+    left: 50%;
+    right: auto;
+    width: min(calc(100% - 48px), 700px);
+    transform: translateX(-50%);
+    box-shadow: 0 0 60px rgb(0 0 0 / 0.18);
+  }
+}

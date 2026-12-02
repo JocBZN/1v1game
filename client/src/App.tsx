@@ -317,11 +317,10 @@ export default function App() {
 
   // Premium page background (chosen under Profile → Background), painted behind the whole site.
   const bgId = me?.user.premium ? me.user.bg ?? null : null;
+  const pageBg = getBackground(bgId);
   useEffect(() => {
-    const bg = getBackground(bgId);
-    document.body.style.background = bg && bg.id !== 'default' ? bg.css : '#ffeecc';
-    document.body.style.backgroundAttachment = 'fixed';
-  }, [bgId]);
+    document.documentElement.classList.toggle('has-scene', !!pageBg?.scene);
+  }, [pageBg]);
 
   // Analytics: browser events belong to the same person as the server's game events.
   useEffect(() => {
@@ -407,6 +406,12 @@ export default function App() {
 
   return (
     <>
+      {pageBg && pageBg.id !== 'default' && (
+        // fixed layer behind everything (body backgrounds can't stay put on phones)
+        <div aria-hidden className="page-bg" style={{ background: pageBg.css }}>
+          {pageBg.scene && <div className="page-bg-veil" />}
+        </div>
+      )}
       {content}
       <ConsentBanner />
     </>

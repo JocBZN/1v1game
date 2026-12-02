@@ -1,3 +1,4 @@
+import { SCENES } from './scenes';
 /**
  * Premium: one payment of $6.99 (Stripe, see payments.ts) unlocks, forever:
  *  - unlimited ranked duels (free accounts get FREE_DAILY_DUELS a day; friend duels and practice never count)
@@ -46,8 +47,10 @@ export interface Background {
   name: string;
   /** true = needs Premium */
   premium: boolean;
-  /** CSS `background` for the page behind the game (light, so all text stays readable) */
+  /** CSS `background` for the page behind the game */
   css: string;
+  /** an illustrated scene (scenes.ts): the app adds a light, see-through column behind its content */
+  scene?: boolean;
 }
 
 /** Page backgrounds; 'default' is the normal cream page. Drawn by the client (App.tsx paints the body). */
@@ -60,8 +63,8 @@ export const BACKGROUNDS: Background[] = [
   { id: 'sunset', name: 'Sunset', premium: true, css: 'linear-gradient(170deg, #ffe7b3 0%, #ffc4a8 55%, #f7b2c4 100%)' },
   { id: 'aurora', name: 'Aurora', premium: true, css: 'linear-gradient(135deg, #d4f5ef 0%, #e2e0ff 50%, #ffe0ec 100%)' },
   { id: 'lagoon', name: 'Lagoon', premium: true, css: 'linear-gradient(160deg, #d2f0ef 0%, #a9e2e4 100%)' },
-  { id: 'dots', name: 'Confetti', premium: true, css: 'radial-gradient(circle at 10px 10px, #ff697333 3px, transparent 3.5px) 0 0 / 34px 34px, radial-gradient(circle at 27px 27px, #00b9be33 3px, transparent 3.5px) 0 0 / 34px 34px, #fff3dc' },
   { id: 'grid', name: 'Grid paper', premium: true, css: 'linear-gradient(#46425e12 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, #46425e12 1px, transparent 1px) 0 0 / 28px 28px, #fff7e8' },
+  ...SCENES.map((sc) => ({ ...sc, premium: true, scene: true })),
 ];
 const BG_BY_ID = new Map(BACKGROUNDS.map((b) => [b.id, b]));
 export const getBackground = (id: unknown): Background | undefined => (typeof id === 'string' ? BG_BY_ID.get(id) : undefined);

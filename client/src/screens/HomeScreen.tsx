@@ -310,7 +310,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
       </div>
 
       {/* ---------- PC: one big square ---------- */}
-      <div className="relative hidden min-h-full flex-col items-center justify-center gap-5 p-8 lg:flex">
+      <div className="home-lg relative hidden min-h-full flex-col items-center justify-center gap-5 p-8 lg:flex">
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
