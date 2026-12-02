@@ -250,6 +250,15 @@ const CHARACTERS: Record<string, { bg: string; draw: ReactNode }> = {
         <g fill="#8b6a55" opacity={0.6}>
           <circle cx={38} cy={76} r={0.9} /><circle cx={44} cy={79} r={0.9} /><circle cx={56} cy={79} r={0.9} /><circle cx={62} cy={76} r={0.9} /><circle cx={50} cy={81} r={0.9} />
         </g>
+        {/* green bottle in hand, a little tilted */}
+        <g transform="translate(-9 -7) rotate(14 80 80)">
+          <rect x={77} y={52} width={7} height={6} rx={1.5} fill="#c8a24a" />
+          <path d="M77.5,58 L83.5,58 L84,64 Q91,68 91,76 L91,100 L70,100 L70,76 Q70,68 77,64 Z" fill="#3f8f4f" />
+          <path d="M73,72 Q73,68 77,66 L77,96 L73,96 Z" fill="#7cc48a" opacity={0.55} />
+          <rect x={71.5} y={80} width={18} height={11} rx={2} fill={CREAM} />
+          <path d="M75,85.5 H86" stroke="#e2504f" strokeWidth={2} strokeLinecap="round" />
+        </g>
+        <ellipse cx={65} cy={88} rx={9} ry={6} fill="#e8b48e" />
         {/* hiccup bubbles */}
         <circle cx={80} cy={30} r={4} fill="none" stroke={CREAM} strokeWidth={1.8} />
         <circle cx={86} cy={20} r={2.6} fill="none" stroke={CREAM} strokeWidth={1.6} />
