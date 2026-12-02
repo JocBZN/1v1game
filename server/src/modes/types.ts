@@ -82,6 +82,12 @@ export function botAccuracy(rating: number): number {
   return Math.min(0.95, Math.max(0.25, 0.65 + (rating - 1500) * 0.0004));
 }
 
+/**
+ * Bots in the question games (multiple choice and the slider estimates) are this strong compared with
+ * the other games: 0.7 = 30% weaker (30% fewer right answers / 30% fewer points on average).
+ */
+export const QUESTION_BOT_STRENGTH = 0.7;
+
 /** Bot reaction-time multiplier from rating: 1 at 1500, faster when stronger. */
 export function botSpeedFactor(rating: number): number {
   return Math.min(1.6, Math.max(0.55, 1 - (rating - 1500) * 0.0006));

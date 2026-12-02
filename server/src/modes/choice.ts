@@ -1,6 +1,6 @@
 import { clamp, type Rng } from '../rng';
 import { parseChoice, speedPoints } from './scoring';
-import { botAccuracy, botSpeedFactor, type AnswerResult, type ReplayEvent, type RoundContent } from './types';
+import { QUESTION_BOT_STRENGTH, botAccuracy, botSpeedFactor, type AnswerResult, type ReplayEvent, type RoundContent } from './types';
 
 /** Shared machinery for timed multiple-choice modes (trivia, flags). */
 export interface ChoiceItem {
@@ -47,7 +47,7 @@ export function simulateChoiceBot(
     // 1500 rating ≈ answers in 40–60% of the pace time (4–6 s on a 10 s pace).
     const stars = itemStars(item);
     const reaction = clamp(rng.normal(paceMs * (0.4 + stars * 0.04) * speed, paceMs * 0.1), paceMs * 0.15, limitMs * 1.05);
-    const p = clamp(acc + (3 - stars) * 0.09, 0.08, 0.98);
+    const p = clamp((acc + (3 - stars) * 0.09) * QUESTION_BOT_STRENGTH, 0.05, 0.98);
     if (reaction >= limitMs) {
       events.push({ t: Math.round(start + limitMs), item: i, points: 0, correct: false, done: true });
       start += limitMs + feedbackDelay;

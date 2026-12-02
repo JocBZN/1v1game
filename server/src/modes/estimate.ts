@@ -2,7 +2,7 @@ import type { DomainId } from '../domains';
 import { prefetchImages } from '../images';
 import { isNum, simulateItemBot } from './sim';
 import { rangeHint } from './hints';
-import { sumScore, type GameMode, type RoundContent } from './types';
+import { QUESTION_BOT_STRENGTH, sumScore, type GameMode, type RoundContent } from './types';
 
 /** One "how many / how much / which year" question with the reference answer known to the server. */
 export interface EstimateQ {
@@ -115,7 +115,7 @@ export function makeEstimateMode(opts: {
       return simulateItemBot({
         count: content.items.length, rating, rng, itemTimeLimit: opts.itemMs, feedbackDelay: FEEDBACK_MS,
         roundLimit: this.timeLimit, thinkMs: opts.thinkMs,
-        points: (_i, q) => Math.round(250 + q * 650),
+        points: (_i, q) => Math.round((250 + q * 650) * QUESTION_BOT_STRENGTH),
       });
     },
   };

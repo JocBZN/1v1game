@@ -77,7 +77,7 @@ describe('trivia mode', () => {
     expect(bad.feedback).toMatchObject({ correctIndex: it0.answer, chosen: wrongIdx });
     expect(triviaMode.scoreRound([{ points: 900 }, { points: 0 }, { points: 650 }])).toBe(1550);
   });
-  it('bot ≈ 65% accuracy at 1500, answering in 4–6 s on average', () => {
+  it('bot ≈ 45% accuracy at 1500 (question bots are 30% weaker), answering in 4–6 s on average', () => {
     let correct = 0;
     let n = 0;
     let time = 0;
@@ -92,8 +92,8 @@ describe('trivia mode', () => {
         prevEnd = e.t + triviaMode.feedbackDelay;
       }
     }
-    expect(correct / n).toBeGreaterThan(0.55);
-    expect(correct / n).toBeLessThan(0.8);
+    expect(correct / n).toBeGreaterThan(0.38);
+    expect(correct / n).toBeLessThan(0.56);
     expect(time / n).toBeGreaterThan(4_000);
     expect(time / n).toBeLessThan(6_000);
   });
