@@ -47,7 +47,7 @@ const DEFS: [string, string, IconTier][] = [
   ['crown', 'Crown', 'epic'], ['gem', 'Gem', 'epic'], ['trophy', 'Trophy', 'epic'], ['swords', 'Swords', 'epic'],
   ['wand', 'Magic wand', 'epic'], ['telescope', 'Telescope', 'epic'],
   // legendary (2)
-  ['rainbow', 'Rainbow', 'legendary'], ['orbit', 'Orbit', 'legendary'],
+  ['fist', 'Fist', 'legendary'], ['orbit', 'Orbit', 'legendary'],
   // premium characters (20): unlocked by Premium, drawn by client/src/components/Characters.tsx
   ['char-fox', 'Fox', 'premium'], ['char-cat', 'Cat', 'premium'], ['char-robot', 'Robot', 'premium'], ['char-ninja', 'Ninja', 'premium'],
   ['char-astro', 'Astronaut', 'premium'], ['char-owl', 'Owl', 'premium'], ['char-dino', 'Dino', 'premium'], ['char-alien', 'Alien', 'premium'],

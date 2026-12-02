@@ -1,7 +1,7 @@
 import {
   Anchor, Bird, Bug, Cat, Cherry, Cloud, Coffee, Compass, Crown, Dices, Dog, Donut, Feather, Fish, Flame, Flower2, Gamepad2,
   Gem, Ghost, Headphones, Heart, IceCreamCone, Leaf, Moon, Mountain, Music, Orbit, Palette, Panda, Pizza, Plane, Puzzle,
-  Rabbit, Rainbow, Rocket, Sailboat, Shell, Skull, Smile, Snail, Snowflake, Squirrel, Star, Sun, Swords, Telescope, Trophy,
+  Rabbit, HandFist, Rocket, Sailboat, Shell, Skull, Smile, Snail, Snowflake, Squirrel, Star, Sun, Swords, Telescope, Trophy,
   Turtle, WandSparkles, Zap, type LucideIcon,
 } from 'lucide-react';
 import { PROFILE_ICONS, TIER_COLORS, getProfileIcon, type ProfileIcon } from '../../../server/src/icons';
@@ -17,7 +17,7 @@ const GLYPHS: Record<string, LucideIcon> = {
   rocket: Rocket, ghost: Ghost, skull: Skull, anchor: Anchor, compass: Compass, mountain: Mountain, sailboat: Sailboat,
   plane: Plane, puzzle: Puzzle, dice: Dices, palette: Palette, headphones: Headphones, shell: Shell, panda: Panda,
   crown: Crown, gem: Gem, trophy: Trophy, swords: Swords, wand: WandSparkles, telescope: Telescope,
-  rainbow: Rainbow, orbit: Orbit,
+  fist: HandFist, orbit: Orbit,
 };
 
 /**

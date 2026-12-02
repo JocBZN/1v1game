@@ -151,6 +151,10 @@ CREATE TABLE IF NOT EXISTS user_icons (
   bought_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, icon_id)
 );`);
+// The legendary "rainbow" icon became "fist": anyone who owned or used it keeps it under the new id.
+db.exec(`UPDATE OR IGNORE user_icons SET icon_id = 'fist' WHERE icon_id = 'rainbow';
+DELETE FROM user_icons WHERE icon_id = 'rainbow';
+UPDATE users SET avatar_icon = 'fist' WHERE avatar_icon = 'rainbow';`);
 
 // ---------- users ----------
 
