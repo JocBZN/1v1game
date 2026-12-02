@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Check, CircleDollarSign as Coin, Crown, KeyRound, Lock, Pencil, Pipette, Plus, RotateCcw, X } from 'lucide-react';
 import { BACKGROUNDS, FRAMES, MAX_NAME_COLORS } from '../../../server/src/premium';
-import { PlayerName } from './Frame';
+import { PRO_RED, PlayerName } from './Frame';
 import { api, ApiError, setToken, type IconState, type Me } from '../lib/api';
 import { IconAvatar, PROFILE_ICONS, TIER_COLORS, TIER_LABEL, TIER_PRICE, getProfileIcon, type IconTier } from '../lib/icons';
 import { updateSocketToken } from '../lib/socket';
@@ -404,7 +404,7 @@ function BackgroundPicker({ me, onBackground }: { me: Me; onBackground?: (me: Me
 
 /** A few colours that read well both on the light page and on dark panels. */
 const NAME_SWATCHES = ['#e63946', '#ff6973', '#ff8c42', '#f4b400', '#2bb673', '#00b9be', '#15788c', '#3a86ff', '#7b5cff', '#c04bd6', '#ff4fa3', '#46425e'];
-const DEFAULT_NAME = ['#15788c', '#00b9be', '#ff6973'];
+const DEFAULT_NAME = PRO_RED;
 
 /** Premium: the colour of your PRO name, 1 to 3 colours (more than one makes a gradient). */
 function NameColorPicker({ me, onNameColors }: { me: Me; onNameColors?: (me: Me) => void }) {
@@ -462,10 +462,10 @@ function NameColorPicker({ me, onNameColors }: { me: Me; onNameColors?: (me: Me)
       {/* live preview, on the light page and on a dark panel */}
       <div className="grid grid-cols-2 gap-2">
         <div className="flex min-w-0 items-center justify-center rounded-2xl bg-surface px-3 py-3">
-          <PlayerName name={me.user.nickname} premium colors={colors} className="max-w-full text-base font-bold" />
+          <PlayerName name={me.user.nickname} premium colors={saved || dirty ? colors : null} className="max-w-full text-base font-bold" />
         </div>
         <div className="flex min-w-0 items-center justify-center rounded-2xl bg-slate px-3 py-3">
-          <PlayerName name={me.user.nickname} premium colors={colors} onDark className="max-w-full text-base font-bold" />
+          <PlayerName name={me.user.nickname} premium colors={saved || dirty ? colors : null} onDark className="max-w-full text-base font-bold" />
         </div>
       </div>
 

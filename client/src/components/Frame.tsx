@@ -90,6 +90,10 @@ export function AvatarFrame({ frame, size, color, children }: { frame?: string |
 }
 
 /** A player's name, coloured with a PRO badge for Premium players. */
+/** The default PRO name: a deep ruby red with a light sheen in the middle (lighter on dark panels). */
+export const PRO_RED = ['#8e0d24', '#d01f3c', '#8e0d24'];
+export const PRO_RED_ON_DARK = ['#ff4d63', '#ff9aa6', '#ff4d63'];
+
 /** CSS for a player's chosen PRO name colours: one solid colour, or a left-to-right gradient. */
 export function nameColorStyle(colors: string[]): React.CSSProperties {
   return colors.length === 1
@@ -104,7 +108,7 @@ export function PlayerName({ name, premium, colors, className, badge = true, onD
       {colors && colors.length > 0 ? (
         <span className="truncate" style={nameColorStyle(colors)}>{name}</span>
       ) : (
-        <span className={cn('truncate bg-gradient-to-r bg-clip-text text-transparent', onDark ? 'from-cyan via-orange to-red' : 'from-teal via-cyan to-red')}>{name}</span>
+        <span className="truncate" style={nameColorStyle(onDark ? PRO_RED_ON_DARK : PRO_RED)}>{name}</span>
       )}
       {badge && (
         <span className={cn('inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-px text-[9px] font-bold tracking-wider', onDark ? 'bg-cream text-slate' : 'bg-slate text-cream')} title="Premium player">
