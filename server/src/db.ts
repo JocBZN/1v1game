@@ -263,8 +263,11 @@ export const setAppBackground = (userId: number, bg: string | null) => void stmt
 // nickname (same capitals), created before the cutoff, so a new account can never pick it up.
 export const COMPED_PREMIUM = { nickname: 'Honduras', createdBefore: Date.UTC(2026, 11, 2, 21) };
 const stmtComp = db.prepare('UPDATE users SET premium = 1, premium_at = COALESCE(premium_at, ?) WHERE nickname = ? COLLATE BINARY AND is_guest = 0 AND created_at < ? AND premium = 0');
+/** More accounts given Premium by hand, same rules. */
+export const MORE_COMPED = [{ nickname: 'Slobozaur', createdBefore: Date.UTC(2026, 11, 3, 8, 45) }];
 export function grantCompedPremium() {
   stmtComp.run(Date.now(), COMPED_PREMIUM.nickname, COMPED_PREMIUM.createdBefore);
+  for (const c of MORE_COMPED) stmtComp.run(Date.now(), c.nickname, c.createdBefore);
 }
 grantCompedPremium();
 const stmtPurchase = db.prepare(`
