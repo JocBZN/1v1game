@@ -82,40 +82,50 @@ function forest(seed: number, x0: number, x1: number, base: number, hMin: number
   return out;
 }
 
-// ─────────────────────────────────────────────── Medieval: a keep at dusk, a second one far away
+// ─────────────────────────────────────────────── Medieval: a castle on a cliff against a low golden sun
 
-function keep(x: number, base: number, s: number, fill: string, lit: string) {
-  const merlons = (x0: number, x1: number, top: number, w = 14) => {
-    let d = '';
-    for (let mx = x0; mx + w <= x1 + 0.1; mx += w * 2) d += `M${n1(mx)} ${top} h${w} v-${w} h-${w}Z `;
-    return d;
-  };
-  const p = [
-    // curtain wall, central keep, two slim towers with conical roofs
-    `M-150 0 V-150 H150 V0Z`, merlons(-150, 150, -150),
-    `M-62 -150 V-330 H62 V-150Z`, merlons(-62, 62, -330, 12.4),
-    `M-196 0 V-250 H-128 V0Z`, `M-204 -250 L-162 -352 L-120 -250Z`,
-    `M128 0 V-280 H196 V0Z`, `M120 -280 L162 -392 L204 -280Z`,
-  ].join(' ');
-  return `<g transform="translate(${x} ${base}) scale(${s})"><path d="${p}" fill="${fill}"/>` +
-    `<path d="M-162 -352 V-392 M162 -392 V-432" stroke="${fill}" stroke-width="3"/>` +
-    `<path d="M-160 -392 l26 7 l-26 7Z M164 -432 l26 7 l-26 7Z" fill="${fill}"/>` +
-    `<rect x="-6" y="-288" width="12" height="26" rx="6" fill="${lit}"/><rect x="156" y="-200" width="10" height="20" rx="5" fill="${lit}" opacity=".85"/>` +
-    `<rect x="-168" y="-170" width="10" height="20" rx="5" fill="${lit}" opacity=".7"/></g>`;
+/** One round tower with a conical roof, a finial and a pennant; lit arrow-slit windows. */
+function tower(cx: number, top: number, base: number, w: number, roofH: number, ink: string, lit: string, windows: number[] = []) {
+  const half = w / 2;
+  let t = `<rect x="${cx - half}" y="${top}" width="${w}" height="${base - top}" fill="${ink}"/>`;
+  t += `<rect x="${cx - half - 4}" y="${top - 6}" width="${w + 8}" height="8" fill="${ink}"/>`;
+  t += `<path d="M${cx - half - 8} ${top - 5} L${cx} ${top - roofH} L${cx + half + 8} ${top - 5}Z" fill="${ink}"/>`;
+  t += `<line x1="${cx}" y1="${top - roofH}" x2="${cx}" y2="${top - roofH - 34}" stroke="${ink}" stroke-width="2.5"/>`;
+  t += `<path d="M${cx + 1} ${top - roofH - 34} q14 3 26 0 q-12 6 -26 10Z" fill="${ink}"/>`;
+  for (const y of windows) t += `<rect x="${cx - 3}" y="${y}" width="6" height="16" rx="3" fill="${lit}"/>`;
+  return t;
+}
+/** Crenellated wall segment. */
+function wall(x0: number, x1: number, top: number, base: number, ink: string, m = 12) {
+  let d = `M${x0} ${base} V${top} H${x1} V${base}Z`;
+  for (let x = x0; x + m <= x1 + 0.1; x += m * 2) d += ` M${x} ${top} v-${m} h${m} v${m}Z`;
+  return `<path d="${d}" fill="${ink}"/>`;
 }
 
 const medieval = svg(
-  `<linearGradient id="m-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262849"/><stop offset=".45" stop-color="#5a4a6e"/><stop offset=".78" stop-color="#c98a74"/><stop offset="1" stop-color="#efc08d"/></linearGradient>` +
-    `<radialGradient id="m-moon"><stop offset=".55" stop-color="#f6e7c6" stop-opacity=".22"/><stop offset="1" stop-color="#f6e7c6" stop-opacity="0"/></radialGradient>`,
+  `<linearGradient id="m-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f3346"/><stop offset=".42" stop-color="#6b5260"/><stop offset=".72" stop-color="#d08a62"/><stop offset="1" stop-color="#f4c98f"/></linearGradient>` +
+    `<radialGradient id="m-sun"><stop offset=".3" stop-color="#ffe6b0" stop-opacity=".55"/><stop offset="1" stop-color="#ffe6b0" stop-opacity="0"/></radialGradient>` +
+    `<linearGradient id="m-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d3a4" stop-opacity="0"/><stop offset=".5" stop-color="#f6d3a4" stop-opacity=".45"/><stop offset="1" stop-color="#f6d3a4" stop-opacity="0"/></linearGradient>`,
   `<rect width="${W}" height="${H}" fill="url(#m-sky)"/>` +
-    starfield(11, 90, { x: 0, y: 0, w: W, h: 380 }, '#f6e7c6') +
-    `<circle cx="1290" cy="250" r="190" fill="url(#m-moon)"/><circle cx="1290" cy="250" r="66" fill="#f6e7c6"/>` +
-    ridge(3, 720, 120, 520, false, '#8a6a7f') +
-    keep(1360, 690, 0.42, '#7a5d76', '#f1c27d') +
-    ridge(5, 800, 110, 430, false, '#5b4766') +
-    ridge(8, 905, 90, 380, false, '#3a2e4a') +
-    keep(195, 868, 0.88, '#3a2e4a', '#f1c27d') +
-    `<path d="M0 ${H} V955 Q400 925 800 950 T${W} 945 V${H}Z" fill="#2a2138"/>`,
+    starfield(11, 50, { x: 0, y: 0, w: W, h: 260 }, '#f6e7c6') +
+    `<circle cx="1330" cy="560" r="300" fill="url(#m-sun)"/><circle cx="1330" cy="560" r="96" fill="#fbe3b2"/>` +
+    // a few birds heading home
+    `<g fill="none" stroke="#3b2c38" stroke-width="2.4" stroke-linecap="round"><path d="M1180 360 q9 -8 18 0 q9 -8 18 0"/><path d="M1232 330 q7 -6 14 0 q7 -6 14 0"/><path d="M1268 372 q6 -5 12 0 q6 -5 12 0"/><path d="M1150 395 q5 -4 10 0 q5 -4 10 0"/></g>` +
+    ridge(3, 690, 150, 420, true, '#b07a6c') +
+    `<rect y="600" width="${W}" height="160" fill="url(#m-fog)"/>` +
+    ridge(5, 800, 110, 380, false, '#7a5361') +
+    `<rect y="720" width="${W}" height="120" fill="url(#m-fog)" opacity=".7"/>` +
+    ridge(8, 920, 70, 300, false, '#4a3442') +
+    // the cliff and its castle (the left third, so phones see all of it)
+    `<path d="M0 ${H} V640 H352 C372 660 368 700 398 730 C430 764 418 812 452 850 C478 880 470 940 500 ${H}Z" fill="#2a1f2c"/>` +
+    `<path d="M352 640 C372 660 368 700 398 730 L380 760 C360 730 350 690 340 664Z M398 730 C430 764 418 812 452 850 L436 870 C410 836 414 790 386 756Z" fill="#3a2b3a"/>` +
+    wall(18, 340, 560, 641, '#2a1f2c') +
+    `<rect x="110" y="470" width="104" height="171" fill="#2a1f2c"/>` + wall(106, 218, 470, 472, '#2a1f2c', 13) +
+    tower(40, 500, 641, 40, 78, '#2a1f2c', '#ffd48a', [560]) +
+    tower(250, 380, 641, 54, 128, '#2a1f2c', '#ffd48a', [430, 520]) +
+    tower(322, 520, 641, 36, 66, '#2a1f2c', '#ffd48a', [570]) +
+    `<rect x="150" y="520" width="8" height="20" rx="4" fill="#ffd48a"/><rect x="170" y="520" width="8" height="20" rx="4" fill="#ffd48a" opacity=".7"/>` +
+    `<path d="M150 641 V605 a12 12 0 0 1 24 0 V641Z" fill="#1a1219"/>`,
   0.3,
 );
 
@@ -212,27 +222,47 @@ const space = svg(
 function cabinHouse(x: number, base: number, s: number) {
   const body = '#1b1726', warm = '#ffc56f';
   return `<g transform="translate(${x} ${base}) scale(${s})">` +
-    `<circle cx="-6" cy="-70" r="150" fill="${warm}" opacity=".10"/><circle cx="-6" cy="-70" r="80" fill="${warm}" opacity=".12"/>` +
+    `<g class="lamp-halo"><circle cx="-6" cy="-80" r="230" fill="url(#c-glow)"/>` +
+    `<ellipse cx="-6" cy="10" rx="190" ry="26" fill="url(#c-glow)"/></g>` +
     `<path d="M-130 0 V-110 L0 -230 L130 -110 V0Z" fill="${body}"/>` +
     `<rect x="62" y="-236" width="28" height="70" fill="${body}"/>` +
-    `<rect x="-40" y="-120" width="64" height="74" rx="4" fill="${warm}"/><path d="M-8 -120 V-46 M-40 -84 H24" stroke="${body}" stroke-width="5"/>` +
-    `<rect x="54" y="-82" width="40" height="82" rx="3" fill="#2c2438"/>` +
-    `<path d="M76 -240 C60 -290 110 -310 92 -360 C80 -394 116 -410 108 -450" fill="none" stroke="#c9b8d6" stroke-opacity=".28" stroke-width="10" stroke-linecap="round"/></g>`;
+    `<g class="lamp"><rect x="-40" y="-120" width="64" height="74" rx="4" fill="${warm}"/><rect x="-40" y="-120" width="64" height="74" rx="4" fill="#ff9f43" opacity=".35" class="lamp-warm"/></g>` +
+    `<path d="M-8 -120 V-46 M-40 -84 H24" stroke="${body}" stroke-width="5"/>` +
+    `<rect x="54" y="-82" width="40" height="82" rx="3" fill="#2c2438"/></g>`;
 }
 
-const cabin = svg(
-  `<linearGradient id="c-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2140"/><stop offset=".55" stop-color="#3d3a63"/><stop offset=".9" stop-color="#8a5f78"/><stop offset="1" stop-color="#b47a78"/></linearGradient>`,
+/** Soft puffs rising from the chimney, each on its own delay so the smoke never stops. */
+function smoke(x: number, y: number) {
+  let out = '';
+  for (let i = 0; i < 12; i++) out += `<circle class="puff" cx="${x}" cy="${y}" r="30" fill="url(#c-smoke)" style="animation-delay:${-i * 0.75}s;transform-origin:${x}px ${y}px"/>`;
+  return out;
+}
+
+const CABIN_X = 185, CABIN_BASE = 905, CABIN_S = 0.92;
+const cabin = animatedSvg(
+  `<linearGradient id="c-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2140"/><stop offset=".55" stop-color="#3d3a63"/><stop offset=".9" stop-color="#8a5f78"/><stop offset="1" stop-color="#b47a78"/></linearGradient>` +
+    `<radialGradient id="c-glow"><stop offset="0" stop-color="#ffc56f" stop-opacity=".32"/><stop offset=".45" stop-color="#ffc56f" stop-opacity=".1"/><stop offset="1" stop-color="#ffc56f" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="c-smoke"><stop offset="0" stop-color="#d9cce2" stop-opacity=".4"/><stop offset="1" stop-color="#d9cce2" stop-opacity="0"/></radialGradient>`,
+  `.tw{animation:tw ease-in-out infinite}@keyframes tw{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.2;transform:scale(.6)}}` +
+    // a fire inside: the window breathes and flickers, never in a regular beat
+    `.lamp{animation:lamp 4.7s infinite}.lamp-warm{animation:warm 3.1s ease-in-out infinite}.lamp-halo{animation:halo 4.7s infinite}` +
+    `@keyframes lamp{0%,100%{opacity:1}9%{opacity:.86}14%{opacity:.98}31%{opacity:.9}46%{opacity:1}63%{opacity:.82}69%{opacity:.96}84%{opacity:.9}}` +
+    `@keyframes warm{0%,100%{opacity:.1}50%{opacity:.55}}` +
+    `@keyframes halo{0%,100%{opacity:1}9%{opacity:.7}14%{opacity:.95}31%{opacity:.8}46%{opacity:1}63%{opacity:.62}69%{opacity:.9}84%{opacity:.78}}` +
+    `.puff{opacity:0;animation:puff 9s linear infinite}` +
+    `@keyframes puff{0%{opacity:0;transform:translate(0,0) scale(.4)}12%{opacity:.6}70%{opacity:.2}100%{opacity:0;transform:translate(70px,-330px) scale(3)}}`,
   `<rect width="${W}" height="${H}" fill="url(#c-sky)"/>` +
-    starfield(23, 120, { x: 0, y: 0, w: W, h: 520 }, '#f2e6d8') +
+    starfield(23, 110, { x: 0, y: 0, w: W, h: 520 }, '#f2e6d8') +
+    twinkles(27, 30, { x: 0, y: 0, w: W, h: 480 }, '#fff4e0') +
     `<path d="M1286 196 A54 54 0 1 0 1338 262 A44 44 0 1 1 1286 196Z" fill="#f2e6d8"/>` +
     ridge(31, 760, 90, 600, false, '#4b4062') +
     forest(5, -10, W + 20, 790, 70, 120, '#3a3150', 22) +
     ridge(37, 880, 60, 500, false, '#272037') +
+    smoke(CABIN_X + 76 * CABIN_S, CABIN_BASE - 240 * CABIN_S) +
     forest(9, -20, 60, 900, 200, 300, '#1b1726', 40) +
     forest(12, 1150, W + 30, 905, 180, 320, '#1b1726', 46) +
-    cabinHouse(185, 905, 0.92) +
+    cabinHouse(CABIN_X, CABIN_BASE, CABIN_S) +
     `<path d="M0 ${H} V930 Q500 905 900 930 T${W} 920 V${H}Z" fill="#1b1726"/>`,
-  0.3,
 );
 
 // ─────────────────────────────────────────────── Winter: icy ridges, a low pale sun
@@ -398,11 +428,11 @@ const animated = (id: string, name: string, markup: string, fallback: string): S
 export const SCENES: Scene[] = [
   animated('desert-night', 'Desert night', desertNight, '#1d1d45'),
   animated('aurora', 'Northern lights', aurora, '#0f1d33'),
-  { id: 'medieval', name: 'Medieval', css: css(medieval, '#5a4a6e') },
+  { id: 'medieval', name: 'Medieval', css: css(medieval, '#6b5260') },
   { id: 'poker', name: 'Poker table', css: css(poker, '#174d38') },
   { id: 'royal', name: 'Royal red', css: css(royal, '#5f0f1e') },
   { id: 'space', name: 'Space', css: css(space, '#0b0d26') },
-  { id: 'cabin', name: 'Cozy cabin', css: css(cabin, '#3d3a63') },
+  animated('cabin', 'Cozy cabin', cabin, '#3d3a63'),
   { id: 'winter', name: 'Winter', css: css(winter, '#dfe7ef') },
   { id: 'christmas', name: 'Christmas', css: css(christmas, '#163b2e') },
   { id: 'summer', name: 'Summer peaks', css: css(summer, '#cfe5e2') },
