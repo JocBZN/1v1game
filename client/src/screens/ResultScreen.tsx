@@ -110,7 +110,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
   const loss = result.result === 'loss';
   const solo = !!result.opponent.solo;
   const total = result.rounds.reduce((n, r) => n + r.you, 0);
-  const title = solo ? 'Done!' : win ? 'Victory' : loss ? 'Defeat' : 'Draw';
+  const title = solo ? 'Daily done!' : win ? 'Victory' : loss ? 'Defeat' : 'Draw';
   const subtitle = solo ? `${total} points across today’s 3 games.` : win ? 'You won the duel.' : loss ? 'So close. Get the next one.' : 'Nobody blinked.';
   const color = solo ? 'text-teal' : win ? 'text-teal' : loss ? 'text-red' : 'text-orange-strong';
   const HeroIcon = solo ? CalendarCheck : win ? Trophy : loss ? ShieldX : Equal;
@@ -157,12 +157,39 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         initial={{ scale: 1.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 280, damping: 14, delay: 0.08 }}
-        className={`mt-4 font-display text-6xl font-bold tracking-tighter ${color}`}
+        className={`mt-4 font-display font-bold tracking-tighter ${solo ? 'text-4xl' : 'text-6xl'} ${color}`}
       >
         {title}
       </motion.h1>
-      <p className="mt-1 text-sm font-medium text-muted">{subtitle}</p>
-      {!!result.coins && (
+      {result.daily ? (
+        <>
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2, type: 'spring', stiffness: 260, damping: 18 }}
+            className="mt-1 font-display text-5xl font-bold leading-none tabular-nums text-me"
+          >
+            {result.daily.score}<span className="ml-1.5 text-xl text-muted">pts</span>
+          </motion.div>
+          <p className="mt-2 text-sm font-medium text-muted">
+            {result.daily.rank ? <>You’re <b className="text-text">#{result.daily.rank}</b> of {result.daily.players} today</> : 'Today’s 3 games, against the clock'}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1 text-sm font-bold shadow-[0_6px_16px_-10px_rgb(70_66_94/0.5)]">
+              <StreakFlame n={result.daily.streak} size={18} />
+              <span className="text-muted">day streak{result.daily.streak >= result.daily.best && result.daily.streak > 1 ? ' · best ever' : ''}</span>
+            </span>
+            {!!result.coins && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-soft px-3 py-1 text-sm font-bold text-orange-strong">
+                <Coin size={15} strokeWidth={2.4} /> +{result.coins} {result.coins === 1 ? 'coin' : 'coins'}
+              </span>
+            )}
+          </div>
+        </>
+      ) : (
+        <p className="mt-1 text-sm font-medium text-muted">{subtitle}</p>
+      )}
+      {!!result.coins && !result.daily && (
         <motion.p
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -215,7 +242,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
             <TopicIcon domain={r.domain} size={36} solid />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-bold" style={{ color: m.color }}>{m.name}</div>
-              <div className="text-[11px] font-semibold text-text/60">Round {i + 1}</div>
+              <div className="text-[11px] font-semibold text-text/60">{solo ? 'Game' : 'Round'} {i + 1}</div>
             </div>
             <span className="font-display text-lg font-bold tabular-nums text-me">{r.you}{solo && <span className="ml-1 text-xs font-semibold text-muted">pts</span>}</span>
             {!solo && <span className="text-text/40">–</span>}
@@ -281,19 +308,6 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
           onSignup={onSignup}
         />
       )}
-      {result.daily && (
-        <SoftPanel className="flex items-center justify-between gap-3 p-4">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted">Daily challenge</div>
-            <div className="font-display text-3xl font-bold tabular-nums">{result.daily.score} <span className="text-base text-muted">pts</span></div>
-            <div className="text-sm text-muted">#{result.daily.rank ?? '–'} of {result.daily.players} today</div>
-          </div>
-          <div className="flex flex-col items-center gap-1 text-center">
-            <StreakFlame n={result.daily.streak} size={36} />
-            <span className="text-[11px] font-semibold text-muted">day streak{result.daily.streak >= result.daily.best && result.daily.streak > 1 ? ' · best ever' : ''}</span>
-          </div>
-        </SoftPanel>
-      )}
       {result.friendly && !result.daily && (
         <SoftPanel className="p-4 text-center text-sm text-muted">
           {room && room.duels > 0 && (
@@ -307,7 +321,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
     </>
   );
 
-  const againLabel = result.daily ? 'Today’s leaderboard' : result.practice ? 'Play again' : result.friendly && room
+  const againLabel = result.daily ? 'Today’s ranking' : result.practice ? 'Play again' : result.friendly && room
     ? room.guest && (room.you === 'host' ? room.guest.ready : room.host.ready)
       ? `${result.opponent.name} wants a rematch`
       : 'Rematch'
@@ -353,7 +367,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         <span className="relative flex items-center justify-between gap-3">
           <span className="min-w-0">
             <span className="block truncate font-display text-3xl font-bold tracking-tight">{againLabel}</span>
-            <span className="block text-sm font-medium opacity-80">{result.daily ? 'see where you stand · new challenge tomorrow' : result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly ? 'same room, new games' : '3 new random games'}</span>
+            <span className="block text-sm font-medium opacity-80">{result.daily ? 'new challenge tomorrow' : result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly ? 'same room, new games' : '3 new random games'}</span>
           </span>
           <motion.span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cream text-teal"
@@ -371,9 +385,9 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
       >
         <Share2 size={17} /> {shared || 'Challenge a friend to beat you'}
       </button>
-      <div className="grid grid-cols-2 gap-3">
+      <div className={`grid gap-3 ${result.daily ? 'grid-cols-1' : 'grid-cols-2'}`}>
         {[
-          { on: onLeaderboard, icon: Trophy, label: 'Leaderboard', sub: 'see where you stand', color: '#00b9be' },
+          ...(result.daily ? [] : [{ on: onLeaderboard, icon: Trophy, label: 'Leaderboard', sub: 'see where you stand', color: '#00b9be' }]),
           { on: onHome, icon: Home, label: 'Home', sub: 'back to the start', color: '#ffb0a3' },
         ].map((b) => (
           <motion.button
@@ -427,7 +441,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
           </div>
           <div className="flex min-h-0 flex-col gap-4">
             <div className="flex items-baseline justify-between">
-              <span className="font-display text-xl font-bold">Rounds</span>
+              <span className="font-display text-xl font-bold">{solo ? 'Today’s games' : 'Rounds'}</span>
               <span className="text-xs text-muted">{solo ? 'against the clock' : 'best of 3'}</span>
             </div>
             {rounds}

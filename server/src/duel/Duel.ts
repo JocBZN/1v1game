@@ -437,7 +437,9 @@ export class Duel {
 
     this.phase = 'result';
     this.phaseEndsAt = this.now() + ROUND_RESULT_MS;
-    const over = isDuelOver(this.outcomes);
+    // Played alone (daily challenge): there is no one to beat, so every round is played.
+    const solo = this.slots.some((sl) => sl.solo);
+    const over = solo ? this.outcomes.length >= this.plans.length : isDuelOver(this.outcomes);
     for (const slot of [0, 1] as Slot[]) {
       this.send(slot, 'round:end', {
         index: round.index,
