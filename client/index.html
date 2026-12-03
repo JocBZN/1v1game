@@ -42,7 +42,7 @@
     <style>
       /* Homepage text and links. It sits OUTSIDE #root, so it never depends on the app or an API call:
          crawlers and visitors always get the H1 and the links (below the game once the app is running). */
-      .seo { position: relative; z-index: 1; border-top: 1px solid #ecd9b4; background: #ffeecc; font-family: Inter, system-ui, sans-serif; color: #46425e; }
+      .seo { position: relative; z-index: 1; background: transparent; font-family: Inter, system-ui, sans-serif; color: #46425e; }
       .seo > div { max-width: 40rem; margin: 0 auto; padding: 1.25rem 1.25rem 1.5rem; text-align: center; }
       .seo .legal { margin: 0.5rem 0 0; font-size: 0.85rem; }
       .seo h1 { font-size: clamp(2rem, 7vw, 2.6rem); line-height: 1.05; letter-spacing: -0.04em; margin: 1rem 0 0.75rem; }
@@ -63,13 +63,13 @@
   </head>
   <body style="background: #ffeecc">
     <div id="root"></div>
-    <!-- The owner's rule: the page bottom holds ONLY the language button, "Select game" and "Privacy".
+    <!-- The owner's rule: the page bottom holds ONLY the language button and "Select game" (Privacy, About,
+         Contact and Terms are links on the home screen), on the page's own background, no bar.
          Add nothing else here (no game or language link lists); server/test/footer.test.ts checks it. -->
     <section class="seo" id="about">
       <div>
         <div id="lang-root"></div>
         <nav aria-label="Practice"><a href="/#/select-game">Select game</a></nav>
-        <p class="legal"><a href="/privacy">Privacy</a></p>
         <noscript><p>Duel needs JavaScript to play.</p></noscript>
       </div>
     </section>
