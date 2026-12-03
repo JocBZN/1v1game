@@ -76,7 +76,7 @@ export const TOPIC_PAGES: TopicPage[] = [
     name: 'Trivia',
     title: 'Trivia Quiz Online – 1v1 General Knowledge Duels',
     description:
-      'Play a 1v1 trivia quiz online: 1,200+ hand-checked questions in 12 categories, 10 seconds per question, harder questions worth more. Free, no download.',
+      'Play a 1v1 trivia quiz online: 1,400+ hand-checked questions in 12 categories, 10 seconds per question, harder questions worth more. Free, no download.',
     h1: '1v1 trivia duels',
     intro:
       'Five questions from five different categories, ten seconds each, against an opponent answering the same questions at the same time. Duel has more than 1,200 hand-checked general knowledge questions on history, geography, science, sport, football, film & music, TV shows, medicine, maths, technology, beauty and famous people.',
@@ -99,7 +99,7 @@ export const TOPIC_PAGES: TopicPage[] = [
       'Warm up with the free practice quizzes; their questions are never used in ranked rounds.',
     ],
     faq: [
-      ['How many questions are there?', 'More than 1,200 questions in 12 categories, with at least 90 per category, and new ones are added regularly.'],
+      ['How many questions are there?', 'More than 1,400 questions in 12 categories, with at least 90 per category, and new ones are added regularly.'],
       ['Are the questions the same for both players?', 'Yes. Both players get the same questions in the same order with the same time limit.'],
       ['What happens if neither player answers?', 'An unanswered question scores 0 for that player. The round is decided by the total score of the five questions.'],
       ...COMMON_FAQ,
@@ -438,6 +438,126 @@ export const TOPIC_PAGES: TopicPage[] = [
       ...COMMON_FAQ,
     ],
   },
+  {
+    slug: 'map-quiz',
+    name: 'Pin the country',
+    title: 'Map Quiz Online – Pin the Country on a Globe, 1v1',
+    description:
+      'A country name appears; drop a pin on a 3D globe with no borders. Inside the country scores 1,000, closer scores more. Free 1v1 world map quiz in your browser.',
+    h1: 'Map quiz: pin the country on the globe',
+    intro:
+      'A country name appears and you get a 3D globe with no borders and no labels, only coastlines. Spin it, zoom in and drop your pin where you think the country is. Five countries per round, 30 seconds each.',
+    how: [
+      'A pin anywhere inside the country: 1,000 points.',
+      'Outside it, points fall with the distance to the country’s nearest border, down to 0 at 1,500 km.',
+      'After each pin the real borders light up, so you see exactly how far off you were.',
+      'Both players get the same five countries, and the borders come from Natural Earth map data.',
+    ],
+    about: [
+      'Most map quizzes show you the borders and ask you to click a shape. Here the borders are gone, so you have to know where a country really is: its coastline, its neighbours, its latitude. It is the closest thing to drawing the world map from memory.',
+      'Big countries are easy points; the fun starts with Malawi, Bhutan, Suriname or Eswatini, where knowing the region is not enough and a few hundred kilometres decide the round.',
+    ],
+    tips: [
+      'Use the coastlines: lakes, gulfs and peninsulas are the landmarks that are still on the globe.',
+      'If you are unsure, aim for the middle of the region you know it is in. A pin 300 km away still scores most of the points.',
+      'Small countries next to the sea (Togo, Benin, Gambia) are easiest to find from the shape of the coast.',
+    ],
+    faq: [
+      ['Are there borders or names on the globe?', 'No. Only land, sea and coastlines, so you place the country from memory.'],
+      ['Which countries can come up?', 'Any of the world’s 194 recognised countries, from Russia to Nauru.'],
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: 'guess-the-country',
+    name: 'Guess the country',
+    title: 'Guess the Country From a Photo – Free 1v1 Geography Game',
+    description:
+      'A real street, town or landscape photo from somewhere in the world, four countries to pick from. Spot the clues and answer first. Free 1v1 geo guessing game.',
+    h1: 'Guess the country from a photo',
+    intro:
+      'You see a photo taken somewhere in the world: a street, a village, a building, a landscape. Pick the country it was taken in from four options. Five photos per round, 30 seconds each, and faster right answers score more.',
+    how: [
+      'A right answer scores up to 1,000 points, more the faster you are; a wrong answer scores nothing.',
+      'Photos come from all 194 countries, up to 24 different places per country.',
+      'Every photo was taken in 2000 or later, so cars, signs and buildings look like today.',
+      'The photo’s file name is hidden, so the only clues are in the picture itself.',
+    ],
+    about: [
+      'It is a quick, multiple-choice take on the street-view guessing games: no map to zoom, just one photo and four countries. The skill is reading small clues fast, the side of the road cars drive on, the alphabet on a sign, the style of the roofs, the colour of the soil.',
+      'All photos are free-licensed pictures from Wikimedia Commons, each linked to a real place on Wikidata, with the photographer credited when the answer is shown.',
+    ],
+    tips: [
+      'Look at the writing first: Cyrillic, Arabic, Thai or Hangul script narrows it down at once.',
+      'Driving on the left points to the UK, Ireland, Japan, India, much of southern and eastern Africa, Australia and New Zealand.',
+      'Architecture and vegetation help when there is no text: palm trees, pine forest, red tile roofs, concrete blocks.',
+    ],
+    faq: [
+      ['Is this like GeoGuessr?', 'It is the same idea with one photo instead of a street view and four countries to choose from, so a round takes seconds. It is free and 1v1.'],
+      ['Where do the photos come from?', 'From Wikimedia Commons, under free licences, each one tied to a real town or place in that country.'],
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: 'history-photo-quiz',
+    name: 'Photo year',
+    title: 'Guess the Year of the Photo – History Photo Quiz, 1v1',
+    description:
+      'Famous and everyday historical photos from the 1830s to today: guess the year each was taken. Exact year scores 1,000. Free 1v1 history photo quiz.',
+    h1: 'History photo quiz: guess the year',
+    intro:
+      'A photo appears, from the first daguerreotypes of the 1830s to recent news events. Guess the year it was taken with a slider. Three photos per round, up to 60 seconds each.',
+    how: [
+      'The exact year scores 1,000 points; points fall the further off you are, down to 0 at 20 years.',
+      'More than 460 photos: famous photographs, historical events, streets, people and machines.',
+      'Every year was checked against the archive or museum that holds the photo.',
+      'The answer shows the year, what the photo shows and who took it.',
+    ],
+    about: [
+      'Dating a photo is detective work: clothes, cars, hairstyles, the photo’s colour and grain, the shape of a telephone or a shop sign. Famous pictures you may simply know; the everyday ones are where the clues matter.',
+      'The photos come from Wikimedia Commons, mostly from national archives, libraries and museums. Only photos with a precise, documented year were kept: no “circa”, no date ranges.',
+    ],
+    tips: [
+      'Colour film became common in the 1960s and 70s; black and white with sharp detail often means the 1930s to 50s.',
+      'Cars are the best clock in a street photo: their shape changes almost every decade.',
+      'If you recognise the event (a moon landing, a fallen wall), the year follows directly.',
+    ],
+    faq: [
+      ['How old are the photos?', 'From the 1830s, the start of photography, to recent years.'],
+      ['How close do I need to be?', 'Exact is 1,000 points; within a few years still scores well; 20 or more years off scores nothing.'],
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: 'car-quiz',
+    name: 'Vehicles',
+    title: 'Car Quiz – Guess the Car, Plane, Ship or Motorbike, 1v1',
+    description:
+      'A photo of a car, aircraft, motorcycle or ship: name the model or brand from four options, or guess what it cost. Free 1v1 vehicle quiz in your browser.',
+    h1: 'Vehicle quiz: name that car, plane or ship',
+    intro:
+      'A photo of a vehicle appears: a sports car, a classic, an airliner, a fighter jet, a motorcycle, a famous ship. Name the model, the brand or the kind of vehicle from four options, or now and then guess its price. Five vehicles per round, 30 seconds each.',
+    how: [
+      'Multiple choice: right answers score up to 1,000 points, more the faster you answer.',
+      'Price questions use a slider: the closer to the documented launch, list or auction price, the more points.',
+      'More than 860 vehicles, each photo taken from the same Wikidata record as its name, so picture and answer always match.',
+      'The photo’s file name is hidden, because it usually spells out the answer.',
+    ],
+    about: [
+      'Car spotters, plane spotters and ship nerds finally have a 1v1. The quiz mixes famous models everyone knows with ones only enthusiasts get right, so it rewards both quick recognition and real knowledge.',
+      'Price questions are the wild card: a 1960s Ferrari at auction or a new hypercar, where knowing the market matters as much as knowing the car.',
+    ],
+    tips: [
+      'Look at the grille and the headlights first: they are a brand’s signature.',
+      'For aircraft, count the engines and look at the tail; for ships, the funnels and the era of the photo.',
+      'On price questions, remember that classic cars at auction often sell for far more than they cost new.',
+    ],
+    faq: [
+      ['Is it only cars?', 'No. Cars, aircraft, motorcycles, ships and other kinds of vehicles all come up.'],
+      ['Where do the photos and prices come from?', 'Photos from Wikimedia Commons via Wikidata; prices from documented launch, list or auction records, with their year.'],
+      ...COMMON_FAQ,
+    ],
+  },
 ];
 
 const HOW_TO_PLAY: TopicPage = {
@@ -479,12 +599,12 @@ export const KEYWORD_PAGES: TopicPage[] = [
   {
     slug: '1v1-games',
     name: '1v1 games',
-    title: '1v1 Games Online – 12 Free Brain Game Duels',
+    title: '1v1 Games Online – 16 Free Brain Game Duels',
     description:
       'Free 1v1 games in your browser: trivia, flags, chess puzzles, a 3D Rubik’s Cube, mini golf, timeline and more. Three rounds, best of three, no download.',
-    h1: '1v1 games online: 12 brain games, one opponent',
+    h1: '1v1 games online: 16 brain games, one opponent',
     intro:
-      'Duel is a 1v1 game where every match mixes three different brain games. You don’t pick the game: the server draws three at random from fifteen, so you need to be good at a bit of everything to win consistently. It runs in any browser, on phone or PC, and a match takes about five minutes.',
+      'Duel is a 1v1 game where every match mixes three different brain games. You don’t pick the game: the server draws three at random from sixteen, so you need to be good at a bit of everything to win consistently. It runs in any browser, on phone or PC, and a match takes about five minutes.',
     how: [
       'Press Play: you are matched with a live player of similar rating, or a recorded duel of a real player (or a computer opponent) if nobody is online within a few seconds.',
       `Three rounds on three different games, drawn from: ${GAMES_SENTENCE}.`,
@@ -499,7 +619,7 @@ export const KEYWORD_PAGES: TopicPage[] = [
     faq: [
       ['Is this the shooter game 1v1.LOL?', 'No. Duel (1v1game.net) is a 1v1 brain game: knowledge, logic and speed instead of building and shooting. It is free and runs in the browser.'],
       ['Do I need to download anything?', 'No. Open 1v1game.net and press Play. You can install it on your phone’s home screen like an app if you want.'],
-      ['Which 1v1 games are included?', 'A trivia quiz with 1,200+ questions, a flag quiz with 194 countries, chess puzzles, a real 3D Rubik’s Cube, split the shape, guess the color, mini golf, a timeline game, an estimation game, guess the year, guess the price and guess the followers.'],
+      ['Which 1v1 games are included?', 'A trivia quiz with 1,400+ questions, a flag quiz with 194 countries, chess puzzles, a real 3D Rubik’s Cube, split the shape, guess the color, mini golf, a timeline game, an estimation game, guess the year, guess the price, guess the followers, a map quiz on a 3D globe, a history photo quiz, a vehicle quiz and guess the country from a photo.'],
       ...COMMON_FAQ,
     ],
   },
@@ -535,7 +655,7 @@ export const KEYWORD_PAGES: TopicPage[] = [
     name: 'Quiz games',
     title: 'Quiz Games Online – Free Multiplayer Quiz, 1v1',
     description:
-      'Free online quiz games: 1v1 trivia duels with 1,200+ questions in 12 categories, a flag quiz and free practice quizzes with answers. No sign-up.',
+      'Free online quiz games: 1v1 trivia duels with 1,400+ questions in 12 categories, a flag quiz and free practice quizzes with answers. No sign-up.',
     h1: 'Quiz games online: play the quiz against someone',
     intro:
       'Most online quizzes are solo: you answer, you get a score, you leave. On Duel the quiz is a match: an opponent answers the same questions at the same time, and speed matters as much as knowledge. Warm up on the free quizzes with answers, then put it to the test in a 1v1.',
@@ -560,16 +680,16 @@ export const KEYWORD_PAGES: TopicPage[] = [
   {
     slug: 'trivia-games',
     name: 'Trivia games',
-    title: 'Trivia Games Online – Free Trivia, 1,200+ Questions',
+    title: 'Trivia Games Online – Free Trivia, 1,400+ Questions',
     description:
-      'Play free trivia games online: 1,200+ hand-checked questions in 12 categories, 1v1 trivia duels and trivia questions with answers. Phone and PC.',
+      'Play free trivia games online: 1,400+ hand-checked questions in 12 categories, 1v1 trivia duels and trivia questions with answers. Phone and PC.',
     h1: 'Trivia games online, free and fast',
     intro:
       'Duel’s trivia is built for quick, fair games: every question is checked by hand, each round mixes five categories so nobody can rely on one specialty, and fast correct answers score more. Play a 1v1 trivia duel, or browse the trivia questions and answers by topic.',
     how: [
-      '1,200+ questions, at least 90 per category, rated from 1 to 5 stars.',
+      '1,400+ questions, at least 90 per category, rated from 1 to 5 stars.',
       'Each trivia round takes about a minute: 5 questions, 10 seconds each.',
-      'Trivia is one of 15 games in random duels, so a duel can also include flags, chess puzzles, mini golf or a guessing game , pinning a country on a globe, dating an old photo or naming a car or plane. The Rubik’s Cube is played in private rooms.',
+      'Trivia is one of 16 games in random duels, so a duel can also include flags, chess puzzles, mini golf or a guessing game , pinning a country on a globe, dating an old photo or naming a car or plane. The Rubik’s Cube is played in private rooms.',
       'A daily quiz of the day with 10 new questions to keep your streak going.',
     ],
     about: [
@@ -630,6 +750,104 @@ export const KEYWORD_PAGES: TopicPage[] = [
     faq: [
       ['How many countries are in the flag quiz?', 'All 194: the 193 UN member states plus Vatican City, grouped by continent.'],
       ['Can I learn the flags first?', 'Yes. The flag pages list every flag of each continent with the country name.'],
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: 'multiplayer-games',
+    name: 'Multiplayer games',
+    title: 'Free Multiplayer Browser Games – Live 1v1 Brain Duels',
+    description:
+      'Free multiplayer games in your browser, no download: play live 1v1 against real people in trivia, flags, chess puzzles, map quiz and 12 more brain games.',
+    h1: 'Free multiplayer games in your browser',
+    intro:
+      'Duel is a real-time multiplayer game: you are matched with another person in seconds and play three short brain games against each other, live. It works on any phone, tablet or computer with a browser.',
+    how: [
+      'Press Play to be matched with a live player of similar rating, usually within seconds.',
+      `Three rounds on three different games, drawn from: ${GAMES_SENTENCE}.`,
+      'Both players get exactly the same questions at the same time, and the server keeps the score.',
+      'Win two rounds to win the duel and climb the rating and the leagues.',
+    ],
+    about: [
+      'Many browser multiplayer games are shooters or io games. Duel is a multiplayer game for your head: quick to learn, never the same twice, and fair, because nobody gets an easier question.',
+      'Want to play someone you know instead of a stranger? Create a private room and send the link: you can play as many games as you like together.',
+    ],
+    faq: [
+      ['Do I play against real people?', 'Yes. Play looks for a live player first. If nobody of your level is free within a few seconds, you play a recorded round of a real player or a computer opponent, and the game tells you which.'],
+      ['Does it work on mobile?', 'Yes, on any modern phone, tablet or PC browser, and you can add it to your home screen like an app.'],
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: 'games-to-play-with-friends',
+    name: 'Games to play with friends',
+    title: 'Online Games to Play With Friends – Free, No Download',
+    description:
+      'Send a link and play a friend live: trivia, flags, chess puzzles, map quiz, mini golf and more. Free online games to play with friends, on phone or PC.',
+    h1: 'Online games to play with friends',
+    intro:
+      'Create a private room, send the link to a friend on WhatsApp, Discord or anywhere, and play each other live in short brain games. No download, no account needed, and friend games never count toward the daily limit.',
+    how: [
+      'Open 1v1game.net, choose Play a friend and create a room.',
+      'Share the link or the 5-character code; your friend joins straight from the browser.',
+      'Each game is three rounds on three random games; the room keeps the running score between you.',
+      'Rematch as many times as you like.',
+    ],
+    about: [
+      'It works as a quick party game or a long-distance one: you can be in the same room or on different continents. Because the games change every time, you test each other on trivia, geography, logic and precision, not just one skill.',
+      'Every result can be shared, so the loser can demand a rematch in the group chat.',
+    ],
+    faq: [
+      ['Does my friend need an account?', 'No. They open the link and play as a guest straight away.'],
+      ['Is it free?', 'Yes. Friend games are free and unlimited.'],
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: 'daily-quiz',
+    name: 'Daily quiz',
+    title: 'Daily Quiz Challenge – Same 3 Games for Everyone, Every Day',
+    description:
+      'A new daily challenge every day: the same three brain games for every player, one try, a streak to keep and a daily leaderboard. Free, in your browser.',
+    h1: 'The daily quiz challenge',
+    intro:
+      'Every day a new challenge appears: three games, the same for every player in the world. You get one try, your score goes on the day’s leaderboard, and playing every day builds your streak.',
+    how: [
+      'Open the Daily card on the home screen and play the day’s three games against the clock.',
+      'Everyone gets the same questions, so the daily leaderboard compares you with every other player.',
+      'One attempt per day; come back tomorrow for a new one and keep your streak alive.',
+      'The daily challenge is free and never counts toward the daily limit of ranked duels.',
+    ],
+    about: [
+      'Like the word games that everyone plays once a day, the daily challenge is short, the same for everybody and easy to compare: send your score to friends and see who did better on the same questions.',
+    ],
+    faq: [
+      ['When does the new challenge start?', 'Every day at midnight, Romanian time (22:00 UTC in winter, 21:00 UTC in summer).'],
+      ['Can I play it again?', 'No, one try per day, so every score on the leaderboard is a first try.'],
+      ...COMMON_FAQ,
+    ],
+  },
+  {
+    slug: 'free-online-games',
+    name: 'Free online games',
+    title: 'Free Online Games, No Download – 16 Quick Brain Games',
+    description:
+      'Free online games that run in any browser with nothing to install: trivia, flag quiz, map quiz, chess puzzles, Rubik’s Cube, mini golf and more, 1v1.',
+    h1: 'Free online games, no download',
+    intro:
+      'Sixteen quick brain games in one free site: no download, no install, no sign-up needed. Open the page, press Play and you are in a live 1v1 duel within seconds, on phone or PC.',
+    how: [
+      `The games: ${GAMES_SENTENCE}.`,
+      'Each duel is three rounds of about a minute and a half; a whole game takes around five minutes.',
+      'Guests can play right away; a free account (nickname and password, no email) keeps your rating.',
+      'Ads keep it free; there is an optional one-time Premium with no ads and unlimited ranked duels.',
+    ],
+    about: [
+      'Short sessions are the point: one duel fits in a coffee break, and because the three games are drawn at random, each one feels different. If you only like one kind of game, practice mode lets you play it alone, and private rooms let you play friends.',
+    ],
+    faq: [
+      ['Do I need to install anything?', 'No. Everything runs in the browser; you can optionally add it to your home screen.'],
+      ['Are the games really free?', 'Yes. Five ranked duels a day are free, and friend games, practice and the daily challenge are free and unlimited.'],
       ...COMMON_FAQ,
     ],
   },
@@ -760,7 +978,7 @@ ${o.bodyHtml}
 </main>
 <footer>
 ${hasPack() ? FOOTER_LANG_LINKS : ''}
-<nav class="foot"><strong>Games</strong> <a href="/trivia">Trivia duel</a> <a href="/chess-puzzles">Chess puzzles</a> <a href="/flag-quiz">Flag quiz</a> <a href="/rubiks-cube">Rubik’s Cube</a> <a href="/split-the-shape">Split the shape</a> <a href="/color-game">Guess the color</a> <a href="/mini-golf">Mini golf</a> <a href="/timeline-game">Timeline</a> <a href="/estimation-game">Estimation game</a> <a href="/guess-the-year">Guess the year</a> <a href="/price-guessing-game">Price game</a> <a href="/followers-game">Followers game</a></nav><p>© ${new Date().getFullYear()} Duel on 1v1game.net · 1v1 brain games in your browser · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+<nav class="foot"><strong>Games</strong> <a href="/trivia">Trivia duel</a> <a href="/chess-puzzles">Chess puzzles</a> <a href="/flag-quiz">Flag quiz</a> <a href="/rubiks-cube">Rubik’s Cube</a> <a href="/split-the-shape">Split the shape</a> <a href="/color-game">Guess the color</a> <a href="/mini-golf">Mini golf</a> <a href="/timeline-game">Timeline</a> <a href="/estimation-game">Estimation game</a> <a href="/guess-the-year">Guess the year</a> <a href="/price-guessing-game">Price game</a> <a href="/followers-game">Followers game</a> <a href="/map-quiz">Map quiz</a> <a href="/guess-the-country">Guess the country</a> <a href="/history-photo-quiz">History photo quiz</a> <a href="/car-quiz">Car quiz</a></nav><p>© ${new Date().getFullYear()} Duel on 1v1game.net · 1v1 brain games in your browser · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
 </footer>
 </body>
 </html>`;
