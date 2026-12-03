@@ -83,7 +83,7 @@ describe('premium', () => {
     const u = account('BuyerThree');
     expect((await post('/icons/char-fox/select', u.token)).status).toBe(402);
     expect((await post('/frame/gold', u.token)).status).toBe(402);
-    expect((await post('/frame/league', u.token)).status).toBe(200);
+    expect((await post('/frame/none', u.token)).status).toBe(200);
     db.setPremium(u.id, true);
     expect((await post('/icons/char-fox/select', u.token)).status).toBe(200);
     const me = await (await post('/frame/gold', u.token)).json() as any;

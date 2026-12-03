@@ -29,13 +29,13 @@ export interface Frame {
 /** Avatar borders. Drawn by the client (`client/src/components/Frame.tsx`). */
 export const FRAMES: Frame[] = [
   { id: 'none', name: 'No border', premium: false },
-  { id: 'league', name: 'League colour', premium: false },
+  { id: 'prism', name: 'Holo prism', premium: true },
+  { id: 'comet', name: 'Golden comet', premium: true },
   { id: 'gold', name: 'Gold', premium: true },
   { id: 'sunset', name: 'Sunset', premium: true },
   { id: 'ocean', name: 'Ocean spin', premium: true },
   { id: 'neon', name: 'Neon pulse', premium: true },
   { id: 'dashes', name: 'Orbit dashes', premium: true },
-  { id: 'double', name: 'Double ring', premium: true },
   { id: 'sparkle', name: 'Sparkles', premium: true },
   { id: 'flame', name: 'Flame', premium: true },
 ];

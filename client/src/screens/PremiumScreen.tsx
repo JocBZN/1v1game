@@ -10,7 +10,7 @@ import { FloatingShapes } from '../components/Fun';
 import { PlayerName } from '../components/Frame';
 
 const CHARS = ['char-fox', 'char-robot', 'char-ninja', 'char-astro', 'char-dragon', 'char-alien'];
-const FRAMES = ['gold', 'ocean', 'flame', 'sparkle'];
+const FRAMES = ['prism', 'comet', 'gold', 'flame'];
 
 const PERKS = [
   { icon: InfinityIcon, title: 'Unlimited duels', text: 'Play ranked 1v1 as much as you want. Free accounts get 5 a day.' },

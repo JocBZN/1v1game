@@ -320,3 +320,8 @@ html.has-bg .default-deco {
     width: min(calc(100% - 48px), 840px);
   }
 }
+
+/* Holo prism border: the colours drift round the wheel on top of the spin */
+.frame-hue { animation: frame-hue 4s linear infinite; }
+@keyframes frame-hue { to { filter: hue-rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .frame-hue { animation: none; } }

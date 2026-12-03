@@ -19,9 +19,53 @@ export function AvatarFrame({ frame, size, color, children }: { frame?: string |
 
   let deco: ReactNode = null;
   switch (frame) {
-    case 'league':
-      deco = ring(color ?? '#15788c');
+    case 'prism': {
+      // a holographic ring: a blurred halo and the ring itself turn and shift hue, a white glint runs the other way
+      const holo = 'conic-gradient(#ff4d8d, #ffb03c, #ffe76b, #3ee6a8, #2bb6ff, #9b6bff, #ff4d8d)';
+      deco = (
+        <>
+          <span aria-hidden className="frame-hue absolute inset-0">
+            <motion.span className="absolute inset-0 rounded-full" style={{ background: holo, filter: `blur(${Math.max(4, pad * 1.4)}px)`, opacity: 0.85 }} {...spin(2.6)} />
+            <motion.span className="absolute inset-0 rounded-full" style={{ background: holo }} {...spin(2.6)} />
+          </span>
+          <motion.span
+            aria-hidden
+            className="absolute inset-0 rounded-full"
+            style={{ background: 'conic-gradient(transparent 0 62%, #fff0 66%, #ffffffee 74%, #fff0 82%, transparent 0)' }}
+            {...(still ? {} : { animate: { rotate: -360 }, transition: { duration: 1.3, repeat: Infinity, ease: 'linear' as const } })}
+          />
+        </>
+      );
       break;
+    }
+    case 'comet': {
+      // two gold comets chase each other round a dark ring; their tails fade behind them and the ring breathes light
+      const tail = (c1: string, c2: string) => `conic-gradient(transparent 0deg 190deg, ${c1}66 280deg, ${c1} 330deg, ${c2} 356deg, transparent 360deg)`;
+      const head = (s: number) => (
+        <span aria-hidden className="absolute left-1/2 top-0 rounded-full bg-white" style={{ width: s, height: s, translate: `-50% ${pad / 2 - s / 2}px`, boxShadow: `0 0 ${s}px #fff3b0, 0 0 ${s * 2.4}px #ffb03c, 0 0 ${s * 4}px #ff8a1f` }} />
+      );
+      const dot = Math.max(4, pad * 1.25);
+      deco = (
+        <>
+          <motion.span
+            aria-hidden
+            className="absolute inset-0 rounded-full"
+            style={{ background: 'radial-gradient(circle, #2a1e12 58%, #4a3214 100%)' }}
+            animate={still ? undefined : { boxShadow: ['0 0 4px #c9922e66', `0 0 ${pad * 3}px #ffcf5a`, '0 0 4px #c9922e66'] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          <motion.span aria-hidden className="absolute inset-0 rounded-full" {...spin(1.6)}>
+            <span className="absolute inset-0 rounded-full" style={{ background: tail('#c9922e', '#fff3b0') }} />
+            {head(dot)}
+          </motion.span>
+          <motion.span aria-hidden className="absolute inset-0 rounded-full" style={{ rotate: 180 }} {...(still ? {} : { animate: { rotate: 540 }, transition: { duration: 1.6, repeat: Infinity, ease: 'linear' as const } })}>
+            <span className="absolute inset-0 rounded-full" style={{ background: tail('#b8742a', '#ffd86b'), opacity: 0.8 }} />
+            {head(dot * 0.75)}
+          </motion.span>
+        </>
+      );
+      break;
+    }
     case 'gold':
       deco = <motion.span aria-hidden className="absolute inset-0 rounded-full" style={{ background: 'conic-gradient(#f6d365, #c9922e, #fff3b0, #c9922e, #f6d365)' }} {...spin(6)} />;
       break;
@@ -44,11 +88,6 @@ export function AvatarFrame({ frame, size, color, children }: { frame?: string |
       break;
     case 'dashes':
       deco = <motion.span aria-hidden className="absolute inset-0 rounded-full border-[3px] border-dashed" style={{ borderColor: '#ff6973' }} {...spin(8)} />;
-      break;
-    case 'double':
-      deco = (
-        <span aria-hidden className="absolute inset-0 rounded-full" style={{ boxShadow: `inset 0 0 0 ${Math.max(2, pad * 0.45)}px #46425e, inset 0 0 0 ${pad}px #ffb0a3` }} />
-      );
       break;
     case 'sparkle':
       deco = (
