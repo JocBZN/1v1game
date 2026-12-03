@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { StreakFlame } from '../components/Daily';
 import confetti from 'canvas-confetti';
-import { ArrowRight, ArrowUpRight, CircleDollarSign as Coin, Crown, Equal, Flag, Home, ShieldX, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarCheck, CircleDollarSign as Coin, Crown, Equal, Flag, Home, ShieldX, Trophy, Users } from 'lucide-react';
 import { DOMAINS, type DomainId } from '../lib/domains';
 import { LEAGUE_META, leagueRank } from '../lib/leagues';
 import type { DuelResult, Found, RatingChange, RoomState } from '../state/duel';
@@ -107,11 +107,13 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
   const still = useReducedMotion();
   const win = result.result === 'win';
   const loss = result.result === 'loss';
-  const title = win ? 'Victory' : loss ? 'Defeat' : 'Draw';
-  const subtitle = win ? 'You won the duel.' : loss ? 'So close. Get the next one.' : 'Nobody blinked.';
-  const color = win ? 'text-teal' : loss ? 'text-red' : 'text-orange-strong';
-  const HeroIcon = win ? Trophy : loss ? ShieldX : Equal;
-  const heroBg = win ? '#15788c' : loss ? '#ff6973' : '#46425e';
+  const solo = !!result.opponent.solo;
+  const total = result.rounds.reduce((n, r) => n + r.you, 0);
+  const title = solo ? 'Done!' : win ? 'Victory' : loss ? 'Defeat' : 'Draw';
+  const subtitle = solo ? `${total} points across today’s 3 games.` : win ? 'You won the duel.' : loss ? 'So close. Get the next one.' : 'Nobody blinked.';
+  const color = solo ? 'text-teal' : win ? 'text-teal' : loss ? 'text-red' : 'text-orange-strong';
+  const HeroIcon = solo ? CalendarCheck : win ? Trophy : loss ? ShieldX : Equal;
+  const heroBg = solo ? '#15788c' : win ? '#15788c' : loss ? '#ff6973' : '#46425e';
   const general = result.ratingChanges?.general;
   const domainChanges = Object.entries(result.ratingChanges ?? {}).filter(([k]) => k !== 'general') as [DomainId, RatingChange][];
   const leagueUp = result.league && result.league.before !== result.league.after;
@@ -177,7 +179,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
     </div>
   );
 
-  const faceOff = (
+  const faceOff = solo ? null : (
     <div className="flex items-stretch gap-2 sm:gap-3">
       <Side name={found?.you.name ?? 'You'} avatar={found?.you.avatar} frame={found?.you.frame} premium={found?.you.premium} colors={found?.you.colors} wins={result.roundWins[0]} side="me" won={win} />
       <div className="relative z-10 shrink-0 self-center"><VsBubble size={52} /></div>
@@ -214,10 +216,10 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
               <div className="truncate text-sm font-bold" style={{ color: m.color }}>{m.name}</div>
               <div className="text-[11px] font-semibold text-text/60">Round {i + 1}</div>
             </div>
-            <span className="font-display text-lg font-bold tabular-nums text-me">{r.you}</span>
-            <span className="text-text/40">–</span>
-            <span className="font-display text-lg font-bold tabular-nums text-red">{r.opponent}</span>
-            <span className={`ml-1 w-12 rounded-full py-0.5 text-center text-[10px] font-bold uppercase tracking-wide ${tag.c}`}>{tag.t}</span>
+            <span className="font-display text-lg font-bold tabular-nums text-me">{r.you}{solo && <span className="ml-1 text-xs font-semibold text-muted">pts</span>}</span>
+            {!solo && <span className="text-text/40">–</span>}
+            {!solo && <span className="font-display text-lg font-bold tabular-nums text-red">{r.opponent}</span>}
+            {!solo && <span className={`ml-1 w-12 rounded-full py-0.5 text-center text-[10px] font-bold uppercase tracking-wide ${tag.c}`}>{tag.t}</span>}
           </motion.div>
         );
       })}
@@ -373,7 +375,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
       {/* ---------- phone / tablet ---------- */}
       <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-4 pb-6 pt-6 safe-bottom sm:px-6 md:max-w-xl lg:hidden">
         <motion.div {...enter(0)}>{hero}</motion.div>
-        <motion.div {...enter(1)} className="mt-2">{faceOff}</motion.div>
+        {faceOff && <motion.div {...enter(1)} className="mt-2">{faceOff}</motion.div>}
         <motion.div {...enter(2)}>{rounds}</motion.div>
         {rating && <motion.div {...enter(3)}>{rating}</motion.div>}
         <motion.div {...enter(4)} className="grid gap-3 empty:hidden">{extras}</motion.div>
@@ -392,13 +394,13 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
           <div className="flex min-h-0 flex-col gap-7">
             <header className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></header>
             {hero}
-            <div className="mt-3">{faceOff}</div>
+            {faceOff && <div className="mt-3">{faceOff}</div>}
             <div className="mt-auto">{actions}</div>
           </div>
           <div className="flex min-h-0 flex-col gap-4">
             <div className="flex items-baseline justify-between">
               <span className="font-display text-xl font-bold">Rounds</span>
-              <span className="text-xs text-muted">best of 3</span>
+              <span className="text-xs text-muted">{solo ? 'against the clock' : 'best of 3'}</span>
             </div>
             {rounds}
             {rating}

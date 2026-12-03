@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
+import { Timer } from 'lucide-react';
 import { DOMAINS, DOMAIN_LIST, type DomainId } from '../lib/domains';
 import type { Found } from '../state/duel';
 import { AsyncTag, Avatar, LeagueBadge, Screen, TopicIcon } from '../components/ui';
@@ -95,6 +96,15 @@ function Fighter({ name, avatar, frame, premium, colors, league, side }: { name:
 }
 
 export function VsHeader({ found, roundWins }: { found: Found; roundWins: [number, number] }) {
+  if (found.opponent.solo) {
+    // daily challenge: just you, against the clock
+    return (
+      <div className="mx-auto flex w-full max-w-xs flex-col items-center gap-3">
+        <Fighter name={found.you.name} avatar={found.you.avatar} frame={found.you.frame} premium={found.you.premium} colors={found.you.colors} league={found.you.league} side="me" />
+        <span className="flex items-center gap-1.5 rounded-full bg-slate px-3 py-1 text-xs font-bold text-cream"><Timer size={13} /> Solo · against the clock</span>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center justify-between gap-2 sm:gap-3">
       <Fighter name={found.you.name} avatar={found.you.avatar} frame={found.you.frame} premium={found.you.premium} colors={found.you.colors} league={found.you.league} side="me" />
@@ -123,7 +133,7 @@ export function FoundScreen({ found }: { found: Found }) {
         transition={{ type: 'spring', stiffness: 260, damping: 16 }}
         className="relative text-center font-display text-3xl font-bold tracking-tight text-teal lg:text-4xl"
       >
-        Opponent found
+        {found.opponent.solo ? 'Daily challenge' : 'Opponent found'}
       </motion.div>
       <div className="relative mt-7">
         <VsHeader found={found} roundWins={[0, 0]} />

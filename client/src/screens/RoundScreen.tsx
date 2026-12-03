@@ -59,10 +59,10 @@ export function RoundScreen() {
       <div>
         <div className="flex items-center gap-2">
           <LiveScore name={found.you.name} avatar={found.you.avatar} frame={found.you.frame} premium={found.you.premium} colors={found.you.colors} score={scores.you} side="me" />
-          <div className="relative z-10 shrink-0"><VsBubble size={46} still>
+          {!found.opponent.solo && <div className="relative z-10 shrink-0"><VsBubble size={46} still>
             <span className="mt-0.5 text-[11px] tabular-nums opacity-90">{state.roundWins[0]}:{state.roundWins[1]}</span>
-          </VsBubble></div>
-          <LiveScore name={found.opponent.name} avatar={found.opponent.avatar} frame={found.opponent.frame} premium={found.opponent.premium} colors={found.opponent.colors} score={scores.opponent} side="foe" async={found.opponent.async} sub={oppSub} />
+          </VsBubble></div>}
+          {!found.opponent.solo && <LiveScore name={found.opponent.name} avatar={found.opponent.avatar} frame={found.opponent.frame} premium={found.opponent.premium} colors={found.opponent.colors} score={scores.opponent} side="foe" async={found.opponent.async} sub={oppSub} />}
         </div>
         <div className="mt-2.5 flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3" style={{ background: meta.soft }} title={meta.name}>
           <TopicIcon domain={round.domain} size={26} solid />
@@ -72,7 +72,7 @@ export function RoundScreen() {
         </div>
       </div>
 
-      {!state.opponentConnected && (
+      {!state.opponentConnected && !found.opponent.solo && (
         <div className="mt-2 rounded-xl bg-orange-soft px-3 py-2 text-center text-xs font-medium text-orange-strong">
           Your opponent disconnected… if they’re not back in 15s, you win.
         </div>

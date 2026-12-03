@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { Equal, ThumbsDown, Trophy } from 'lucide-react';
+import { Check, Equal, ThumbsDown, Trophy } from 'lucide-react';
 import { DOMAINS } from '../lib/domains';
 import type { Found, RoundEnd } from '../state/duel';
 import { Screen, TopicIcon, useAnimatedNumber } from '../components/ui';
@@ -11,9 +11,10 @@ export function RoundEndScreen({ found, data }: { found: Found; data: RoundEnd }
   const opp = useAnimatedNumber(data.opponent, 700);
   const won = data.winner === 'you';
   const lost = data.winner === 'opponent';
-  const title = won ? 'Round won' : lost ? 'Round lost' : 'Tie';
-  const color = won ? 'text-cyan-strong' : lost ? 'text-red' : 'text-orange-strong';
-  const Icon = won ? Trophy : lost ? ThumbsDown : Equal;
+  const solo = !!found.opponent.solo;
+  const title = solo ? 'Round done' : won ? 'Round won' : lost ? 'Round lost' : 'Tie';
+  const color = solo ? 'text-teal' : won ? 'text-cyan-strong' : lost ? 'text-red' : 'text-orange-strong';
+  const Icon = solo ? Check : won ? Trophy : lost ? ThumbsDown : Equal;
 
   return (
     <Screen className="justify-center">
@@ -38,8 +39,9 @@ export function RoundEndScreen({ found, data }: { found: Found; data: RoundEnd }
         </motion.div>
         <div className="mt-5 flex items-center justify-center gap-6 font-display text-5xl font-bold tabular-nums tracking-tight">
           <span className="text-me">{you}</span>
-          <span className="text-xl text-line-strong">–</span>
-          <span className="text-foe">{opp}</span>
+          {!solo && <span className="text-xl text-line-strong">–</span>}
+          {!solo && <span className="text-foe">{opp}</span>}
+          {solo && <span className="-ml-4 self-end pb-2 text-base text-muted">pts</span>}
         </div>
         <div className="mt-5 text-sm font-medium text-muted">{data.last ? 'Calculating the result…' : 'Next round coming up…'}</div>
       </motion.div>

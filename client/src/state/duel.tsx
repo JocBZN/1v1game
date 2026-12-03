@@ -9,6 +9,8 @@ export interface PlayerInfo {
   frame?: string | null;
   premium?: boolean;
   colors?: string[] | null;
+  /** the daily challenge: no opponent, you play alone against the clock */
+  solo?: boolean;
   rating: number;
   league: League['id'];
   async: boolean;

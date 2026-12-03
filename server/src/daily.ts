@@ -1,6 +1,6 @@
 /**
- * Daily challenge: the same three games with the same questions for everyone, against the same
- * bot, once a day (Romania days). Scores go on a daily leaderboard; playing on consecutive days
+ * Daily challenge: the same three games with the same questions for everyone, played solo against
+ * the clock, once a day (Romania days). Scores go on a daily leaderboard; playing on consecutive days
  * builds a streak.
  */
 import { nameColors } from './premium';
@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS daily_results_score ON daily_results(day, finished, s
 /** Games that never come up in the daily challenge (the Rubik's Cube is for private rooms only). */
 const EXCLUDED: readonly DomainId[] = ['cube'];
 export const DAILY_BOT_RATING = 1550;
-export const DAILY_BOT_NAME = 'Daily Bot';
+export const DAILY_BOT_NAME = 'Solo';
 
 export const today = (now = Date.now()) => roDay(now);
 
@@ -58,11 +58,12 @@ export function dailyPlan(day: string): { opponent: SlotInit; plans: RoundPlan[]
   const plans = domains.map((domain) => {
     const mode = getMode(domain);
     const content = mode.generateRound(rng);
-    return { domain, content, scripts: [null, mode.simulateBot(content, DAILY_BOT_RATING, rng)] as RoundPlan['scripts'] };
+    // nobody on the other side: an empty slot that is done from the start, so each round ends when you finish
+    return { domain, content, scripts: [null, null] as RoundPlan['scripts'] };
   });
   const snap = { rating: DAILY_BOT_RATING, rd: 120, vol: 0.06 };
   const ratings = Object.fromEntries(RATING_TRACKS.map((t) => [t, { ...snap }])) as SlotInit['ratings'];
-  return { opponent: { kind: 'bot', userId: null, name: DAILY_BOT_NAME, ratings }, plans, domains };
+  return { opponent: { kind: 'bot', userId: null, name: DAILY_BOT_NAME, solo: true, ratings }, plans, domains };
 }
 
 export function hasPlayed(userId: number, day = today()): boolean {

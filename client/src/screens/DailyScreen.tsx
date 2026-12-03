@@ -109,7 +109,7 @@ export function DailyScreen({ me, daily, connected, onPlay, onBack }: {
               </motion.div>
             ))}
           </div>
-          <p className="mt-3 text-xs opacity-75">Everyone gets the same questions and the same opponent. One try a day, no rating at stake: just your score against the world.</p>
+          <p className="mt-3 text-xs opacity-75">No opponent: just you, the same 3 games and questions as everyone, against the clock. One try a day, no rating at stake: your score against the world.</p>
           {done ? (
             <div className="mt-4 flex items-center justify-between rounded-2xl bg-cream/10 px-4 py-3">
               <span className="text-sm">Your score</span>
