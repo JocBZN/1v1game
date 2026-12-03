@@ -1,18 +1,44 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Clock, Crown, Target, Users, X } from 'lucide-react';
+import { Clock, Crown, Target, Tv, Users, X } from 'lucide-react';
+import { api } from '../lib/api';
+import { rewarded } from '../lib/h5ads';
+import { track } from '../lib/analytics';
 import type { DailyLimit } from '../state/duel';
 import { untilText, useConfig } from '../lib/config';
 
 /** Shown when a free account has used today's ranked duels. */
-export function LimitSheet({ limit, onClose, onPremium, onFriend, onPractice }: {
+export function LimitSheet({ limit, onClose, onPremium, onFriend, onPractice, onExtraDuel }: {
   limit: DailyLimit;
   onClose: () => void;
   onPremium: () => void;
   onFriend: () => void;
   onPractice: () => void;
+  /** A rewarded ad was watched and the server gave back one duel. */
+  onExtraDuel: () => void;
 }) {
   const cfg = useConfig();
   const price = cfg?.premium.price ?? '$6.99';
+  // Rewarded ad: only offered if Google has one ready; watching it to the end gives one more duel today.
+  const [show, setShow] = useState<(() => void) | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let live = true;
+    void rewarded('extra_duel', (fn) => live && setShow(() => fn)).then(async (watched) => {
+      if (!live) return;
+      setShow(null);
+      if (!watched) return;
+      try {
+        await api.rewardDuel();
+        track('rewarded_ad_duel');
+        onExtraDuel();
+      } catch {
+        setMsg('That’s all the extra duels for today.');
+      }
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate/40 p-3 backdrop-blur-sm sm:items-center" onClick={onClose}>
       <motion.div
@@ -37,6 +63,17 @@ export function LimitSheet({ limit, onClose, onPremium, onFriend, onPractice }: 
           </span>
           <Crown size={22} />
         </button>
+
+        {show && (
+          <button onClick={() => { track('rewarded_ad_start'); show(); }} className="mt-2.5 flex w-full items-center justify-between rounded-3xl bg-teal px-5 py-3.5 text-left text-cream">
+            <span>
+              <span className="block font-display text-base font-bold">Watch a short ad</span>
+              <span className="block text-xs opacity-85">and play one more duel now</span>
+            </span>
+            <Tv size={20} />
+          </button>
+        )}
+        {msg && <p className="mt-2 text-center text-xs text-muted">{msg}</p>}
 
         <div className="mt-3 grid grid-cols-2 gap-2.5 text-sm">
           <button onClick={onFriend} className="flex flex-col items-center gap-1 rounded-2xl bg-sunken/60 px-3 py-3 font-semibold">

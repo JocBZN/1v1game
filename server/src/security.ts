@@ -56,13 +56,15 @@ function analyticsOrigins() {
       'https://pagead2.googlesyndication.com', 'https://*.googlesyndication.com', 'https://*.g.doubleclick.net',
       'https://*.doubleclick.net', 'https://*.google.com', 'https://*.gstatic.com', 'https://*.googleadservices.com',
       'https://*.adtrafficquality.google', 'https://fundingchoicesmessages.google.com',
+      // H5 Games Ads (interstitial and rewarded video) play through Google's IMA SDK.
+      'https://imasdk.googleapis.com', 'https://*.googlevideo.com',
     ];
     script.push(...google);
     connect.push(...google);
     img.push('https:');
     frame.push(...google);
   }
-  return { script, connect, img, frame, blobWorker: !!cfg.posthog };
+  return { script, connect, img, frame, media: ads, blobWorker: !!cfg.posthog };
 }
 
 export function contentSecurityPolicy(inlineScriptHashes: string[] = [], opts: { framable?: boolean } = {}): string {
@@ -79,6 +81,7 @@ export function contentSecurityPolicy(inlineScriptHashes: string[] = [], opts: {
     // PostHog's session replay compresses in a blob: worker.
     `worker-src ${self}${a.blobWorker ? ' blob:' : ''}`,
     ...(a.frame.length ? [`frame-src ${self} ${a.frame.join(' ')}`] : []),
+    ...(a.media ? [`media-src ${self} blob: https:`] : []),
     `manifest-src ${self}`,
     "object-src 'none'",
     `base-uri ${self}`,

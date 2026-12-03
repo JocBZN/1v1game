@@ -278,6 +278,20 @@ const stmtDailyInc = db.prepare(`
   ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1`);
 const stmtDailyPrune = db.prepare('DELETE FROM daily_duels WHERE day < ?');
 
+/** Rewarded ads: each one watched gives back one free ranked duel, up to REWARDED_PER_DAY a day. */
+export const REWARDED_PER_DAY = 3;
+db.exec('CREATE TABLE IF NOT EXISTS ad_rewards (user_id INTEGER NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day))');
+const stmtRewardGet = db.prepare('SELECT n FROM ad_rewards WHERE user_id = ? AND day = ?');
+const stmtRewardInc = db.prepare('INSERT INTO ad_rewards (user_id, day, n) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1');
+const stmtDailyDec = db.prepare('UPDATE daily_duels SET n = MAX(0, n - 1) WHERE user_id = ? AND day = ?');
+export const grantRewardedDuel = db.transaction((userId: number, day: string): { ok: boolean; count: number } => {
+  const n = (stmtRewardGet.get(userId, day) as { n: number } | undefined)?.n ?? 0;
+  if (n >= REWARDED_PER_DAY) return { ok: false, count: n };
+  stmtRewardInc.run(userId, day);
+  stmtDailyDec.run(userId, day);
+  return { ok: true, count: n + 1 };
+});
+
 const stmtGetPurchase = db.prepare('SELECT user_id, status FROM purchases WHERE order_id = ?');
 export const getPurchase = (orderId: string) => stmtGetPurchase.get(orderId) as { user_id: number; status: string } | undefined;
 

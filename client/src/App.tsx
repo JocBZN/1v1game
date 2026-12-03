@@ -18,6 +18,7 @@ import { PremiumScreen } from './screens/PremiumScreen';
 import { DailyScreen } from './screens/DailyScreen';
 import { useDaily } from './lib/daily';
 import { LimitSheet } from './components/LimitSheet';
+import { interstitial, warmUpAds } from './lib/h5ads';
 import { AdBlockGate } from './components/AdBlockGate';
 import { useAdBlock } from './lib/adblock';
 import { useConfig } from './lib/config';
@@ -97,6 +98,7 @@ function Game(props: Parameters<typeof GameScreens>[0]) {
           onPremium={() => { duel.clearLimit(); track('limit_premium_click'); go('premium'); }}
           onFriend={() => { duel.clearLimit(); go('friend'); }}
           onPractice={() => { duel.clearLimit(); go('games'); }}
+          onExtraDuel={() => { duel.clearLimit(); duel.play(null); }}
         />
       )}
     </>
@@ -206,7 +208,8 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
             }
             if (state.result!.practice) return duel.practice(state.result!.practice);
             if (state.result!.friendly && duel.room) return duel.rematch();
-            setBanOpen(true);
+            // A natural pause between two ranked duels: the only place a full-screen ad may appear.
+            void interstitial('next_duel', !!me.user.premium).then(() => setBanOpen(true));
           }}
           onLeaderboard={() => {
             track('result_action', { action: 'leaderboard', result: state.result!.result });
@@ -333,6 +336,7 @@ export default function App() {
 
   // Analytics: browser events belong to the same person as the server's game events.
   useEffect(() => {
+    if (me) warmUpAds(!!me.user.premium);
     if (me) identifyUser(me.user, { rating: Math.round(me.ratings.general.rating), league: me.league.id, games: me.ratings.general.games });
   }, [me]);
 

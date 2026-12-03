@@ -1,7 +1,7 @@
 import { capture } from './analytics';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { authenticate, changePassword, createGuest, login, register } from './auth';
-import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground, setNameColors } from './db';
+import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground, setNameColors, grantRewardedDuel } from './db';
 import { FREE_DAILY_DUELS, PREMIUM_PRICE, cleanNameColors, getBackground, getFrame, nameColors, nextUtcMidnight, utcDay } from './premium';
 import { checkoutEnabled, checkoutUrl } from './payments';
 import { PROFILE_ICONS, getProfileIcon } from './icons';
@@ -104,9 +104,25 @@ export function createApi() {
     res.json({
       premium: { price: PREMIUM_PRICE, enabled: checkoutEnabled(), freeDailyDuels: FREE_DAILY_DUELS },
       ads: client
-        ? { client, slots: { home: process.env.ADSENSE_SLOT_HOME || null, result: process.env.ADSENSE_SLOT_RESULT || null } }
+        ? {
+            client,
+            slots: { home: process.env.ADSENSE_SLOT_HOME || null, result: process.env.ADSENSE_SLOT_RESULT || null },
+            // H5 Games Ads (interstitials between duels, rewarded ads for an extra duel): set ADSENSE_H5=on once
+            // AdSense has approved the site for games, or ADSENSE_H5=test to see Google's test ads.
+            h5: process.env.ADSENSE_H5 === 'on' || process.env.ADSENSE_H5 === 'test' ? { test: process.env.ADSENSE_H5 === 'test' } : null,
+          }
         : null,
     });
+  });
+
+  // Rewarded ad watched: one more free ranked duel today (at most REWARDED_PER_DAY a day).
+  api.post('/ads/reward', requireAuth, rateLimit(10, 60 * 60_000), (req: AuthedRequest, res) => {
+    const user = getUserById(req.user!.id);
+    if (!user || user.premium) return res.status(400).json({ error: 'not needed' });
+    const r = grantRewardedDuel(user.id, utcDay());
+    if (!r.ok) return res.status(429).json({ error: 'limit' });
+    capture(user.id, 'rewarded_ad_duel', { today: r.count });
+    res.json({ ok: true, used: dailyDuels(user.id, utcDay()) });
   });
 
   // Daily challenge: today's games, your result and streak, the day's leaderboard.

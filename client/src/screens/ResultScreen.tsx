@@ -1,8 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { StreakFlame } from '../components/Daily';
 import confetti from 'canvas-confetti';
-import { ArrowRight, ArrowUpRight, CalendarCheck, CircleDollarSign as Coin, Crown, Equal, Flag, Home, ShieldX, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarCheck, CircleDollarSign as Coin, Crown, Equal, Flag, Home, Share2, ShieldX, Trophy, Users } from 'lucide-react';
 import { DOMAINS, type DomainId } from '../lib/domains';
 import { LEAGUE_META, leagueRank } from '../lib/leagues';
 import type { DuelResult, Found, RatingChange, RoomState } from '../state/duel';
@@ -12,6 +12,7 @@ import { SignupPrompt } from '../components/SignupPrompt';
 import type { Me } from '../lib/api';
 import { PlayerName } from '../components/Frame';
 import { AdSlot } from '../components/AdSlot';
+import { track } from '../lib/analytics';
 
 /** Why the rating moved more or less than usual: streak, score margin, record. */
 function FactorChips({ f }: { f: NonNullable<DuelResult['ratingFactors']> }) {
@@ -312,6 +313,26 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
       : 'Rematch'
     : 'Another duel';
 
+  // Challenge someone: the share sheet on phones, the clipboard elsewhere.
+  const [shared, setShared] = useState('');
+  const games = result.rounds.map((r) => DOMAINS[r.domain].name).join(', ');
+  const shareText = solo
+    ? `I scored ${total} points on today’s Daily Duel (${games}). Can you beat me?`
+    : win
+      ? `I just won a 1v1 duel at ${games}. Think you can beat me?`
+      : `${games}: 3 rounds, live, 1v1. Think you can beat me?`;
+  const share = async () => {
+    const url = `${location.origin}/?ref=share`;
+    track('result_share', { result: result.result });
+    try {
+      if (navigator.share) return await navigator.share({ title: 'Duel', text: shareText, url });
+      await navigator.clipboard.writeText(`${shareText} ${url}`);
+      setShared('Copied. Paste it in a chat.');
+    } catch {
+      /* share sheet closed */
+    }
+  };
+
   const actions = (
     <div className="grid gap-3">
       <motion.button
@@ -343,6 +364,13 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
           </motion.span>
         </span>
       </motion.button>
+      <button
+        type="button"
+        onClick={() => void share()}
+        className="flex items-center justify-center gap-2 rounded-3xl border border-line bg-surface/80 py-3 text-sm font-bold backdrop-blur hover:bg-sunken"
+      >
+        <Share2 size={17} /> {shared || 'Challenge a friend to beat you'}
+      </button>
       <div className="grid grid-cols-2 gap-3">
         {[
           { on: onLeaderboard, icon: Trophy, label: 'Leaderboard', sub: 'see where you stand', color: '#00b9be' },

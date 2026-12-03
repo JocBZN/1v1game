@@ -26,7 +26,7 @@ export interface Me {
 /** Public settings from the server: Premium price, ads. */
 export interface PublicConfig {
   premium: { price: string; enabled: boolean; freeDailyDuels: number };
-  ads: { client: string; slots: { home: string | null; result: string | null } } | null;
+  ads: { client: string; slots: { home: string | null; result: string | null }; h5?: { test: boolean } | null } | null;
 }
 
 const TOKEN_KEY = 'duel.token';
@@ -106,6 +106,7 @@ export const api = {
   selectIcon: (id: string) => request<IconState>(`/icons/${encodeURIComponent(id)}/select`, { method: 'POST', body: '{}' }),
   clearIcon: () => request<IconState>('/icons/selected', { method: 'DELETE' }),
   config: () => request<PublicConfig>('/config'),
+  rewardDuel: () => request<{ ok: true; used: number }>('/ads/reward', { method: 'POST', body: '{}' }),
   checkout: () => request<{ url: string }>('/premium/checkout'),
   setFrame: (id: string) => request<Me>(`/frame/${encodeURIComponent(id)}`, { method: 'POST', body: '{}' }),
   setNameColors: (colors: string[] | null) => request<Me>('/name-colors', { method: 'POST', body: JSON.stringify({ colors }) }),
