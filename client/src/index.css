@@ -297,9 +297,10 @@ html.has-bg .default-deco {
     background-position: left center !important;
   }
 }
-/* The big homepage card already has its own light panel. */
+/* The big homepage and end-of-duel cards already have their own light panel. */
 @media (min-width: 1024px) {
-  html:has(.home-lg) .page-bg-veil {
+  html:has(.home-lg) .page-bg-veil,
+  html:has(.result-lg) .page-bg-veil {
     display: none;
   }
 }
@@ -312,6 +313,11 @@ html.has-bg .default-deco {
     transform: translateX(-50%);
     box-shadow: 0 0 60px rgb(0 0 0 / 0.18);
   }
+}
+
+/* Over an illustrated scene the end-of-duel card is nearly solid, so the art doesn't show through. */
+html.has-scene .result-card {
+  background-color: color-mix(in srgb, var(--color-surface) 96%, transparent);
 }
 
 /* Wide screens (Premium, Leaderboard, duels) are up to 768px: the column must cover them with room. */

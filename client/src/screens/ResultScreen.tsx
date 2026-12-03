@@ -426,12 +426,12 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
       </div>
 
       {/* ---------- PC: one big panel, two columns ---------- */}
-      <div className="relative hidden min-h-full flex-col items-center justify-center gap-5 p-8 lg:flex">
+      <div className="result-lg relative hidden min-h-full flex-col items-center justify-center gap-5 p-8 lg:flex">
         <motion.div
           initial={{ opacity: 0, scale: 0.97 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-          className="grid w-[min(94vw,1060px)] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 rounded-[2.5rem] bg-surface/85 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45)] backdrop-blur"
+          className="result-card grid w-[min(94vw,1060px)] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 rounded-[2.5rem] bg-surface/85 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45)] backdrop-blur"
         >
           <div className="flex min-h-0 flex-col gap-7">
             <header className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></header>
