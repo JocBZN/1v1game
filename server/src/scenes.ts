@@ -198,23 +198,85 @@ const royal = svg(
   0.3,
 );
 
-// ─────────────────────────────────────────────── Space: a lit planet with a thin ring, a far moon
+// ─────────────────────────────────────────────── Space (animated): turning planets, an orbiting moon
 
-const space = svg(
-  `<linearGradient id="s-bg" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#0d1030"/><stop offset="1" stop-color="#070818"/></linearGradient>` +
-    `<radialGradient id="s-neb" cx=".75" cy=".3" r=".5"><stop offset="0" stop-color="#4a3a8c" stop-opacity=".35"/><stop offset="1" stop-color="#4a3a8c" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="s-planet" cx=".72" cy=".22" r=".95"><stop offset="0" stop-color="#f3b48a"/><stop offset=".38" stop-color="#d0685a"/><stop offset=".7" stop-color="#5a2448"/><stop offset="1" stop-color="#1a0f2c"/></radialGradient>` +
-    `<radialGradient id="s-moon" cx=".3" cy=".3" r=".9"><stop offset="0" stop-color="#d9dcef"/><stop offset=".6" stop-color="#8d90b5"/><stop offset="1" stop-color="#2a2c4a"/></radialGradient>` +
-    `<clipPath id="s-front"><rect x="-800" y="0" width="1600" height="400"/></clipPath>`,
-  `<rect width="${W}" height="${H}" fill="url(#s-bg)"/><rect width="${W}" height="${H}" fill="url(#s-neb)"/>` +
-    starfield(17, 420) +
-    `<g transform="translate(250 930) rotate(-14)"><ellipse rx="610" ry="92" fill="none" stroke="#f0c9a6" stroke-opacity=".35" stroke-width="3"/></g>` +
-    `<circle cx="250" cy="930" r="400" fill="url(#s-planet)"/>` +
-    `<circle cx="250" cy="930" r="400" fill="none" stroke="#ffc8a0" stroke-opacity=".28" stroke-width="5"/>` +
-    `<g transform="translate(250 930) rotate(-14)" clip-path="url(#s-front)"><ellipse rx="610" ry="92" fill="none" stroke="#f0c9a6" stroke-opacity=".75" stroke-width="3"/><ellipse rx="575" ry="84" fill="none" stroke="#f0c9a6" stroke-opacity=".3" stroke-width="1.5"/></g>` +
-    `<circle cx="1330" cy="230" r="38" fill="url(#s-moon)"/>` +
-    `<ellipse cx="1330" cy="230" rx="150" ry="40" fill="none" stroke="#9aa0d8" stroke-opacity=".18" stroke-width="1" transform="rotate(-20 1330 230)"/>`,
-  0.28,
+/**
+ * A planet that turns: wavy cloud bands and storms slide across a clipped disc (two tiles side by side,
+ * so the loop is seamless), under a fixed light-and-shadow layer that makes it read as a sphere.
+ */
+function turningPlanet(id: string, r: number, base: string, bands: [number, number, string][], spots: [number, number, number, number, string][], spin: string) {
+  const T = Math.round(r * 2.6); // one full turn of surface
+  const wave = (y: number, amp: number, n: number, ph: number, x0: number) => {
+    let d = '';
+    for (let x = 0; x <= T; x += T / 48) d += ` L${n1(x0 + x)} ${n1(y + amp * Math.sin((2 * Math.PI * n * x) / T + ph))}`;
+    return d;
+  };
+  let surface = `<rect x="0" y="${-r}" width="${2 * T}" height="${2 * r}" fill="${base}"/>`;
+  bands.forEach(([y0, y1, color], i) => {
+    for (const x0 of [0, T]) {
+      const top = wave(y0 * r, r * 0.035, 2 + (i % 3), i * 1.7, x0);
+      const bottom = wave(y1 * r, r * 0.03, 3 + (i % 2), i * 2.3 + 1, x0).split(' L').slice(1).reverse().map((p) => 'L' + p).join(' ');
+      surface += `<path d="M${top.slice(2)} ${bottom}Z" fill="${color}"/>`;
+    }
+  });
+  for (const [x, y, rx, ry, color] of spots) for (const x0 of [0, T]) surface += `<ellipse cx="${n1(x0 + x * T)}" cy="${n1(y * r)}" rx="${n1(rx * r)}" ry="${n1(ry * r)}" fill="${color}"/>`;
+  return `<clipPath id="${id}-disc"><circle r="${r}"/></clipPath>` +
+    `<g clip-path="url(#${id}-disc)"><circle r="${r}" fill="${base}"/><g class="${spin}" style="transform-origin:0 0"><g transform="translate(${-r} 0)">${surface}</g></g>` +
+    `<circle r="${r}" fill="url(#${id}-shade)"/></g>` +
+    `<circle r="${r}" fill="none" stroke="url(#${id}-rim)" stroke-width="${n1(r * 0.03)}"/>`;
+}
+const shade = (id: string, lit: string) =>
+  `<radialGradient id="${id}-shade" cx=".68" cy=".26" r=".95"><stop offset="0" stop-color="${lit}" stop-opacity=".38"/><stop offset=".32" stop-color="${lit}" stop-opacity="0"/><stop offset=".62" stop-color="#0a0618" stop-opacity=".35"/><stop offset="1" stop-color="#05030d" stop-opacity=".92"/></radialGradient>` +
+  `<linearGradient id="${id}-rim" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lit}" stop-opacity=".7"/><stop offset=".5" stop-color="${lit}" stop-opacity=".08"/><stop offset="1" stop-color="${lit}" stop-opacity="0"/></linearGradient>`;
+
+const BIG = { x: 250, y: 930, r: 400, tilt: -14 };
+const ORBIT = { rx: 640, ry: 170 };
+function moonBody() {
+  return `<circle r="34" fill="url(#sp-moon)"/><circle cx="-9" cy="-6" r="6" fill="#000" opacity=".12"/><circle cx="10" cy="9" r="4" fill="#000" opacity=".1"/>`;
+}
+/** The moon on its tilted orbit; `front` keeps only the half of the orbit in front of the planet. */
+function orbitingMoon(front: boolean) {
+  const sy = ORBIT.ry / ORBIT.rx;
+  return `<g transform="translate(${BIG.x} ${BIG.y}) rotate(${BIG.tilt}) scale(1 ${n1(sy * 1000) / 1000})"${front ? ' clip-path="url(#sp-front)"' : ''}>` +
+    `<g class="orbit"><g transform="translate(${ORBIT.rx} 0)"><g class="counter"><g transform="scale(1 ${n1((1 / sy) * 1000) / 1000})">${moonBody()}</g></g></g></g></g>`;
+}
+
+const space = animatedSvg(
+  `<linearGradient id="sp-bg" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#0d1030"/><stop offset="1" stop-color="#05060f"/></linearGradient>` +
+    `<radialGradient id="sp-neb" cx=".72" cy=".3" r=".55"><stop offset="0" stop-color="#4a3a8c" stop-opacity=".38"/><stop offset="1" stop-color="#4a3a8c" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="sp-neb2" cx=".2" cy=".2" r=".4"><stop offset="0" stop-color="#2a6f9c" stop-opacity=".22"/><stop offset="1" stop-color="#2a6f9c" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="sp-moon" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#e6e4f2"/><stop offset=".55" stop-color="#9a97b8"/><stop offset="1" stop-color="#2a2846"/></radialGradient>` +
+    `<radialGradient id="sp-glow"><stop offset=".6" stop-color="#ff9e7a" stop-opacity=".16"/><stop offset="1" stop-color="#ff9e7a" stop-opacity="0"/></radialGradient>` +
+    `<clipPath id="sp-front"><rect x="-3000" y="0" width="6000" height="3000"/></clipPath>` +
+    `<linearGradient id="sp-tail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient>` +
+    shade('big', '#ffd9b8') + shade('blue', '#d8f4ff'),
+  `.tw{animation:tw ease-in-out infinite}@keyframes tw{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.15;transform:scale(.55)}}` +
+    `.spin-big{animation:spinBig 90s linear infinite}@keyframes spinBig{to{transform:translateX(-${Math.round(400 * 2.6)}px)}}` +
+    `.spin-blue{animation:spinBlue 40s linear infinite}@keyframes spinBlue{to{transform:translateX(-${Math.round(70 * 2.6)}px)}}` +
+    `.orbit{animation:orbit 36s linear infinite}.counter{animation:counter 36s linear infinite}` +
+    `@keyframes orbit{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}@keyframes counter{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}` +
+    `.float{animation:float 14s ease-in-out infinite}@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(-14px,12px)}}` +
+    `.shoot{opacity:0;animation:shoot 16s linear infinite}@keyframes shoot{0%{opacity:0;transform:translate(0,0)}1%{opacity:1}6%{opacity:.9}8%{opacity:0;transform:translate(-520px,220px)}100%{opacity:0;transform:translate(-520px,220px)}}`,
+  `<rect width="${W}" height="${H}" fill="url(#sp-bg)"/><rect width="${W}" height="${H}" fill="url(#sp-neb)"/><rect width="${W}" height="${H}" fill="url(#sp-neb2)"/>` +
+    starfield(17, 380) +
+    twinkles(19, 60, { x: 0, y: 0, w: W, h: H }, '#ffffff') +
+    `<g class="shoot" style="animation-delay:3s"><g transform="translate(1620 60) rotate(157)"><path d="M-220 0 L0 -1.8 L0 1.8Z" fill="url(#sp-tail)"/><circle r="2.8" fill="#fff"/></g></g>` +
+    // far blue planet, turning and drifting a little
+    `<g class="float"><g transform="translate(1330 230)">` +
+    `<circle r="96" fill="url(#sp-glow)" opacity=".5"/>` +
+    turningPlanet('blue', 70, '#3d7fd6', [[-0.75, -0.5, '#6fb7f0'], [-0.2, 0.05, '#2b5fb4'], [0.3, 0.55, '#8fd0f5'], [0.7, 0.9, '#2b5fb4']], [[0.3, 0.15, 0.1, 0.06, '#e8f7ff']], 'spin-blue') +
+    `</g></g>` +
+    // the moon behind the planet, the ringed planet, then the moon in front
+    orbitingMoon(false) +
+    `<g transform="translate(${BIG.x} ${BIG.y}) rotate(${BIG.tilt})"><ellipse rx="610" ry="92" fill="none" stroke="#f0c9a6" stroke-opacity=".3" stroke-width="3"/></g>` +
+    `<circle cx="${BIG.x}" cy="${BIG.y}" r="470" fill="url(#sp-glow)"/>` +
+    `<g transform="translate(${BIG.x} ${BIG.y}) rotate(${BIG.tilt})">` +
+    turningPlanet('big', 400, '#c8605a',
+      [[-0.92, -0.74, '#e98a5c'], [-0.6, -0.42, '#a8455a'], [-0.3, -0.1, '#f2b083'], [0.02, 0.2, '#b8505a'], [0.32, 0.5, '#e0805e'], [0.62, 0.8, '#8a3550']],
+      [[0.22, -0.2, 0.09, 0.05, '#f7c9a0'], [0.71, 0.4, 0.06, 0.035, '#7a2c46']], 'spin-big') +
+    `</g>` +
+    `<g transform="translate(${BIG.x} ${BIG.y}) rotate(${BIG.tilt})" clip-path="url(#sp-front)"><ellipse rx="610" ry="92" fill="none" stroke="#f0c9a6" stroke-opacity=".8" stroke-width="3"/><ellipse rx="575" ry="84" fill="none" stroke="#f0c9a6" stroke-opacity=".3" stroke-width="1.5"/></g>` +
+    orbitingMoon(true),
 );
 
 // ─────────────────────────────────────────────── Cozy cabin: a lit window in the woods at blue hour
@@ -431,7 +493,7 @@ export const SCENES: Scene[] = [
   { id: 'medieval', name: 'Medieval', css: css(medieval, '#6b5260') },
   { id: 'poker', name: 'Poker table', css: css(poker, '#174d38') },
   { id: 'royal', name: 'Royal red', css: css(royal, '#5f0f1e') },
-  { id: 'space', name: 'Space', css: css(space, '#0b0d26') },
+  animated('space', 'Space', space, '#0b0d26'),
   animated('cabin', 'Cozy cabin', cabin, '#3d3a63'),
   { id: 'winter', name: 'Winter', css: css(winter, '#dfe7ef') },
   { id: 'christmas', name: 'Christmas', css: css(christmas, '#163b2e') },
