@@ -159,42 +159,65 @@ const poker = svg(
   0.32,
 );
 
-// ─────────────────────────────────────────────── Royal red: art-deco fans in gold on oxblood
+// ─────────────────────────────────────────────── Royal red: gold medallions and vermilion on oxblood
 
-function decoFan(cx: number, cy: number, rot: number, gold: string) {
-  let g = '';
-  for (let r = 90; r <= 330; r += 48) g += `<path d="M${r} 0 A${r} ${r} 0 0 0 0 ${-r}" fill="none" stroke="${gold}" stroke-width="${r === 330 ? 3 : 1.6}" stroke-opacity="${r === 330 ? 0.9 : 0.55}"/>`;
-  for (let i = 1; i < 9; i++) {
-    const a = (i / 9) * (Math.PI / 2);
-    g += `<line x1="${n1(90 * Math.cos(a))}" y1="${n1(-90 * Math.sin(a))}" x2="${n1(330 * Math.cos(a))}" y2="${n1(-330 * Math.sin(a))}" stroke="${gold}" stroke-opacity=".38" stroke-width="1.4"/>`;
+const GOLD = '#d4ad62', VERM = '#e0442e';
+
+/** A star polygon: n points alternating between radius ro and ri. */
+function starPoly(n: number, ro: number, ri: number, rot = -Math.PI / 2) {
+  let d = '';
+  for (let k = 0; k < n * 2; k++) {
+    const a = rot + (k * Math.PI) / n, r = k % 2 ? ri : ro;
+    d += `${k ? 'L' : 'M'}${n1(r * Math.cos(a))} ${n1(r * Math.sin(a))}`;
   }
-  g += `<path d="M0 0 L90 0 A90 90 0 0 0 0 -90Z" fill="${gold}" opacity=".9"/>`;
-  return `<g transform="translate(${cx} ${cy}) rotate(${rot})">${g}</g>`;
+  return d + 'Z';
 }
 
-/** A tall art-deco column: hairlines, a stack of chevrons and a sunburst cap. */
-function decoPillar(x: number, gold: string) {
-  let g = `<line x1="-46" y1="170" x2="-46" y2="830" stroke="${gold}" stroke-opacity=".45" stroke-width="1.2"/><line x1="46" y1="170" x2="46" y2="830" stroke="${gold}" stroke-opacity=".45" stroke-width="1.2"/>`;
-  for (let y = 330; y <= 690; y += 30) g += `<path d="M-30 ${y} L0 ${y - 18} L30 ${y}" fill="none" stroke="${gold}" stroke-opacity="${n1(0.25 + ((y - 330) / 360) * 0.5)}" stroke-width="1.6"/>`;
-  for (let i = 0; i <= 8; i++) {
-    const a = Math.PI + (i / 8) * Math.PI;
-    g += `<line x1="0" y1="260" x2="${n1(70 * Math.cos(a))}" y2="${n1(260 + 70 * Math.sin(a))}" stroke="${gold}" stroke-opacity=".5" stroke-width="1.2"/>`;
+/** A side medallion: ringed octagram with a vermilion heart, on a beaded vertical axis.
+ *  Every element keeps its own clear gap, so nothing runs into anything else. */
+function medallion(x: number, y: number) {
+  let g = '';
+  g += `<circle r="112" fill="none" stroke="${GOLD}" stroke-width="2"/><circle r="102" fill="none" stroke="${GOLD}" stroke-opacity=".35" stroke-width="1"/>`;
+  for (let k = 0; k < 32; k++) {
+    const a = (k / 32) * Math.PI * 2, r1 = 120, r2 = k % 2 ? 126 : 134;
+    g += `<line x1="${n1(r1 * Math.cos(a))}" y1="${n1(r1 * Math.sin(a))}" x2="${n1(r2 * Math.cos(a))}" y2="${n1(r2 * Math.sin(a))}" stroke="${GOLD}" stroke-opacity=".7" stroke-width="1.4"/>`;
   }
-  g += `<path d="M-70 260 A70 70 0 0 1 70 260" fill="none" stroke="${gold}" stroke-width="2"/><circle cy="260" r="14" fill="${gold}"/>`;
-  g += `<path d="M0 730 l14 14 l-14 14 l-14 -14Z" fill="${gold}"/><line x1="-46" y1="790" x2="46" y2="790" stroke="${gold}" stroke-opacity=".6"/>`;
-  return `<g transform="translate(${x} 0)">${g}</g>`;
+  g += `<path d="${starPoly(8, 88, 64, -Math.PI / 2)}" fill="none" stroke="${GOLD}" stroke-width="2"/>`;
+  g += `<path d="${starPoly(8, 50, 38, -Math.PI / 2 + Math.PI / 8)}" fill="${VERM}"/>`;
+  g += `<circle r="22" fill="none" stroke="${GOLD}" stroke-width="1.6"/><circle r="9" fill="${GOLD}"/>`;
+  // the axis: hairline segments broken around each bead
+  const beads = [-300, -200, 200, 300];
+  const gap = (v: number) => (beads.includes(v) ? 14 : 0);
+  for (const [a, b] of [[-372, -300], [-300, -200], [-200, -146], [146, 200], [200, 300], [300, 372]])
+    g += `<line x1="0" y1="${a + gap(a)}" x2="0" y2="${b - gap(b)}" stroke="${GOLD}" stroke-opacity=".55" stroke-width="1.2"/>`;
+  for (const b of beads) g += `<path d="M0 ${b - 8} L8 ${b} L0 ${b + 8} L-8 ${b}Z" fill="${Math.abs(b) === 200 ? VERM : GOLD}"/>`;
+  for (const e of [-372, 372]) g += `<path d="${starPoly(4, 16, 5)}" transform="translate(0 ${e + Math.sign(e) * 22})" fill="${GOLD}"/>`;
+  return `<g transform="translate(${x} ${y})">${g}</g>`;
+}
+
+/** Double frame with concave corners; a small four-point star sits in each corner, clear of the lines. */
+function royalFrame() {
+  const corner = (o: number, r: number) => {
+    const L = 44, x0 = o, x1 = W - o, y0 = o, y1 = H - o;
+    // where an arc of radius r centred on the frame's corner point meets this line
+    const d = n1(Math.sqrt(r * r - (o - L) ** 2));
+    return `M${L + d} ${y0} H${W - L - d} A${r} ${r} 0 0 0 ${x1} ${L + d} V${H - L - d} A${r} ${r} 0 0 0 ${W - L - d} ${y1} ` +
+      `H${L + d} A${r} ${r} 0 0 0 ${x0} ${H - L - d} V${L + d} A${r} ${r} 0 0 0 ${L + d} ${y0}Z`;
+  };
+  let f = `<path d="${corner(44, 40)}" fill="none" stroke="${GOLD}" stroke-opacity=".7" stroke-width="1.8"/>`;
+  f += `<path d="${corner(58, 56)}" fill="none" stroke="${VERM}" stroke-opacity=".55" stroke-width="1.2"/>`;
+  for (const [cx, cy] of [[44, 44], [W - 44, 44], [44, H - 44], [W - 44, H - 44]])
+    f += `<g transform="translate(${cx} ${cy})"><path d="${starPoly(4, 20, 6, Math.PI / 4 - Math.PI / 2)}" fill="${GOLD}"/><circle r="3" fill="${VERM}"/></g>`;
+  return f;
 }
 
 const royal = svg(
-  `<radialGradient id="r-bg" cx=".5" cy=".42" r=".85"><stop offset="0" stop-color="#8a1a2b"/><stop offset=".65" stop-color="#5f0f1e"/><stop offset="1" stop-color="#3a0812"/></radialGradient>` +
-    `<pattern id="r-pin" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M11 0 V22" stroke="#000" stroke-opacity=".09" stroke-width="1"/></pattern>`,
-  `<rect width="${W}" height="${H}" fill="url(#r-bg)"/><rect width="${W}" height="${H}" fill="url(#r-pin)"/>` +
-    decoFan(0, H, 0, '#d4ad62') + decoFan(W, 0, 180, '#d4ad62') + decoPillar(230, '#d4ad62') + decoPillar(W - 230, '#d4ad62') +
-    `<g fill="none" stroke="#d4ad62"><rect x="44" y="44" width="${W - 88}" height="${H - 88}" stroke-opacity=".55" stroke-width="1.5"/>` +
-    `<rect x="56" y="56" width="${W - 112}" height="${H - 112}" stroke-opacity=".3" stroke-width="1"/></g>` +
-    // stepped deco corners on the two quiet corners
-    `<path d="M44 140 H80 V80 H140 V44 M${W - 44} ${H - 140} H${W - 80} V${H - 80} H${W - 140} V${H - 44}" fill="none" stroke="#d4ad62" stroke-width="2.5"/>` +
-    `<path d="M240 160 l10 -10 l10 10 l-10 10Z M${W - 260} ${H - 160} l10 -10 l10 10 l-10 10Z" fill="#d4ad62"/>`,
+  `<radialGradient id="r-bg" cx=".5" cy=".45" r=".85"><stop offset="0" stop-color="#951d2b"/><stop offset=".6" stop-color="#651021"/><stop offset="1" stop-color="#3a0812"/></radialGradient>` +
+    `<pattern id="r-lat" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M24 4 L44 24 L24 44 L4 24Z" fill="none" stroke="${GOLD}" stroke-opacity=".07" stroke-width="1"/><circle cx="0" cy="0" r="1.6" fill="${GOLD}" fill-opacity=".14"/><circle cx="48" cy="0" r="1.6" fill="${GOLD}" fill-opacity=".14"/><circle cx="0" cy="48" r="1.6" fill="${GOLD}" fill-opacity=".14"/><circle cx="48" cy="48" r="1.6" fill="${GOLD}" fill-opacity=".14"/></pattern>` +
+    `<radialGradient id="r-halo"><stop offset="0" stop-color="${VERM}" stop-opacity=".28"/><stop offset="1" stop-color="${VERM}" stop-opacity="0"/></radialGradient>`,
+  `<rect width="${W}" height="${H}" fill="url(#r-bg)"/><rect width="${W}" height="${H}" fill="url(#r-lat)"/>` +
+    `<circle cx="200" cy="500" r="230" fill="url(#r-halo)"/><circle cx="${W - 200}" cy="500" r="230" fill="url(#r-halo)"/>` +
+    royalFrame() + medallion(200, 500) + medallion(W - 200, 500),
   0.3,
 );
 
