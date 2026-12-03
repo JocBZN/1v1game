@@ -125,7 +125,7 @@ const medieval = svg(
     tower(250, 380, 641, 54, 128, '#2a1f2c', '#ffd48a', [430, 520]) +
     tower(322, 520, 641, 36, 66, '#2a1f2c', '#ffd48a', [570]) +
     `<rect x="150" y="520" width="8" height="20" rx="4" fill="#ffd48a"/><rect x="170" y="520" width="8" height="20" rx="4" fill="#ffd48a" opacity=".7"/>` +
-    `<path d="M150 641 V605 a12 12 0 0 1 24 0 V641Z" fill="#1a1219"/>`,
+    `<path d="M150 641 V605 a12 12 0 0 1 24 0 V641Z" fill="#2a1f2c" stroke="#3a2b3a" stroke-width="2"/>`,
   0.3,
 );
 
@@ -287,7 +287,7 @@ function cabinHouse(x: number, base: number, s: number) {
     `<g class="lamp-halo"><circle cx="-6" cy="-80" r="230" fill="url(#c-glow)"/>` +
     `<ellipse cx="-6" cy="10" rx="190" ry="26" fill="url(#c-glow)"/></g>` +
     `<path d="M-130 0 V-110 L0 -230 L130 -110 V0Z" fill="${body}"/>` +
-    `<rect x="62" y="-236" width="28" height="70" fill="${body}"/>` +
+    `<rect x="62" y="-236" width="28" height="100" fill="${body}"/><rect x="57" y="-244" width="38" height="10" rx="2" fill="${body}"/>` +
     `<g class="lamp"><rect x="-40" y="-120" width="64" height="74" rx="4" fill="${warm}"/><rect x="-40" y="-120" width="64" height="74" rx="4" fill="#ff9f43" opacity=".35" class="lamp-warm"/></g>` +
     `<path d="M-8 -120 V-46 M-40 -84 H24" stroke="${body}" stroke-width="5"/>` +
     `<rect x="54" y="-82" width="40" height="82" rx="3" fill="#2c2438"/></g>`;
