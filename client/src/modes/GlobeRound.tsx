@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, MapPin } from 'lucide-react';
+import { buildLandTilesInSteps, visibleTiles, type LandTile } from '../lib/landTiles';
 import { geoCircle, geoDistance, geoGraticule10, geoOrthographic, geoPath, geoInterpolate, type GeoProjection } from 'd3-geo';
 import { useHint } from '../state/duel';
 import { feature } from 'topojson-client';
@@ -34,10 +35,14 @@ function loadLand() {
     const topo = (m.default ?? m) as unknown as Topology;
     const f = feature(topo, topo.objects.land) as unknown as { features: { geometry: Polygon | MultiPolygon }[] } | { geometry: Polygon | MultiPolygon };
     landCache = 'features' in f ? { type: 'MultiPolygon', coordinates: f.features.flatMap((x) => (x.geometry.type === 'Polygon' ? [x.geometry.coordinates] : x.geometry.coordinates)) } : f.geometry;
+    void buildLandTilesInSteps(landCache).then((t) => (tilesCache = t));
     return landCache;
   });
   return landPromise;
 }
+
+/** The 1:50m land cut into cells, so a zoomed-in globe only projects what is on screen. */
+let tilesCache: LandTile[] | null = null;
 
 /** 1:110m land, a few hundred KB lighter: drawn while the globe is moving, the 1:50m one when it rests. */
 let coarseCache: Polygon | MultiPolygon | null = null;
@@ -206,7 +211,9 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
     const s = scene.current;
     const R = r * v.zoom;
     const c = css / 2;
-    const p = geoOrthographic().scale(R).translate([c, c]).rotate([v.rot[0], v.rot[1]]).clipAngle(90).precision(moving ? 1.2 : 0.5);
+    const p = geoOrthographic().scale(R).translate([c, c]).rotate([v.rot[0], v.rot[1]]).clipAngle(90).precision(moving ? 1.2 : 0.5)
+      // cut paths at the canvas edge: zoomed in, the land would otherwise be filled thousands of px off screen
+      .clipExtent([[-8, -8], [css + 8, css + 8]]);
     proj.current = p;
     const path = geoPath(p, ctx);
     ctx.clearRect(0, 0, css, css);
@@ -239,10 +246,12 @@ export function GlobeRound({ item, feedback, onAnswer, waiting }: ModeProps<Glob
     ctx.stroke();
 
     // zoomed out and moving: the light map is plenty; zoomed in, small islands need the detailed one
+    // zoomed in and moving: only the cells of the detailed map that can be on screen
     const landNow = moving && v.zoom < 3 && coarseCache ? coarseCache : s.land;
+    const tiled = moving && v.zoom >= 3 && tilesCache && landNow === s.land;
     if (landNow) {
       ctx.beginPath();
-      path(landNow);
+      path(tiled ? visibleTiles(tilesCache!, [-v.rot[0], -v.rot[1]], Math.asin(Math.min(1, (css * 0.75) / R))) : landNow);
       ctx.lineJoin = 'round';
       ctx.fillStyle = '#fff1d4';
       ctx.fill();
