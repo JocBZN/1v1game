@@ -3,6 +3,8 @@
  * and the runtime values injected into the client's index.html (public URL, analytics IDs).
  */
 import { APP, posthogUiHost } from './analytics';
+import { TOPICS } from './contact';
+import { FREE_DAILY_DUELS, PREMIUM_PRICE } from './premium';
 import fs from 'node:fs';
 import path from 'node:path';
 import type express from 'express';
@@ -758,7 +760,7 @@ ${o.bodyHtml}
 </main>
 <footer>
 ${hasPack() ? FOOTER_LANG_LINKS : ''}
-<nav class="foot"><strong>Games</strong> <a href="/trivia">Trivia duel</a> <a href="/chess-puzzles">Chess puzzles</a> <a href="/flag-quiz">Flag quiz</a> <a href="/rubiks-cube">Rubik’s Cube</a> <a href="/split-the-shape">Split the shape</a> <a href="/color-game">Guess the color</a> <a href="/mini-golf">Mini golf</a> <a href="/timeline-game">Timeline</a> <a href="/estimation-game">Estimation game</a> <a href="/guess-the-year">Guess the year</a> <a href="/price-guessing-game">Price game</a> <a href="/followers-game">Followers game</a></nav><p>© ${new Date().getFullYear()} Duel on 1v1game.net · 1v1 brain games in your browser · <a href="/privacy">Privacy</a></p>
+<nav class="foot"><strong>Games</strong> <a href="/trivia">Trivia duel</a> <a href="/chess-puzzles">Chess puzzles</a> <a href="/flag-quiz">Flag quiz</a> <a href="/rubiks-cube">Rubik’s Cube</a> <a href="/split-the-shape">Split the shape</a> <a href="/color-game">Guess the color</a> <a href="/mini-golf">Mini golf</a> <a href="/timeline-game">Timeline</a> <a href="/estimation-game">Estimation game</a> <a href="/guess-the-year">Guess the year</a> <a href="/price-guessing-game">Price game</a> <a href="/followers-game">Followers game</a></nav><p>© ${new Date().getFullYear()} Duel on 1v1game.net · 1v1 brain games in your browser · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
 </footer>
 </body>
 </html>`;
@@ -802,7 +804,7 @@ export function homeJsonLd(): string {
  */
 const adsenseMeta = () => {
   const c = process.env.ADSENSE_CLIENT;
-  return c && /^ca-pub-d+$/.test(c) ? `<meta name="google-adsense-account" content="${c}">` : '';
+  return c && /^ca-pub-\d+$/.test(c) ? `<meta name="google-adsense-account" content="${c}">` : '';
 };
 
 export function makeIndexRenderer(distDir: string): () => { html: string; inlineScriptHash: string } {
@@ -822,26 +824,124 @@ export function makeIndexRenderer(distDir: string): () => { html: string; inline
   };
 }
 
-function privacyHtml(): string {
+/** The About, Contact, Privacy and Terms pages: plain server-rendered HTML in the same style as the game pages. */
+function legalPage(p: string, title: string, desc: string, body: string): string {
   const base = publicUrl();
-  const contact = process.env.CONTACT_EMAIL;
-  const section = (h: string, body: string) => `<h2>${h}</h2><p>${body}</p>`;
+  const nav = [['/about', 'About'], ['/contact', 'Contact'], ['/privacy', 'Privacy'], ['/terms', 'Terms']]
+    .map(([h, t]) => (h === p ? `<b>${t}</b>` : `<a href="${h}">${t}</a>`)).join(' · ');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy Policy | Duel</title><meta name="description" content="How Duel handles your data: nickname, game results and optional analytics.">
-<link rel="canonical" href="${base}/privacy"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta property="og:type" content="website"><meta property="og:site_name" content="1v1game"><meta property="og:title" content="Privacy Policy | 1v1game"><meta property="og:description" content="How 1v1game handles your data: nickname, game results and optional analytics."><meta property="og:url" content="${base}/privacy"><meta property="og:image" content="${base}/og.png"><meta name="twitter:card" content="summary_large_image"><style>${PAGE_CSS}</style></head><body>
+<title>${title} | Duel, 1v1 brain games</title><meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${base}${p}"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website"><meta property="og:site_name" content="1v1game"><meta property="og:title" content="${title} | 1v1game"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${base}${p}"><meta property="og:image" content="${base}/og.png"><meta name="twitter:card" content="summary_large_image"><style>${PAGE_CSS}
+.legal h2{margin-top:28px}.legal ul{padding-left:20px;line-height:1.6}.legal li{margin:4px 0}.legal table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}.legal td,.legal th{border:1px solid #0002;padding:6px 8px;text-align:left;vertical-align:top}
+.cform{display:grid;gap:12px;margin-top:16px}.cform label{display:grid;gap:4px;font-weight:600;font-size:14px}.cform input,.cform select,.cform textarea{font:inherit;padding:10px 12px;border-radius:12px;border:1px solid #0003;background:#fff;color:#14151a}
+.cform button{font:inherit;font-weight:700;padding:12px 18px;border:0;border-radius:999px;background:#ff6973;color:#fff;cursor:pointer;justify-self:start}.hp{position:absolute;left:-9999px}.note{padding:12px 14px;border-radius:12px;background:#00b9be22}</style></head><body>
 <header><a class="logo" href="/"><span class="dots"><i style="background:#00b9be"></i><i style="background:#ffb0a3"></i><i style="background:#ff6973"></i></span>Duel</a></header>
-<main><h1>Privacy Policy</h1><p class="lead">Short version: we store what the game needs, nothing more, and we never sell data.</p>
-${section('What we store', 'Your nickname, a hashed password if you create an account (never the password itself), your ratings, and the results and moves of the duels you play. Rounds you play may be replayed to other players as a “ghost” opponent, shown with your nickname.')}
-${section('Guests', 'Guests get a random nickname and a token saved in their browser. Guest data stays on our server until it is cleaned up; guests never appear on the leaderboard.')}
-${section('Analytics', 'We count page views and game events (for example “duel finished”, with your score and rating change) to improve the game, linked to your account number, never to an email address. We use PostHog (hosted in the EU) for this. Cookies, Google Analytics, Microsoft Clarity and anonymised session recordings (what you tap on screen; typed text is hidden) only run if you accept them in the banner. You can change your mind by clearing this site’s data in your browser.')}
-${section('Premium and payments', 'Premium is a one-time purchase handled by Stripe, which acts as the seller (merchant of record): it collects your payment details, email and billing country and handles taxes and receipts under its own privacy policy. We only receive the order number, the amount and the account it was bought for. We never see your card number.')}
-${section('Visit counts', 'To count how many different people visit and from which countries, the server keeps a one-way (salted) hash of your IP address and the country it belongs to, looked up offline. The IP address itself is not stored and is never shared.')}
-${section('Advertising', 'Free accounts may see display ads from Google AdSense on the home and results screens (never during a duel, never for Premium players). In the EU and UK, Google asks for your consent first through its own message; if you agree, Google and its partners may use cookies to show more relevant ads, otherwise only non-personalised ads are shown. You can change your choice from the link in that message at any time.')}
-${section('Your rights', `You can ask us to delete your account and all its data${contact ? ` by writing to <a href="mailto:${esc(contact)}">${esc(contact)}</a>` : ''}. We answer within 30 days.`)}
-${section('Children', 'Duel is a general-audience game and does not knowingly collect personal data from children beyond a nickname.')}
-<p class="lead" style="font-size:14px">Last updated: ${new Date().toISOString().slice(0, 10)}</p>
-</main><footer>© ${new Date().getFullYear()} Duel</footer></body></html>`;
+<main class="legal"><h1>${title}</h1>${body}
+<p class="lead" style="font-size:14px;margin-top:32px">${nav}</p>
+</main><footer>© ${new Date().getFullYear()} Duel on 1v1game.net · <a href="/">Play</a> · ${nav}</footer></body></html>`;
+}
+
+const UPDATED = '3 December 2026';
+const sec = (h: string, ...ps: string[]) => `<h2>${h}</h2>` + ps.map((x) => (x.startsWith('<') ? x : `<p>${x}</p>`)).join('');
+const ul = (...li: string[]) => `<ul>${li.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+
+function aboutHtml(): string {
+  return legalPage('/about', 'About Duel', 'Duel (1v1game.net) is a free 1v1 brain game: guess the country, flags, trivia, chess puzzles and more against a real player, live, in your browser.', `
+<p class="lead">Duel is a free, browser-based game where two people go head to head in short brain games, live. No download, no app store, nothing to install.</p>
+${sec('How it works', 'You press Play and we match you with another player in seconds. A duel is best of three rounds; each round is a different mini game, picked at random from the ones in the game list. You can ban one game you do not like before the duel starts. Win and your rating goes up; climb through the leagues and onto the leaderboard.', 'If nobody is free at that moment, you may face a <b>ghost</b>, a real round another player recorded earlier and that replays move by move, or a bot, and the game always tells you which one it is. You can also challenge a friend with a link, play the daily challenge, or practise without affecting your rating.')}
+${sec('The games', 'Geography (guess the country from a photo, pin it on the globe, flags), trivia in twelve categories, chess puzzles, a Rubik’s Cube race, mini golf, guess the year, timelines, estimates, price and follower guessing, colour matching and shape splitting. Questions and photos are checked by hand against reliable sources (Wikipedia and Wikimedia Commons, official statistics, record books). If you spot a mistake, <a href="/contact">tell us</a> and we fix it.')}
+${sec('Free and Premium', `Duel is free to play: free accounts get ${FREE_DAILY_DUELS} ranked duels a day, and friend duels, the daily challenge and practice never count towards that. The game is paid for by ads shown on the home and results screens, never during a duel. Premium is an optional one-time purchase (${PREMIUM_PRICE}, no subscription) that removes ads and the daily limit and adds cosmetic extras. It never makes you stronger in a duel.`)}
+${sec('Fair play', 'Everyone in a duel gets the same questions at the same time, and the server checks every answer and keeps the score, so the result cannot be changed from the browser. Accounts that cheat, abuse other players or use offensive nicknames are removed.')}
+${sec('Who makes it', 'Duel is an independent project, built and run by a small independent developer in the European Union. It is not affiliated with any of the brands, people, films, games or organisations that appear in its questions. Photos come from Wikimedia Commons under their free licences, and flags and maps are public domain.')}
+${sec('Get in touch', 'Ideas, bug reports, a wrong answer, or a business question: use the <a href="/contact">contact form</a>. We read every message.')}`);
+}
+
+function contactHtml(q: Record<string, unknown> = {}): string {
+  const notice = q.sent ? '<p class="note">Thanks, your message was sent. If you left an email address, we will reply there.</p>'
+    : q.error === 'limit' ? '<p class="note">Too many messages from your connection in the last hour. Please try again later.</p>'
+    : q.error ? '<p class="note">Please write a message first.</p>' : '';
+  return legalPage('/contact', 'Contact', 'Contact the Duel team: questions, bug reports, wrong answers, account deletion, Premium and business enquiries.', `
+<p class="lead">Questions, a bug, a wrong answer in a quiz, or a request about your data: write to us here. We usually answer within a few days, and always within 30 days for privacy requests.</p>
+${notice}
+<form class="cform" method="post" action="/contact">
+<label>Topic<select name="topic">${TOPICS.map((t) => `<option>${t}</option>`).join('')}</select></label>
+<label>Your name or in-game nickname (optional)<input name="name" maxlength="80" autocomplete="nickname"></label>
+<label>Email to reply to (optional; needed if you want an answer)<input name="reply_to" type="email" maxlength="200" autocomplete="email"></label>
+<label>Message<textarea name="message" rows="7" maxlength="4000" required minlength="5"></textarea></label>
+<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+<button type="submit">Send message</button>
+</form>
+<p style="font-size:14px;margin-top:12px">What you write here is stored on our server only to answer you, and deleted when it is no longer needed. See the <a href="/privacy">Privacy Policy</a>.</p>
+${sec('Before you write', ul(
+    '<b>Delete my account:</b> pick “Account or data deletion” and give your nickname. We delete the account, its ratings and its duels.',
+    '<b>Wrong question or answer:</b> tell us the game and the question; we check the source and fix it.',
+    '<b>Premium:</b> receipts and refunds are handled by Stripe, which sends the receipt by email; include the order number if you have it.',
+  ))}`);
+}
+
+function privacyHtml(): string {
+  return legalPage('/privacy', 'Privacy Policy', 'How Duel (1v1game.net) handles your data: nickname, game results, analytics, cookies, advertising with Google AdSense, payments and your rights under the GDPR.', `
+<p class="lead">Short version: we store what the game needs to work, we measure how the game is used so we can improve it, we show ads to free players, and we never sell your data.</p>
+<p>This policy covers the website and game at 1v1game.net (“Duel”, “we”). Duel is run by an independent developer in the European Union, who is the data controller. You can reach us through the <a href="/contact">contact form</a>. Last updated: ${UPDATED}.</p>
+${sec('What we collect and why',
+    `<table><tr><th>Data</th><th>Why</th><th>Legal basis (GDPR)</th></tr>
+<tr><td>Nickname, avatar, a hashed password if you create an account (never the password itself)</td><td>Your account and showing you to opponents</td><td>Contract (providing the game)</td></tr>
+<tr><td>Guest token saved in your browser</td><td>Letting you play without an account</td><td>Contract</td></tr>
+<tr><td>Ratings, league, duel results, answers and moves</td><td>Matchmaking, scores, leaderboard, replays as a “ghost” opponent (shown with your nickname)</td><td>Contract</td></tr>
+<tr><td>Game and page events (for example “duel finished”, with score and rating change), linked to your account number</td><td>Understanding which games people like and fixing problems</td><td>Legitimate interest</td></tr>
+<tr><td>A one-way salted hash of your IP address and the country it belongs to</td><td>Counting unique visitors and countries, preventing abuse</td><td>Legitimate interest</td></tr>
+<tr><td>Cookies for Google Analytics, Microsoft Clarity and session recordings</td><td>Detailed usage statistics</td><td>Consent (only if you accept)</td></tr>
+<tr><td>Ad cookies and identifiers set by Google</td><td>Showing ads to free players</td><td>Consent where required (EU, EEA, UK, Switzerland)</td></tr>
+<tr><td>Order number, amount and account of a Premium purchase</td><td>Unlocking Premium</td><td>Contract, legal obligation (accounting)</td></tr>
+<tr><td>Messages sent through the contact form</td><td>Answering you</td><td>Legitimate interest</td></tr></table>`,
+    'We do not ask for your real name, date of birth, address or phone number, and we never ask for your email address to play.')}
+${sec('Guests', 'Guests get a random nickname and a token saved in their browser. Guest data stays on our server until it is cleaned up; guests never appear on the leaderboard.')}
+${sec('Analytics and statistics',
+    'We use these tools to see how the game is used. None of them receives your email address or password.',
+    ul(
+      '<b>Umami</b>: cookieless page and event counts, no personal data stored.',
+      '<b>PostHog</b> (EU hosting): product analytics and error reports, sent through our own domain. Without your consent it keeps no cookie and nothing in your browser between visits. With consent it may also record anonymised sessions (what you tap on screen; everything you type is hidden).',
+      '<b>Google Analytics 4</b> and <b>Microsoft Clarity</b>: only load after you accept them in the cookie banner.',
+      '<b>Our own server statistics</b>: an internal, password-protected admin page shows totals only, such as people online, visits per day and hour, countries (from the IP hash above, looked up offline), duels per game and the top players. The raw IP address is never stored.',
+    ),
+    'You can withdraw consent at any time by clearing this site’s data in your browser; the banner then asks again.')}
+${sec('Advertising (Google AdSense)',
+    'Free players may see display ads from Google AdSense on the home and results screens, never during a duel and never for Premium players. Google, as a third-party vendor, uses cookies to serve ads on this site. Google’s use of advertising cookies enables it and its partners to serve ads based on your visits to this and other websites.',
+    'In the EU, EEA, UK and Switzerland, Google asks for your consent first through its own certified consent message; if you decline, only non-personalised or limited ads are shown. You can opt out of personalised advertising at <a href="https://adssettings.google.com" rel="nofollow">Google Ads Settings</a>, and learn more at <a href="https://policies.google.com/technologies/partner-sites" rel="nofollow">how Google uses information from sites that use its services</a> or opt out of third-party vendors at <a href="https://www.aboutads.info/choices/" rel="nofollow">aboutads.info</a>.')}
+${sec('Cookies and browser storage', ul(
+    '<b>Strictly necessary</b> (no consent needed): your login or guest token, sound and settings, and your cookie choice, kept in local storage; the admin login cookie (only for the site owner).',
+    '<b>Analytics</b> (consent): Google Analytics, Microsoft Clarity and PostHog cookies.',
+    '<b>Advertising</b> (consent where required): Google AdSense and its partners.',
+  ))}
+${sec('Premium and payments', 'Premium is a one-time purchase handled by Stripe, which acts as the seller (merchant of record): it collects your payment details, email and billing country and handles taxes, receipts and refunds under its own privacy policy. We only receive the order number, the amount and the account it was bought for. We never see your card number.')}
+${sec('Who we share data with', 'Only with the services that run the game for us, each under its own data protection terms: Railway (hosting), PostHog, Umami, Google (Analytics and AdSense), Microsoft (Clarity) and Stripe (payments). Some of them may process data outside the EU under the European Commission’s standard contractual clauses or the EU–US Data Privacy Framework. We never sell or rent personal data.')}
+${sec('How long we keep it', 'Account data is kept while the account exists. Guest data and IP hashes are cleaned up after a period of inactivity. Analytics events are kept for at most 2 years. Contact messages are deleted once they are no longer needed. Purchase records are kept as long as accounting law requires.')}
+${sec('Your rights', 'Under the GDPR you can ask for a copy of your data, correct it, delete it, restrict or object to its use, and take it with you. Write to us through the <a href="/contact">contact form</a> (topic “Account or data deletion”) and we answer within 30 days. You can also complain to your local data protection authority; in Romania that is the ANSPDCP (dataprotection.ro). California residents: we do not sell or share personal information for money.')}
+${sec('Children', 'Duel is a general-audience game, not directed at children under 13, and we do not knowingly collect personal data from them beyond a nickname. If you believe a child has given us personal data, contact us and we delete it.')}
+${sec('Changes', 'If we change this policy we update the date at the top of this page; important changes are also announced in the game.')}`);
+}
+
+function termsHtml(): string {
+  return legalPage('/terms', 'Terms of Service', 'The rules for using Duel (1v1game.net): accounts, fair play, Premium, ads, content and liability.', `
+<p class="lead">By playing Duel at 1v1game.net you agree to these terms. They are written to be read, so please do.</p>
+<p>Last updated: ${UPDATED}. Questions: <a href="/contact">contact form</a>.</p>
+${sec('1. The service', 'Duel is a free online game where players compete in short 1v1 brain games. We may add, change or remove games, features and questions at any time, and the service may sometimes be unavailable for maintenance or because of problems outside our control.')}
+${sec('2. Accounts', 'You can play as a guest or create an account with a nickname and password. Keep your password to yourself; you are responsible for what happens on your account. One person may not use several accounts to boost a rating. You must be old enough to agree to these terms where you live, or have a parent’s or guardian’s permission.')}
+${sec('3. Fair play and behaviour', 'Do not:', ul(
+    'cheat, use bots, scripts, search engines or other help during a duel, or deliberately lose to raise another account’s rating;',
+    'pick nicknames that are offensive, hateful, sexual, impersonate someone or advertise something;',
+    'attack, overload, reverse-engineer or scrape the service, or try to reach parts of it you are not allowed to (such as the admin pages);',
+    'use the game to break any law.',
+  ), 'We may reset ratings, rename, suspend or delete accounts that break these rules, without notice in serious cases.')}
+${sec('4. Premium', `Premium is a one-time purchase (${PREMIUM_PRICE} or the local equivalent shown at checkout) sold and handled by Stripe as merchant of record, whose terms also apply to the payment. It unlocks unlimited ranked duels, no ads and cosmetic extras on the account it was bought for, for as long as Duel runs. It gives no advantage in a duel and is not transferable. If you are in the EU and Premium is unlocked straight away, you agree that it starts immediately and that the 14-day withdrawal right ends once it is unlocked; if something does not work, contact us and we will make it right or refund you. An account removed for cheating or abuse loses Premium without a refund.`)}
+${sec('5. Ads', 'Free players see ads on some screens, provided by Google AdSense. Blocking ads is your choice, but some features may ask you to allow them, because ads pay for the free game. We are not responsible for the content of third-party ads or the sites they link to.')}
+${sec('6. Content', 'The game, its code, design and questions belong to Duel. Photos are used under their free licences (mostly Wikimedia Commons) and are credited where shown; flags and maps are public domain; trademarks and names in questions belong to their owners and appear only as quiz facts. You keep the rights to your nickname; by playing you allow us to show your nickname, results and recorded rounds to other players in the game.')}
+${sec('7. Accuracy', 'We check questions and answers carefully, but facts change and mistakes happen. Results, ratings and leaderboards are for fun and have no monetary value. If you find an error, tell us and we fix it.')}
+${sec('8. Liability', 'The game is provided “as is”. To the extent the law allows, we are not liable for indirect losses, lost data, lost ratings or interruptions of the service. Nothing in these terms limits rights you have as a consumer that cannot be limited by law.')}
+${sec('9. Ending', 'You can stop playing and ask us to delete your account at any time through the contact form. We may close the service; if we do, we will announce it in the game first.')}
+${sec('10. Law', 'These terms are governed by Romanian and European Union law. If you are a consumer, you also keep the protection of the mandatory laws of the country where you live, and you can use the EU’s online dispute resolution or your local courts.')}
+${sec('11. Changes', 'We may update these terms; the date at the top shows the latest version. If you keep playing after a change, the new terms apply.')}`);
 }
 
 /**
@@ -857,12 +957,18 @@ export function sitePaths(extra: string[] = []): { path: string; priority: strin
     { path: '/quiz', priority: '0.9', changefreq: 'weekly' },
     ...extra.filter((p) => p !== '/quiz').map((p) => ({ path: p, priority: p.startsWith('/quiz/') ? '0.8' : '0.7', changefreq: 'weekly' })),
     ...ALL_PAGES.map((p) => ({ path: `/${p.slug}`, priority: '0.8', changefreq: 'monthly' })),
+    { path: '/about', priority: '0.4', changefreq: 'monthly' },
+    { path: '/contact', priority: '0.3', changefreq: 'yearly' },
     { path: '/privacy', priority: '0.2', changefreq: 'yearly' },
+    { path: '/terms', priority: '0.2', changefreq: 'yearly' },
   ];
 }
 
 export function mountSeo(app: express.Express, extraPaths: () => string[] = () => []) {
   app.get('/privacy', (_req, res) => res.type('html').send(privacyHtml()));
+  app.get('/terms', (_req, res) => res.type('html').send(termsHtml()));
+  app.get('/about', (_req, res) => res.type('html').send(aboutHtml()));
+  app.get('/contact', (req, res) => res.type('html').send(contactHtml(req.query)));
   app.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => res.type('text/plain').send(INDEXNOW_KEY));
 
   // Digital Asset Links: lets the Google Play (TWA) version open full screen without a URL bar.

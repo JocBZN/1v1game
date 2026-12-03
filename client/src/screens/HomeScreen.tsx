@@ -269,6 +269,14 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
     </div>
   );
 
+  const legal = (
+    <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted">
+      {[['/about', 'About'], ['/contact', 'Contact'], ['/privacy', 'Privacy'], ['/terms', 'Terms']].map(([h, t]) => (
+        <a key={h} href={h} className="hover:underline">{t}</a>
+      ))}
+    </nav>
+  );
+
   const enter = (i: number) => ({
     initial: { opacity: 0, y: 14 },
     animate: { opacity: 1, y: 0 },
@@ -307,6 +315,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
         {guestLine}
         {install_}
         <AdSlot me={me} where="home" layout="phone" />
+        {legal}
       </div>
 
       {/* ---------- PC: one big square ---------- */}
@@ -347,6 +356,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           <section className="flex flex-col justify-end">{secondary}</section>
         </motion.div>
         <AdSlot me={me} where="home" layout="pc" className="w-[max(820px,min(94vw,92vh,1060px))]" />
+        {legal}
       </div>
     </div>
   );

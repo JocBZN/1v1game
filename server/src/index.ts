@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import cors from 'cors';
 import { mountAdmin } from './admin';
+import { mountContact } from './contact';
 import { flush as flushAnalytics, mountPosthogProxy } from './analytics';
 import { createApi } from './api';
 import { stripeWebhook } from './payments';
@@ -49,6 +50,7 @@ app.get('/ads.txt', (_req, res) => {
 });
 app.use('/api', createApi());
 mountAdmin(app);
+mountContact(app);
 // Generated multilingual pages first: they own /es/, /quiz/space/, /flag-quiz/north-america/ …
 // The mental math game was retired: send old links and search traffic to the games hub.
 app.get(['/mental-math', '/mental-math/'], (_req, res) => res.redirect(301, '/1v1-games'));

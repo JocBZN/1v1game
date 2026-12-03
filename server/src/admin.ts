@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import express from 'express';
 import { feature } from 'topojson-client';
 import type { Topology } from 'topojson-specification';
+import { messagesHtml } from './contact';
 import { db } from './db';
 import { liveGameState, liveVisitors, onlineHistory, onlineUserIds } from './socket';
 import { FREE_DAILY_DUELS, utcDay } from './premium';
@@ -349,7 +350,7 @@ h2{display:none}
 const page = () => `<!doctype html><html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta name="theme-color" content="#eef2f8"><title>1v1game · statistici</title><style>${CSS}</style></head><body>
 <section class="stage"><canvas id="globe"></canvas>
-<div class="float glass bar"><div class="brand"><span class="logo">1v1</span><div><b>1v1game</b><small>statistici live</small></div></div><div class="pills"><span class="pill live"><span class="dot pink"></span><b id="barLive">0</b> online</span><span class="pill" id="barToday"></span><span class="pill" id="clock"></span></div></div>
+<div class="float glass bar"><div class="brand"><span class="logo">1v1</span><div><b>1v1game</b><small>statistici live</small></div></div><div class="pills"><span class="pill live"><span class="dot pink"></span><b id="barLive">0</b> online</span><span class="pill" id="barToday"></span><span class="pill" id="clock"></span><a class="pill" href="/admin/messages" style="color:inherit;text-decoration:none">mesaje</a></div></div>
 <div class="float glass hero"><div class="k"><span class="dot pink"></span>acum</div><div class="n" data-k="live.people">0</div><div class="t">oameni online acum</div><div class="sub" id="livesub"></div></div>
 <div class="float glass side" id="side"></div>
 <div class="float glass legend"><span><span class="dot pink"></span>online acum</span><span>câți au intrat: puțini<span class="heat"></span>mulți</span><span id="dotsN"></span></div>
@@ -424,6 +425,7 @@ export function mountAdmin(app: express.Express) {
   app.get('/admin/app.js', guard, (_req, res) => res.type('application/javascript').send(appJs()));
   app.get('/admin/vendor/three.module.js', guard, vendor('three.module.js'));
   app.get('/admin/vendor/three.core.js', guard, vendor('three.core.js'));
+  app.get('/admin/messages', guard, (_req, res) => res.type('html').send(messagesHtml()));
   app.get('/admin/stats.json', guard, (_req, res) => res.json(computeStats()));
   app.get('/admin/globe.json', guard, (_req, res) => res.json(globeData()));
   app.get('/admin/shapes.json', guard, (_req, res) => {
