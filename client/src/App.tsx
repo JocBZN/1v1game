@@ -18,6 +18,7 @@ import { PremiumScreen } from './screens/PremiumScreen';
 import { DailyScreen } from './screens/DailyScreen';
 import { useDaily } from './lib/daily';
 import { LimitSheet } from './components/LimitSheet';
+import { RewardGate, nextFriendGameNeedsAd } from './components/RewardGate';
 import { interstitial, warmUpAds } from './lib/h5ads';
 import { AdBlockGate } from './components/AdBlockGate';
 import { useAdBlock } from './lib/adblock';
@@ -115,6 +116,7 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
   const duel = useDuel();
   const { state } = duel;
   const [route, go] = useRoute();
+  const [friendGate, setFriendGate] = useState(false);
   const { daily, reload: reloadDaily } = useDaily();
 
   // The homepage text below the app (index.html, #about) is hidden while a duel is on screen.
@@ -194,6 +196,7 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
     case 'roundEnd':
       return state.found && state.roundEnd ? <RoundEndScreen found={state.found} data={state.roundEnd} /> : null;
     case 'result':
+      if (friendGate) return <RewardGate onDone={() => { setFriendGate(false); duel.rematch(); }} />;
       return state.result ? (
         <ResultScreen
           me={me}
@@ -207,7 +210,11 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
               return go('daily');
             }
             if (state.result!.practice) return duel.practice(state.result!.practice);
-            if (state.result!.friendly && duel.room) return duel.rematch();
+            if (state.result!.friendly && duel.room) {
+              // Every 3rd friend game today comes after a short rewarded ad (never for Premium).
+              if (!me.user.premium && nextFriendGameNeedsAd()) return setFriendGate(true);
+              return duel.rematch();
+            }
             // A natural pause between two ranked duels: the only place a full-screen ad may appear.
             void interstitial('next_duel', !!me.user.premium).then(() => setBanOpen(true));
           }}
