@@ -14,7 +14,7 @@ import { MysteryAvatar, VsBubble } from '../components/Fun';
 import { HomeBackdrop } from '../components/HomeBackdrop';
 import { track } from '../lib/analytics';
 import { AdSlot } from '../components/AdSlot';
-import { PlayerName } from '../components/Frame';
+import { PlayerName, framedSize } from '../components/Frame';
 import { DailyCard } from '../components/Daily';
 import { ChallengeInbox } from '../components/ChallengeInbox';
 import { IconPicker } from '../components/ProfileSettings';
@@ -105,7 +105,9 @@ function FaceOff({ me, onProfile, onMeChange }: { me: Me; onProfile: () => void;
         <button
           type="button"
           onClick={() => { track('home_edit_avatar'); setPicking(true); }}
-          className="group/edit absolute left-3 top-1/2 h-[38px] w-[38px] -translate-y-1/2 rounded-full"
+          // exactly over the avatar, whatever its border adds round it
+          className="group/edit absolute left-3 top-1/2 -translate-y-1/2 rounded-full"
+          style={{ width: framedSize(38, me.user.frame), height: framedSize(38, me.user.frame) }}
           aria-label="Edit your icon and background"
           title="Edit your icon and background"
         >
@@ -123,12 +125,15 @@ function FaceOff({ me, onProfile, onMeChange }: { me: Me; onProfile: () => void;
 
       <div className="relative z-10 -mx-5 flex shrink-0 items-center"><VsBubble /></div>
 
-      <div className="flex min-w-0 flex-1 basis-0 items-center justify-end gap-2.5 rounded-3xl bg-slate py-3 pl-7 pr-3 text-cream">
-        <div className="min-w-0 text-right">
-          <div className="truncate text-sm font-bold">Opponent</div>
-          <div className="truncate text-[11px] opacity-70">press Play</div>
+      {/* same outer box as your card, so both halves are exactly as wide (padding goes on the inside) */}
+      <div className="flex min-w-0 flex-1 basis-0">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 rounded-3xl bg-slate py-3 pl-7 pr-3 text-cream">
+          <div className="min-w-0 text-right">
+            <div className="truncate text-sm font-bold">Opponent</div>
+            <div className="truncate text-[11px] opacity-70">press Play</div>
+          </div>
+          <MysteryAvatar size={38} />
         </div>
-        <MysteryAvatar size={38} />
       </div>
     </div>
   );

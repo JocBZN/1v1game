@@ -7,10 +7,15 @@ import { cn } from '../lib/cn';
  * Avatar borders (ids in server/src/premium.ts → FRAMES). The frame is drawn around whatever avatar
  * is inside (letter, icon or character), with a few px of padding.
  */
+/** Padding a border adds on each side of an avatar of this size. */
+export const framePad = (size: number) => Math.max(3, Math.round(size * 0.09));
+/** Outer size of an avatar with this border (borders add padding all round). */
+export const framedSize = (size: number, frame?: string | null) => (frame && frame !== 'none' ? size + framePad(size) * 2 : size);
+
 export function AvatarFrame({ frame, size, color, children }: { frame?: string | null; size: number; color?: string; children: ReactNode }) {
   const still = useReducedMotion();
   if (!frame || frame === 'none') return <>{children}</>;
-  const pad = Math.max(3, Math.round(size * 0.09));
+  const pad = framePad(size);
   const outer = size + pad * 2;
   const spin = (sec: number) => (still ? undefined : { animate: { rotate: 360 }, transition: { duration: sec, repeat: Infinity, ease: 'linear' as const } });
   const ring = (bg: string, extra?: object) => (
