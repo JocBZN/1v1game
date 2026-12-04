@@ -129,6 +129,8 @@ addColumn('users', 'name_colors', 'TEXT');
 db.exec("UPDATE users SET app_bg = NULL WHERE app_bg = 'dots'"); // Confetti background was removed
 // Last time the app was open (for "visitors today" in /admin, not only players).
 addColumn('users', 'last_seen', 'INTEGER');
+// Country (ISO 3166 alpha-2) for the country leaderboard: guessed from the IP once, changeable in Profile.
+addColumn('users', 'country', 'TEXT');
 db.exec(`
 CREATE TABLE IF NOT EXISTS purchases (
   order_id    TEXT PRIMARY KEY,           -- st_<payment intent> (webhooks can arrive twice)
@@ -176,6 +178,7 @@ export interface User {
   avatar_frame?: string | null;
   name_colors?: string | null;
   app_bg?: string | null;
+  country?: string | null;
 }
 
 const stmtInsertUser = db.prepare('INSERT INTO users (nickname, token, created_at, is_guest, pass_hash) VALUES (?, ?, ?, ?, ?)');
@@ -407,13 +410,36 @@ const stmtRank = db.prepare(`
   SELECT COUNT(*) + 1 AS rank FROM ratings r JOIN users u ON u.id = r.user_id
   WHERE r.track = ? AND r.games > 0 AND r.rating > ? AND u.is_guest = 0
 `);
+const stmtTopCountry = db.prepare(`
+  SELECT r.user_id, u.nickname, u.avatar_icon, u.premium, u.avatar_frame, u.name_colors, r.rating, r.wins, r.losses, r.draws, r.games
+  FROM ratings r JOIN users u ON u.id = r.user_id
+  WHERE r.track = ? AND r.games > 0 AND u.is_guest = 0 AND u.country = ?
+  ORDER BY r.rating DESC, r.games DESC, u.id ASC
+  LIMIT ?
+`);
+const stmtRankCountry = db.prepare(`
+  SELECT COUNT(*) + 1 AS rank FROM ratings r JOIN users u ON u.id = r.user_id
+  WHERE r.track = ? AND r.games > 0 AND r.rating > ? AND u.is_guest = 0 AND u.country = ?
+`);
 
-export function getLeaderboard(track: RatingTrack, limit = 100): LeaderboardRow[] {
-  return stmtTop.all(track, limit) as LeaderboardRow[];
+/** The top players of a track, worldwide or (with a country code) in one country. */
+export function getLeaderboard(track: RatingTrack, limit = 100, country?: string | null): LeaderboardRow[] {
+  return (country ? stmtTopCountry.all(track, country, limit) : stmtTop.all(track, limit)) as LeaderboardRow[];
 }
 
-export function getRank(track: RatingTrack, rating: number): number {
-  return (stmtRank.get(track, rating) as { rank: number }).rank;
+export function getRank(track: RatingTrack, rating: number, country?: string | null): number {
+  return ((country ? stmtRankCountry.get(track, rating, country) : stmtRank.get(track, rating)) as { rank: number }).rank;
+}
+
+const stmtFillCountry = db.prepare('UPDATE users SET country = ? WHERE id = ? AND country IS NULL');
+const stmtSetCountry = db.prepare('UPDATE users SET country = ? WHERE id = ?');
+/** First visit: the country the IP points to (never overwrites one already set). */
+export function fillUserCountry(userId: number, country: string) {
+  if (/^[A-Z]{2}$/.test(country)) stmtFillCountry.run(country, userId);
+}
+/** Chosen in Profile. */
+export function setUserCountry(userId: number, country: string) {
+  stmtSetCountry.run(country, userId);
 }
 
 // ---------- duels ----------

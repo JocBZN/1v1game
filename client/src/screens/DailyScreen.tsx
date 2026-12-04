@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Crown, Flame, Play, Share2, Trophy } from 'lucide-react';
 import { dailyShareText, prepareCard, shareWithCard, type ShareCard } from '../lib/share';
 import { track } from '../lib/analytics';
+import { currentLang } from '../lib/i18n';
 import type { Me } from '../lib/api';
 import { DOMAINS } from '../lib/domains';
 import { untilReset, type DailyState } from '../lib/daily';
@@ -33,7 +34,7 @@ function Week({ streak, playedToday }: { streak: number; playedToday: boolean })
               <Flame size={16} fill={lit ? '#ffb0a3' : 'none'} />
             </motion.div>
             <span className={`text-[10px] font-semibold ${isToday ? 'text-text' : 'text-muted'}`}>
-              {isToday ? 'today' : d.toLocaleDateString('en', { weekday: 'short' })}
+              {isToday ? 'today' : d.toLocaleDateString(currentLang(), { weekday: 'short' })}
             </span>
           </div>
         );

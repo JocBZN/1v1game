@@ -3,12 +3,15 @@ import { api, type LeaderboardEntry, type LeaderboardResponse, type Me, type Rat
 import { DOMAINS, DOMAIN_LIST } from '../lib/domains';
 import { LEAGUE_META } from '../lib/leagues';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, Crown, Trophy } from 'lucide-react';
+import { ArrowLeft, Crown, Globe, Trophy } from 'lucide-react';
 import { Avatar, LeagueIcon, TopicIcon } from '../components/ui';
 import { FloatingShapes } from '../components/Fun';
 import { SignupPrompt } from '../components/SignupPrompt';
 import { track as trackEvent } from '../lib/analytics';
 import { PlayerName } from '../components/Frame';
+import { FlagImage } from '../components/Flag';
+import { countryName } from '../lib/countries';
+import { onLangChange } from '../lib/i18n';
 
 const TABS: { id: RatingTrack; label: string }[] = [
   { id: 'general', label: 'Overall' },
@@ -109,6 +112,12 @@ function Row({ e, mine, delay, dark }: { e: LeaderboardEntry; mine: boolean; del
 
 export function LeaderboardScreen({ me, onBack, onSignup, onLogin }: { me: Me; onBack: () => void; onSignup: () => void; onLogin: () => void }) {
   const [track, setTrack] = useState<RatingTrack>('general');
+  // World or only the player's country (set from the IP, changeable in Profile).
+  const myCountry = me.user.country ?? null;
+  const [scope, setScope] = useState<'world' | 'country'>('world');
+  const country = scope === 'country' && myCountry ? myCountry : null;
+  const [, rerender] = useState(0);
+  useEffect(() => onLangChange(() => rerender((n) => n + 1)), []);
   const [data, setData] = useState<LeaderboardResponse | null>(null);
   const [error, setError] = useState(false);
   const myRowRef = useRef<HTMLDivElement>(null);
@@ -117,11 +126,11 @@ export function LeaderboardScreen({ me, onBack, onSignup, onLogin }: { me: Me; o
     let alive = true;
     setData(null);
     setError(false);
-    api.leaderboard(track).then((d) => alive && setData(d)).catch(() => alive && setError(true));
+    api.leaderboard(track, country).then((d) => alive && setData(d)).catch(() => alive && setError(true));
     return () => {
       alive = false;
     };
-  }, [track]);
+  }, [track, country]);
 
   const inTop = data?.rows.some((r) => r.userId === me.user.id);
   const top = data?.rows.filter((r) => r.rank <= 3) ?? [];
@@ -166,6 +175,37 @@ export function LeaderboardScreen({ me, onBack, onSignup, onLogin }: { me: Me; o
               onSignup={onSignup}
               onLogin={onLogin}
             />
+          </div>
+        )}
+
+        {myCountry && (
+          <div className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-surface/85 p-1 shadow-[0_10px_30px_-22px_rgb(70_66_94/0.5)] backdrop-blur">
+            {(['world', 'country'] as const).map((s) => {
+              const active = scope === s;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    setScope(s);
+                    trackEvent('leaderboard_scope', { scope: s });
+                  }}
+                  aria-pressed={active}
+                  className={`flex min-w-0 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-bold transition-colors ${active ? 'bg-slate text-cream' : 'text-muted hover:text-text'}`}
+                >
+                  {s === 'world' ? (
+                    <>
+                      <Globe size={16} strokeWidth={2.4} /> World
+                    </>
+                  ) : (
+                    <>
+                      <FlagImage flag={myCountry} alt="" className="h-4 w-auto shrink-0 rounded-[4px]" />
+                      <span className="truncate" data-no-translate>{countryName(myCountry)}</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
 

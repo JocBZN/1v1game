@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Globe } from 'lucide-react';
 import { LANGUAGES, currentLang, onLangChange, setLang, type Lang } from '../lib/i18n';
 
-/** Footer button: pick the language of the whole game (menus and questions). */
-export function LanguagePicker() {
+/**
+ * Pick the language of the whole game (menus and questions): the footer button, or a small one
+ * (globe and code) at the top of Home next to the sound button.
+ */
+export function LanguagePicker({ compact = false }: { compact?: boolean }) {
   const [lang, setL] = useState<Lang>(currentLang());
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,12 +37,26 @@ export function LanguagePicker() {
   const name = LANGUAGES.find((l) => l.code === lang)!.name;
 
   return (
-    <div ref={box} className="lang-picker" data-no-translate>
-      <button type="button" className="lang-btn" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} aria-label="Language">
-        <Globe size={16} strokeWidth={2.2} /> {busy ? '…' : name} <span aria-hidden>▾</span>
-      </button>
+    <div ref={box} className={compact ? 'lang-picker compact' : 'lang-picker'} data-no-translate>
+      {compact ? (
+        <button
+          type="button"
+          className="btn btn-ghost h-9 gap-1 px-2 text-xs font-bold uppercase text-muted"
+          onClick={() => setOpen((o) => !o)}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-label="Language"
+          title={name}
+        >
+          <Globe size={17} /> {busy ? '…' : lang}
+        </button>
+      ) : (
+        <button type="button" className="lang-btn" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open} aria-label="Language">
+          <Globe size={16} strokeWidth={2.2} /> {busy ? '…' : name} <span aria-hidden>▾</span>
+        </button>
+      )}
       {open && (
-        <ul className="lang-menu" role="listbox" aria-label="Language">
+        <ul className={compact ? 'lang-menu down' : 'lang-menu'} role="listbox" aria-label="Language">
           {LANGUAGES.map((l) => (
             <li key={l.code}>
               <button type="button" role="option" aria-selected={l.code === lang} lang={l.code} onClick={() => void pick(l.code)}>

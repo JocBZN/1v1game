@@ -453,7 +453,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
           className="result-card grid w-[min(94vw,1060px)] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 rounded-[2.5rem] bg-surface/85 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45)] backdrop-blur"
         >
           <div className="flex min-h-0 flex-col gap-7">
-            <header className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></header>
+            <header className="font-display text-2xl font-bold tracking-tight"><span data-no-translate>1v1<span className="text-red">game</span></span></header>
             {hero}
             {faceOff && <div className="mt-3">{faceOff}</div>}
             <div className="mt-auto">{actions}</div>

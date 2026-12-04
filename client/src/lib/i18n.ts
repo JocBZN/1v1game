@@ -25,6 +25,9 @@ export const LANGUAGES = [
 ] as const;
 export type Lang = (typeof LANGUAGES)[number]['code'];
 
+/** Set by vite.config.ts: a hash of the dictionaries. */
+declare const __I18N_VERSION__: string;
+
 const KEY = 'duel.lang';
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'] as const;
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'CODE', 'PRE']);
@@ -51,6 +54,16 @@ function readLang(): Lang {
     if (v && LANGUAGES.some((l) => l.code === v)) return v as Lang;
   } catch {
     /* private mode */
+  }
+  return phoneLang();
+}
+
+/** First visit: the phone's (browser's) language if the game has it, English otherwise. */
+export function phoneLang(prefs: readonly string[] = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]): Lang {
+  for (const p of prefs) {
+    const code = p?.toLowerCase().split(/[-_]/)[0];
+    const hit = LANGUAGES.find((l) => l.code === code);
+    if (hit) return hit.code;
   }
   return 'en';
 }
@@ -114,8 +127,21 @@ export function translate(text: string): string | null {
     let ni = 0;
     return p.to.replace(/\{x\}|#/g, (mk) => (mk === '#' ? ns[ni++] ?? '' : xs[xi++] ?? ''));
   }
+  missing?.add(s);
   return null;
 }
+
+/** Texts with no translation, collected only when localStorage['duel.i18n.debug'] is set (window.__i18nMissing). */
+const missing: Set<string> | null = (() => {
+  try {
+    if (typeof window === 'undefined' || !localStorage.getItem('duel.i18n.debug')) return null;
+    const m = new Set<string>();
+    (window as unknown as { __i18nMissing: Set<string> }).__i18nMissing = m;
+    return m;
+  } catch {
+    return null;
+  }
+})();
 
 // ------------------------------------------------------------------ DOM rewriting
 
@@ -225,21 +251,23 @@ function retitle() {
 
 async function loadDict(l: Lang): Promise<Dict | null> {
   if (l === 'en') return null;
-  const r = await fetch(`/i18n/${l}.json`, { cache: 'force-cache' });
+  const r = await fetch(`/i18n/${l}.json?v=${__I18N_VERSION__}`, { cache: 'force-cache' });
   if (!r.ok) throw new Error(`i18n ${l}: ${r.status}`);
   return (await r.json()) as Dict;
 }
 
-/** Switch the page language (remembered on this device). */
-export async function setLang(l: Lang) {
+/** Switch the page language (a choice made in the picker is remembered on this device). */
+export async function setLang(l: Lang, remember = true) {
   const d = await loadDict(l);
   lang = l;
   dict = d;
   if (d) compile(d);
-  try {
-    localStorage.setItem(KEY, l);
-  } catch {
-    /* private mode */
+  if (remember) {
+    try {
+      localStorage.setItem(KEY, l);
+    } catch {
+      /* private mode */
+    }
   }
   document.documentElement.lang = l;
   busy = true;
@@ -255,5 +283,6 @@ export async function setLang(l: Lang) {
 /** Start translating (call once at start-up). */
 export function initI18n() {
   observe();
-  if (lang !== 'en') void setLang(lang).catch(() => setLang('en'));
+  // The phone's language is not stored, so it follows the phone until the player picks one.
+  if (lang !== 'en') void setLang(lang, false).catch(() => setLang('en', false));
 }

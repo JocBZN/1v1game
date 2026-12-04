@@ -54,7 +54,7 @@ export function ChallengeScreen({ code, socketError, connected, onPlay, onHome }
       <FloatingShapes />
       <div className="relative mx-auto flex min-h-full w-full max-w-xl flex-col justify-center gap-5 px-4 py-8 safe-bottom sm:px-6">
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="text-center">
-          <span className="font-display text-xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
+          <span className="font-display text-xl font-bold tracking-tight"><span data-no-translate>1v1<span className="text-red">game</span></span></span>
         </motion.div>
 
         {status === 'ok' && c ? (

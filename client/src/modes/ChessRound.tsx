@@ -170,7 +170,7 @@ export function ChessRound({ item, feedback, onAnswer, waiting }: ModeProps<Puzz
       <div className="mt-3 text-center text-sm text-muted">
         {status === 'thinking' && (
           <>
-            {myColor === 'w' ? 'White' : 'Black'} to move <span className="inline-block h-3 w-3 rounded-full align-middle" style={{ background: myColor === 'w' ? '#fff' : '#46425e', boxShadow: '0 0 0 1px #dcc59a' }} />
+            {myColor === 'w' ? 'White to move' : 'Black to move'} <span className="inline-block h-3 w-3 rounded-full align-middle" style={{ background: myColor === 'w' ? '#fff' : '#46425e', boxShadow: '0 0 0 1px #dcc59a' }} />
           </>
         )}
         {status === 'pending' && 'Checking…'}

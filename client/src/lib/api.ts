@@ -16,7 +16,7 @@ export interface League {
 }
 
 export interface Me {
-  user: { id: number; nickname: string; guest: boolean; avatar?: string | null; premium?: boolean; frame?: string | null; /** PRO name colours (1–3) */ colors?: string[] | null; /** Premium page background id (null = normal) */ bg?: string | null };
+  user: { id: number; nickname: string; guest: boolean; avatar?: string | null; premium?: boolean; frame?: string | null; /** PRO name colours (1–3) */ colors?: string[] | null; /** Premium page background id (null = normal) */ bg?: string | null; /** ISO country code for the country leaderboard (from the IP, changeable) */ country?: string | null };
   ratings: Record<RatingTrack, TrackStats>;
   league: League;
   /** Ranked duels today; limit null = Premium (unlimited). */
@@ -99,7 +99,10 @@ export const api = {
   login: (nickname: string, password: string) =>
     request<Me & { token: string }>('/login', { method: 'POST', body: JSON.stringify({ nickname, password }) }),
   me: () => request<Me>('/me'),
-  leaderboard: (track: RatingTrack) => request<LeaderboardResponse>(`/leaderboard/${track}`),
+  leaderboard: (track: RatingTrack, country?: string | null) =>
+    request<LeaderboardResponse>(`/leaderboard/${track}${country ? `?country=${encodeURIComponent(country)}` : ''}`),
+  countries: () => request<{ countries: { code: string; name: string }[] }>('/countries'),
+  setCountry: (country: string) => request<Me>('/country', { method: 'POST', body: JSON.stringify({ country }) }),
   profile: (id: number | 'me') => request<ProfileResponse>(`/profile/${id}`),
   icons: () => request<IconState>('/icons'),
   buyIcon: (id: string) => request<IconState>(`/icons/${encodeURIComponent(id)}/buy`, { method: 'POST', body: '{}' }),
@@ -164,6 +167,7 @@ export interface LeaderboardEntry {
 
 export interface LeaderboardResponse {
   track: RatingTrack;
+  country?: string | null;
   rows: LeaderboardEntry[];
   me: LeaderboardEntry | null;
   guest: boolean;

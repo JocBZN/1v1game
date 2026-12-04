@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SoundToggle } from '../components/SoundToggle';
+import { LanguagePicker } from '../components/LanguagePicker';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, Crown, Download, LogIn, Trophy, UserPlus, Users } from 'lucide-react';
 import type { Route } from '../App';
@@ -208,7 +209,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
             <span key={i} className={`h-2 w-2 rounded-full ${i < left ? 'bg-teal' : 'bg-line'}`} />
           ))}
         </span>
-        <span className="font-semibold">{left} of {daily!.limit} free duels left today</span>
+        <span className="font-semibold">{`${left} of ${daily!.limit} free duels left today`}</span>
       </span>
       <span className="flex items-center gap-1 rounded-full bg-red px-3 py-1.5 font-bold text-white"><Crown size={12} /> Unlimited</span>
     </button>
@@ -292,9 +293,10 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
       {/* ---------- phone / tablet ---------- */}
       <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-4 pb-8 pt-4 safe-bottom sm:px-6 md:max-w-xl lg:hidden">
         <motion.header {...enter(0)} className="flex items-center justify-between">
-          <span className="font-display text-xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
+          <span className="font-display text-xl font-bold tracking-tight"><span data-no-translate>1v1<span className="text-red">game</span></span></span>
           <div className="flex items-center gap-1.5">
             {account}
+            <LanguagePicker compact />
             <SoundToggle />
           </div>
         </motion.header>
@@ -329,11 +331,11 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           className="relative grid aspect-square w-[max(820px,min(94vw,92vh,1060px))] grid-cols-[minmax(0,1fr)_minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] gap-x-10 gap-y-7 overflow-hidden rounded-[2.5rem] border border-white/60 bg-surface/75 p-10 shadow-[0_40px_80px_-40px_rgb(70_66_94/0.45),inset_0_1px_0_#fff] backdrop-blur-xl"
         >
           {/* mute, in the square's top-right corner */}
-          <div className="absolute right-6 top-6 z-10"><SoundToggle /></div>
+          <div className="absolute right-6 top-6 z-10 flex items-center gap-1"><LanguagePicker compact /><SoundToggle /></div>
           {/* row 1: logo and the rolling title right under it */}
           <div className="flex flex-col gap-3">
             <header className="flex items-center justify-between">
-              <span className="font-display text-2xl font-bold tracking-tight">1v1<span className="text-red">game</span></span>
+              <span className="font-display text-2xl font-bold tracking-tight"><span data-no-translate>1v1<span className="text-red">game</span></span></span>
               {account}
             </header>
             <RollingTitle big />

@@ -4,7 +4,7 @@ import { api, type Me, type ProfileResponse } from '../lib/api';
 import { DOMAINS, DOMAIN_LIST, type DomainId } from '../lib/domains';
 import { AsyncTag, Avatar, LeagueBadge, PageHeader, Screen, TopicIcon } from '../components/ui';
 import { SignupPrompt } from '../components/SignupPrompt';
-import { IconButton, IconPicker, PasswordCard } from '../components/ProfileSettings';
+import { CountryCard, IconButton, IconPicker, PasswordCard } from '../components/ProfileSettings';
 import { PlayerName } from '../components/Frame';
 
 function timeAgo(ts: number): string {
@@ -105,7 +105,10 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
       {!me.user.guest && (
         <>
           <h2 className="label mt-7 mb-2">Account</h2>
-          <PasswordCard onChanged={onMeChange} />
+          <div className="space-y-2">
+            <CountryCard me={me} onChanged={onMeChange} />
+            <PasswordCard onChanged={onMeChange} />
+          </div>
         </>
       )}
 

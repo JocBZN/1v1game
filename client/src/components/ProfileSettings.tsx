@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, CircleDollarSign as Coin, Crown, KeyRound, Lock, Pencil, Pipette, Plus, RotateCcw, X } from 'lucide-react';
+import { Check, CircleDollarSign as Coin, Crown, Globe, KeyRound, Lock, Pencil, Pipette, Plus, RotateCcw, X } from 'lucide-react';
 import { BACKGROUNDS, FRAMES, MAX_NAME_COLORS } from '../../../server/src/premium';
 import { PRO_RED, PlayerName } from './Frame';
 import { api, ApiError, setToken, type IconState, type Me } from '../lib/api';
 import { IconAvatar, PROFILE_ICONS, TIER_COLORS, TIER_LABEL, TIER_PRICE, getProfileIcon, type IconTier } from '../lib/icons';
 import { updateSocketToken } from '../lib/socket';
 import { Avatar } from './ui';
+import { FlagImage } from './Flag';
+import { countryName } from '../lib/countries';
+import { currentLang } from '../lib/i18n';
 
 /** Current icon with an edit badge; opens the icon picker. */
 export function IconButton({ me, onOpen }: { me: Me; onOpen: () => void }) {
@@ -540,5 +543,52 @@ function NameColorPicker({ me, onNameColors }: { me: Me; onNameColors?: (me: Me)
       )}
       {msg && <p className={`mt-2 text-sm font-medium ${msg.ok ? 'text-teal' : 'text-red'}`}>{msg.text}</p>}
     </section>
+  );
+}
+
+/** Country for the country leaderboard: guessed from the IP, the player can change it. */
+export function CountryCard({ me, onChanged }: { me: Me; onChanged: (me: Me) => void }) {
+  const [list, setList] = useState<{ code: string; name: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api.countries().then((r) => alive && setList(r.countries.map((c) => ({ code: c.code, name: countryName(c.code) })).sort((a, b) => a.name.localeCompare(b.name, currentLang())))).catch(() => alive && setError(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const cc = me.user.country ?? '';
+  const change = async (code: string) => {
+    if (!code || code === cc) return;
+    setBusy(true);
+    setError(false);
+    try {
+      onChanged(await api.setCountry(code));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card flex items-center gap-3 px-4 py-3">
+      {cc ? <FlagImage flag={cc} alt="" className="h-5 w-auto shrink-0 rounded-[4px]" /> : <Globe size={18} className="text-muted" />}
+      <span className="flex-1 text-sm">{error ? 'Couldn’t save. Try again.' : 'Country'}</span>
+      <select
+        value={cc}
+        disabled={!list || busy}
+        onChange={(e) => void change(e.target.value)}
+        aria-label="Country"
+        data-no-translate
+        className="max-w-[55%] rounded-xl bg-sunken px-3 py-2 text-sm font-semibold"
+      >
+        {!cc && <option value="">-</option>}
+        {cc && !list && <option value={cc}>{countryName(cc)}</option>}
+        {list?.map((c) => (
+          <option key={c.code} value={c.code}>{c.name}</option>
+        ))}
+      </select>
+    </div>
   );
 }

@@ -1,12 +1,14 @@
 import { capture } from './analytics';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { authenticate, changePassword, createGuest, login, register } from './auth';
-import { touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground, setNameColors, grantRewardedDuel } from './db';
+import { fillUserCountry, setUserCountry, touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground, setNameColors, grantRewardedDuel } from './db';
 import { FREE_DAILY_DUELS, PREMIUM_PRICE, cleanNameColors, getBackground, getFrame, nameColors, nextUtcMidnight, utcDay } from './premium';
 import { checkoutEnabled, checkoutUrl } from './payments';
 import { PROFILE_ICONS, getProfileIcon } from './icons';
 import { RATING_TRACKS, isRatingTrack, type RatingTrack } from './domains';
 import { leagueFor } from './leagues';
+import { loadCountries } from './modes/flags';
+import { clientIp, countryOf } from './visitors';
 import { dailyState } from './daily';
 import { dailyTallSvg, renderPng } from './cards';
 import { challengeInbox, challengePreview, challengeStatus, getChallenge, markInboxSeen, normalizeChallengeCode } from './challenges';
@@ -36,6 +38,8 @@ export function publicRatings(userId: number) {
   return out;
 }
 
+const isCountry = (cc: string) => /^[A-Z]{2}$/.test(cc) && loadCountries().some((c) => c.code === cc);
+
 function me(user: User) {
   const ratings = publicRatings(user.id);
   return {
@@ -45,6 +49,7 @@ function me(user: User) {
       colors: nameColors(user.name_colors, user.premium),
       // the page background only applies while Premium lasts
       bg: user.premium ? user.app_bg ?? null : null,
+      country: user.country ?? null,
     },
     ratings,
     league: leagueFor(ratings.general.rating),
@@ -158,13 +163,38 @@ export function createApi() {
 
   api.get('/me', requireAuth, (req: AuthedRequest, res) => {
     touchLastSeen(req.user!.id);
-    res.json(me(req.user!));
+    let user = req.user!;
+    if (!user.country) {
+      // First visit: the country leaderboard starts with the country the IP points to.
+      const cc = countryOf(clientIp(req.headers, req.ip ?? ''));
+      if (isCountry(cc)) {
+        fillUserCountry(user.id, cc);
+        user = getUserById(user.id) ?? user;
+      }
+    }
+    res.json(me(user));
+  });
+
+  // Countries a player can pick in Profile (the flag game's list).
+  api.get('/countries', (_req, res) => {
+    res.json({ countries: loadCountries().map((c) => ({ code: c.code, name: c.name })) });
+  });
+
+  api.post('/country', rateLimit(30, 10 * 60_000), requireAuth, (req: AuthedRequest, res) => {
+    const cc = typeof req.body?.country === 'string' ? req.body.country.toUpperCase() : '';
+    if (!isCountry(cc)) return res.status(400).json({ error: 'bad_country' });
+    setUserCountry(req.user!.id, cc);
+    res.json(me(getUserById(req.user!.id)!));
   });
 
   api.get('/leaderboard/:track', requireAuth, (req: AuthedRequest, res) => {
     const track = req.params.track;
     if (!isRatingTrack(track)) return res.status(400).json({ error: 'bad_track' });
-    const rows = getLeaderboard(track, 100).map((r, i) => ({
+    // ?country=RO: only players from that country (the "your country" tab).
+    const rawCountry = typeof req.query.country === 'string' ? req.query.country.toUpperCase() : '';
+    const country = rawCountry && isCountry(rawCountry) ? rawCountry : null;
+    if (rawCountry && !country) return res.status(400).json({ error: 'bad_country' });
+    const rows = getLeaderboard(track, 100, country).map((r, i) => ({
       rank: i + 1,
       userId: r.user_id,
       nickname: r.nickname,
@@ -181,9 +211,9 @@ export function createApi() {
     }));
     const mine = getRatings(req.user!.id)[track];
     // Guests are never ranked: they see the board and an invitation to sign up.
-    const myEntry = mine.games > 0 && !req.user!.is_guest
+    const myEntry = mine.games > 0 && !req.user!.is_guest && (!country || req.user!.country === country)
       ? {
-          rank: getRank(track, mine.rating),
+          rank: getRank(track, mine.rating, country),
           userId: req.user!.id,
           nickname: req.user!.nickname,
           avatar: req.user!.avatar_icon ?? null,
@@ -195,7 +225,7 @@ export function createApi() {
           league: leagueFor(mine.rating).id,
         }
       : null;
-    res.json({ track, rows, me: myEntry, guest: !!req.user!.is_guest });
+    res.json({ track, country, rows, me: myEntry, guest: !!req.user!.is_guest });
   });
 
   // ---- profile icons (registered accounts) ----

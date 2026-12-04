@@ -403,7 +403,7 @@ export function CubeRound({ item, feedback, onAnswer }: ModeProps<CubeItemData>)
       <div className="mb-3 flex items-center gap-3">
         <GoalIcon goal={goal} />
         <div className="min-w-0 flex-1">
-          <div className="font-display text-base font-bold leading-tight">Make {what}</div>
+          <div className="font-display text-base font-bold leading-tight">{`Make ${what}`}</div>
           <div className="text-xs text-muted">{goal.kind === 'face' ? 'All 9 squares of one side' : 'Centre and the 4 edge squares of one side'}</div>
         </div>
         <span className="font-display text-lg font-bold tabular-nums">{done ? maxProgress : progress}/{maxProgress}</span>
