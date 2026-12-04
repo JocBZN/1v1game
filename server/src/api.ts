@@ -8,6 +8,7 @@ import { PROFILE_ICONS, getProfileIcon } from './icons';
 import { RATING_TRACKS, isRatingTrack, type RatingTrack } from './domains';
 import { leagueFor } from './leagues';
 import { dailyState } from './daily';
+import { dailyTallSvg, renderPng } from './cards';
 import { challengeInbox, challengePreview, challengeStatus, getChallenge, markInboxSeen, normalizeChallengeCode } from './challenges';
 
 type AuthedRequest = Request & { user?: User };
@@ -139,6 +140,17 @@ export function createApi() {
   api.post('/challenges/seen', requireAuth, (req: AuthedRequest, res) => {
     markInboxSeen(req.user!.id);
     res.json({ ok: true });
+  });
+
+  // Today's daily result as a picture to share (only once finished).
+  api.get('/daily/card.png', requireAuth, (req: AuthedRequest, res) => {
+    const st = dailyState(req.user!.id);
+    const p = st.played;
+    if (!p?.finished) return res.status(404).json({ error: 'not played' });
+    const card = { day: st.day, score: p.score, rank: p.rank, players: st.players, streak: st.streak.current, grid: p.grid ?? [] };
+    const png = renderPng('daily:' + JSON.stringify(card), dailyTallSvg(card));
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.type('png').send(png);
   });
 
   // Daily challenge: today's games, your result and streak, the day's leaderboard.

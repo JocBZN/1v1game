@@ -12,6 +12,7 @@ import { availableDomains, getMode, pickDomains } from './modes';
 import { RATING_TRACKS } from './domains';
 import { createRng } from './rng';
 import { roDay } from './visitors';
+import type { DailyGrid } from './cards';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS daily_results (
@@ -25,6 +26,10 @@ CREATE TABLE IF NOT EXISTS daily_results (
 );
 CREATE INDEX IF NOT EXISTS daily_results_score ON daily_results(day, finished, score DESC);
 `);
+// Spoiler-free answer grid for sharing (JSON DailyGrid), added later.
+if (!(db.prepare('PRAGMA table_info(daily_results)').all() as { name: string }[]).some((c) => c.name === 'grid')) {
+  db.exec('ALTER TABLE daily_results ADD COLUMN grid TEXT');
+}
 
 /** Games that never come up in the daily challenge (the Rubik's Cube is for private rooms only). */
 const EXCLUDED: readonly DomainId[] = ['cube'];
@@ -75,8 +80,8 @@ export function startAttempt(userId: number, day = today(), now = Date.now()): b
   return db.prepare('INSERT OR IGNORE INTO daily_results (day, user_id, started_at) VALUES (?, ?, ?)').run(day, userId, now).changes === 1;
 }
 
-export function finishAttempt(userId: number, day: string, score: number, won: boolean) {
-  db.prepare('UPDATE daily_results SET score = ?, won = ?, finished = 1 WHERE day = ? AND user_id = ?').run(score, won ? 1 : 0, day, userId);
+export function finishAttempt(userId: number, day: string, score: number, won: boolean, grid?: DailyGrid) {
+  db.prepare('UPDATE daily_results SET score = ?, won = ?, finished = 1, grid = ? WHERE day = ? AND user_id = ?').run(score, won ? 1 : 0, grid ? JSON.stringify(grid) : null, day, userId);
 }
 
 const prevDay = (day: string) => {
@@ -126,14 +131,14 @@ export function leaderboard(day = today(), viewerId?: number, limit = 20): { row
 export function dailyState(userId: number, now = Date.now()) {
   const day = today(now);
   const lb = leaderboard(day, userId);
-  const mine = db.prepare('SELECT score, won, finished FROM daily_results WHERE day = ? AND user_id = ?').get(day, userId) as
-    | { score: number; won: number; finished: number }
+  const mine = db.prepare('SELECT score, won, finished, grid FROM daily_results WHERE day = ? AND user_id = ?').get(day, userId) as
+    | { score: number; won: number; finished: number; grid: string | null }
     | undefined;
   return {
     day,
     domains: dailyPlan(day).domains,
     resetsAt: nextDailyReset(now),
-    played: mine ? { score: mine.score, won: !!mine.won, finished: !!mine.finished, rank: lb.you?.rank ?? null } : null,
+    played: mine ? { score: mine.score, won: !!mine.won, finished: !!mine.finished, rank: lb.you?.rank ?? null, grid: mine.grid ? (JSON.parse(mine.grid) as DailyGrid) : null } : null,
     streak: streakOf(userId, day),
     players: lb.players,
     leaderboard: lb.rows,

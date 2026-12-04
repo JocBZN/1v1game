@@ -14,6 +14,7 @@ const ASYNC_OPPONENTS = process.env.ASYNC_OPPONENTS === '1';
 /** Search for a real person for 15 s before handing out a bot (GHOST_AFTER_MS overrides, e.g. in tests). */
 export const searchTimeMs = () => (process.env.GHOST_AFTER_MS ? Number(process.env.GHOST_AFTER_MS) : 15_000);
 import { leagueFor } from './leagues';
+import { gridOfRound, type DailyGrid } from './cards';
 import { capture } from './analytics';
 import { Matchmaker, type QueueEntry } from './matchmaking';
 import { availableDomains, getMode, pickDomains } from './modes';
@@ -59,7 +60,7 @@ type DuelExtra = {
   /** Coins earned in this duel (see COINS). */
   coins?: number;
   /** Daily challenge result: score, place and streak. */
-  daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
+  daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number; grid: DailyGrid };
   /** This duel as a link others can play (code null when it can't be replayed, e.g. a forfeit); vs = whose duel you just played. */
   challenge?: { code: string | null; vs?: string; fresh?: boolean };
 } | null;
@@ -245,11 +246,12 @@ export class GameServer {
     const me = this.humanSlot(user.id);
     this.launch([me, opponent], plans, { mode: 'daily' }, {
       rated: false,
-      daily: (summary) => {
-        finishAttempt(user.id, day, summary.totals[0], summary.winner === 0);
+      daily: (summary, recs) => {
+        const grid: DailyGrid = plans.map((p, i) => ({ domain: p.domain, cells: gridOfRound(recs.get(i), p.content.items.length) }));
+        finishAttempt(user.id, day, summary.totals[0], summary.winner === 0, grid);
         const lb = leaderboard(day, user.id, 1);
         const st = streakOf(user.id, day);
-        return { day, score: summary.totals[0], rank: lb.you?.rank ?? null, players: lb.players, streak: st.current, best: st.best };
+        return { day, score: summary.totals[0], rank: lb.you?.rank ?? null, players: lb.players, streak: st.current, best: st.best, grid };
       },
     });
   }
@@ -395,7 +397,7 @@ export class GameServer {
     return code;
   }
 
-  private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; daily?: (s: DuelSummary) => NonNullable<DuelExtra>['daily']; onEnd?: (s: DuelSummary) => void; challenge?: { root: string; vs: string } } = {}) {
+  private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; daily?: (s: DuelSummary, recs: Map<number, RoundRecording>) => NonNullable<DuelExtra>['daily']; onEnd?: (s: DuelSummary) => void; challenge?: { root: string; vs: string } } = {}) {
     const rated = opts.rated ?? true;
     const id = crypto.randomUUID();
     const humans = slots.filter((s) => s.kind === 'human').map((s) => s.userId!);
@@ -472,7 +474,7 @@ export class GameServer {
             }
           }
           if (opts.daily) {
-            const d = opts.daily(summary);
+            const d = opts.daily(summary, recs[0]);
             const e = (extras[0] ?? {}) as NonNullable<DuelExtra>;
             e.daily = d;
             extras[0] = e;

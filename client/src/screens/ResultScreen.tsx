@@ -13,6 +13,7 @@ import type { Me } from '../lib/api';
 import { PlayerName } from '../components/Frame';
 import { AdSlot } from '../components/AdSlot';
 import { track } from '../lib/analytics';
+import { dailyShareText, prepareCard, shareWithCard, type ShareCard } from '../lib/share';
 
 /** Why the rating moved more or less than usual: streak, score margin, record. */
 function FactorChips({ f }: { f: NonNullable<DuelResult['ratingFactors']> }) {
@@ -334,7 +335,9 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
   const code = result.challenge?.code ?? null;
   const vs = result.challenge?.vs;
   const pts = total.toLocaleString('en-US');
-  const shareText = solo
+  const shareText = solo && result.daily
+    ? dailyShareText(result.daily)
+    : solo
     ? `I scored ${total} points on today’s Daily Duel (${games}). Can you beat me?`
     : code
       ? vs && win
@@ -343,17 +346,22 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
       : win
         ? `I just won a 1v1 duel at ${games}. Think you can beat me?`
         : `${games}: 3 rounds, live, 1v1. Think you can beat me?`;
-  const shareLabel = result.challenge?.fresh ? 'Send this duel to your friend' : code ? 'Challenge a friend to beat this duel' : 'Challenge a friend to beat you';
+  const shareLabel = result.daily ? 'Share your result' : result.challenge?.fresh ? 'Send this duel to your friend' : code ? 'Challenge a friend to beat this duel' : 'Challenge a friend to beat you';
+  // The picture that goes with it: the duel link's card, or today's daily result.
+  const card: ShareCard | null = code
+    ? { src: `/card/vs/${code}-tall.png`, name: `1v1game-${code}.png` }
+    : result.daily
+      ? { src: `/api/daily/card.png?d=${result.daily.day}`, auth: true, name: `1v1game-daily-${result.daily.day}.png` }
+      : null;
+  useEffect(() => {
+    void prepareCard(card);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card?.src]);
   const share = async () => {
-    const url = code ? `${location.origin}/vs/${code}` : `${location.origin}/?ref=share`;
-    track('result_share', { result: result.result, challenge: !!code, fresh: !!result.challenge?.fresh, vs: !!vs });
-    try {
-      if (navigator.share) return await navigator.share({ title: 'Duel', text: shareText, url });
-      await navigator.clipboard.writeText(`${shareText} ${url}`);
-      setShared('Copied. Paste it in a chat.');
-    } catch {
-      /* share sheet closed */
-    }
+    const url = code ? `${location.origin}/vs/${code}` : result.daily ? `${location.origin}/?ref=daily` : `${location.origin}/?ref=share`;
+    track('result_share', { result: result.result, challenge: !!code, fresh: !!result.challenge?.fresh, vs: !!vs, daily: !!result.daily });
+    const r = await shareWithCard(shareText, url, card);
+    if (r === 'copied') setShared('Copied. Paste it in a chat.');
   };
 
   const actions = (

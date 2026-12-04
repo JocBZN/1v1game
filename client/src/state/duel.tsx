@@ -81,7 +81,7 @@ export interface DuelResult {
   /** coins earned in this duel */
   coins?: number;
   /** Daily challenge: score, place and streak. */
-  daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
+  daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number; grid?: { domain: string; cells: string }[] };
   /** This duel as a link friends can play (code null when it can't be replayed); vs = whose duel you just played; fresh = a new duel made to send. */
   challenge?: { code: string | null; vs?: string; fresh?: boolean };
 }

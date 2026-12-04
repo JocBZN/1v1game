@@ -1,5 +1,8 @@
 import { motion } from 'motion/react';
-import { Crown, Flame, Play, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Crown, Flame, Play, Share2, Trophy } from 'lucide-react';
+import { dailyShareText, prepareCard, shareWithCard, type ShareCard } from '../lib/share';
+import { track } from '../lib/analytics';
 import type { Me } from '../lib/api';
 import { DOMAINS } from '../lib/domains';
 import { untilReset, type DailyState } from '../lib/daily';
@@ -47,7 +50,21 @@ export function DailyScreen({ me, daily, connected, onPlay, onBack }: {
   onBack: () => void;
 }) {
   useNow(30_000);
+  const [shared, setShared] = useState('');
+  const finished = !!daily?.played?.finished;
+  const card: ShareCard | null = finished && daily ? { src: `/api/daily/card.png?d=${daily.day}`, auth: true, name: `1v1game-daily-${daily.day}.png` } : null;
+  useEffect(() => {
+    void prepareCard(card);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card?.src]);
   if (!daily) return <div className="flex h-full items-center justify-center text-muted">Loading…</div>;
+  const shareResult = async () => {
+    const p = daily.played!;
+    track('daily_share', { where: 'daily_screen' });
+    const text = dailyShareText({ day: daily.day, score: p.score, rank: p.rank, players: daily.players, streak: daily.streak.current, grid: p.grid });
+    const r = await shareWithCard(text, `${location.origin}/?ref=daily`, card);
+    if (r === 'copied') setShared('Copied. Paste it in a chat.');
+  };
   const done = !!daily.played;
   const s = daily.streak;
   return (
@@ -126,6 +143,15 @@ export function DailyScreen({ me, daily, connected, onPlay, onBack }: {
             >
               <Play size={20} fill="currentColor" /> {connected ? 'Play today’s challenge' : 'Connecting…'}
             </motion.button>
+          )}
+          {done && finished && (
+            <button
+              type="button"
+              onClick={() => void shareResult()}
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-red py-3 text-sm font-bold text-white"
+            >
+              <Share2 size={16} /> {shared || 'Share your result'}
+            </button>
           )}
         </motion.section>
 

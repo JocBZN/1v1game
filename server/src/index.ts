@@ -20,6 +20,7 @@ import { pruneIdleGuests } from './db';
 import { normalizeCode } from './rooms';
 import { challengePreview, getChallenge, normalizeChallengeCode } from './challenges';
 import { DOMAIN_NAMES } from './domains';
+import { challengeTallSvg, challengeWideSvg, renderPng } from './cards';
 import { attachSockets } from './socket';
 import { serveImage, warmImageCache } from './images';
 import './modes/photos';
@@ -108,11 +109,27 @@ if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
       .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)
       .replace(/(<meta property="og:description" content=")[^"]*/, `$1${desc}`)
       .replace(/(<meta name="twitter:title" content=")[^"]*/, `$1${title}`)
-      .replace(/(<meta name="twitter:description" content=")[^"]*/, `$1${desc}`);
+      .replace(/(<meta name="twitter:description" content=")[^"]*/, `$1${desc}`)
+      .replace(/(<meta property="og:image" content=")[^"]*/, `$1${publicUrl()}/card/vs/${p.code}.png`)
+      .replace(/(<meta name="twitter:image" content=")[^"]*/, `$1${publicUrl()}/card/vs/${p.code}.png`)
+      .replace(/(<meta property="og:image:alt" content=")[^"]*/, `$1${title}`);
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res.setHeader('Content-Security-Policy', contentSecurityPolicy([inlineScriptHash]));
     res.type('html').send(page);
+  });
+  // The duel link's picture: /card/vs/K7QX2M.png (wide, for chat previews) or K7QX2M-tall.png (Stories, sharing as a photo).
+  app.get('/card/vs/:file', (req, res) => {
+    const m = /^([A-Za-z0-9]{6})(-tall)?\.png$/.exec(req.params.file);
+    const code = m ? normalizeChallengeCode(m[1]) : null;
+    const c = code ? getChallenge(code) : null;
+    if (!c) return res.status(404).send('Not found');
+    const p = challengePreview(c);
+    const tall = !!m![2];
+    const png = renderPng(`vs:${p.code}:${tall ? 't' : 'w'}`, tall ? challengeTallSvg(p) : challengeWideSvg(p));
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    res.type('png').send(png);
   });
   // Hashed assets can be cached forever; the rest (icons, manifest, service worker) briefly.
   app.use('/assets', express.static(path.join(CLIENT_DIST, 'assets'), { immutable: true, maxAge: '1y' }));
