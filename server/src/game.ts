@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
 import { addCoins, countDailyDuel, dailyDuels, pruneDailyDuels, db, getQuestionStats, getRating, getRatings, getRecentResults, getUserById, recordQuestionAnswer, saveDuel, saveRating, type DuelPlayerRecord, type User } from './db';
 import { RATING_TRACKS, isDomain, type DomainId, type RatingTrack } from './domains';
-import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type Slot, type SlotInit } from './duel/Duel';
+import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type RoundRecording, type Slot, type SlotInit } from './duel/Duel';
+import { challengeStatus, createChallenge, finishChallengePlay, getChallenge, normalizeChallengeCode, pruneChallenges, startChallengePlay, type ChallengeRound } from './challenges';
 import { computeRatingUpdates } from './duel/results';
 import { buildBotDuel, buildGhostDuel, recordRound } from './ghost';
 import { freshRound, seenBy, seenByAll } from './freshness';
@@ -42,7 +43,8 @@ function snapshot(userId: number): Record<RatingTrack, RatingSnap> {
 
 /** How a duel came about, for analytics. */
 interface DuelMeta {
-  mode: 'live' | 'ghost' | 'bot' | 'friend' | 'practice' | 'daily';
+  /** challenge = playing a friend's exact duel from a link; challenge_new = a fresh unrated duel made to be sent */
+  mode: 'live' | 'ghost' | 'bot' | 'friend' | 'practice' | 'daily' | 'challenge' | 'challenge_new';
   /** ms each human spent in the queue (ranked duels) */
   waitMs?: Record<number, number>;
 }
@@ -58,6 +60,8 @@ type DuelExtra = {
   coins?: number;
   /** Daily challenge result: score, place and streak. */
   daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
+  /** This duel as a link others can play (code null when it can't be replayed, e.g. a forfeit); vs = whose duel you just played. */
+  challenge?: { code: string | null; vs?: string; fresh?: boolean };
 } | null;
 
 /**
@@ -114,6 +118,8 @@ export class GameServer {
     setInterval(refreshLiveStars, 10 * 60_000).unref();
     // Daily duel counters older than yesterday are no longer needed.
     setInterval(() => pruneDailyDuels(utcDay(Date.now() - 2 * 86_400_000)), 60 * 60_000).unref();
+    // Challenge links last 30 days.
+    setInterval(() => pruneChallenges(), 60 * 60_000).unref();
   }
 
   private emit(userId: number, event: string, data?: unknown) {
@@ -248,6 +254,56 @@ export class GameServer {
     });
   }
 
+  /** Play a friend's exact duel from a /vs/<code> link: one try, unrated, outside the daily limit. */
+  challenge(user: User, raw: unknown) {
+    if (this.duels.has(user.id)) return this.duels.get(user.id)!.reconnected(user.id);
+    const code = normalizeChallengeCode(raw);
+    const c = code ? getChallenge(code) : null;
+    let status = challengeStatus(c, user.id);
+    // A game whose question format changed since can't be replayed.
+    if (status === 'ok' && c!.rounds.some((r) => !isDomain(r.domain) || getMode(r.domain).acceptsContent?.(r.content) === false)) status = 'expired';
+    if (status === 'ok' && !startChallengePlay(c!, user.id)) status = 'played';
+    if (status !== 'ok' || !c) {
+      capture(user.id, 'challenge_refused', { code, reason: status });
+      return this.emit(user.id, 'challenge:error', { error: status });
+    }
+    this.mm.leave(user.id);
+    this.rooms.leave(user.id);
+    const owner = getUserById(c.userId);
+    const ratings = Object.fromEntries(RATING_TRACKS.map((t) => [t, { rating: c.rating, rd: 60, vol: 0.06 }])) as Record<RatingTrack, RatingSnap>;
+    const opponent: SlotInit = {
+      kind: 'ghost', userId: c.userId, name: owner?.nickname ?? 'Your friend', ratings,
+      avatar: owner?.avatar_icon ?? null, frame: owner?.avatar_frame ?? null, premium: !!owner?.premium,
+      colors: nameColors(owner?.name_colors, owner?.premium),
+    };
+    const plans: RoundPlan[] = c.rounds.map((r) => ({ domain: r.domain, content: r.content, scripts: [null, r.script] }));
+    capture(user.id, 'challenge_started', { code: c.code, by: c.userId, source: c.source, is_guest: !!user.is_guest });
+    this.launch([this.humanSlot(user.id), opponent], plans, { mode: 'challenge' }, {
+      rated: false,
+      challenge: { root: c.root, vs: opponent.name },
+      onEnd: (summary) => {
+        const result = summary.winner === null ? 'D' : summary.winner === 0 ? 'W' : 'L';
+        finishChallengePlay(c.code, user.id, {
+          result, playerTotal: summary.totals[0], ownerTotal: summary.totals[1],
+          playerRounds: summary.roundWins[0], ownerRounds: summary.roundWins[1],
+        });
+        capture(user.id, 'challenge_finished', { code: c.code, by: c.userId, result, forfeit: summary.forfeitSlot !== null });
+      },
+    });
+  }
+
+  /** "Rematch" from a challenge result: 3 new random games against a bot, unrated, to send as a new link. */
+  newChallenge(user: User) {
+    if (this.duels.has(user.id)) return this.duels.get(user.id)!.reconnected(user.id);
+    this.mm.leave(user.id);
+    this.rooms.leave(user.id);
+    const rng = createRng();
+    const me = this.humanSlot(user.id);
+    const { opponent, plans } = buildBotDuel(me.ratings.general.rating, rng, pickDomains(rng, 3, this.allowedFor(user.id)), seenBy(user.id));
+    capture(user.id, 'challenge_new_started');
+    this.launch([me, opponent], plans, { mode: 'challenge_new' }, { rated: false });
+  }
+
   forfeit(user: User) {
     const duel = this.duels.get(user.id);
     if (duel) capture(user.id, 'duel_forfeit_clicked');
@@ -317,12 +373,36 @@ export class GameServer {
     return extras;
   }
 
-  private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; daily?: (s: DuelSummary) => NonNullable<DuelExtra>['daily']; onEnd?: (s: DuelSummary) => void } = {}) {
+  /**
+   * One human's finished duel as a replayable challenge: every round played, with their answers.
+   * None for forfeits, the daily challenge, or a round they scored in but that wasn't recorded (disconnect).
+   */
+  private saveChallenge(slots: [SlotInit, SlotInit], slot: Slot, plans: RoundPlan[], summary: DuelSummary, recs: Map<number, RoundRecording>, source: DuelMeta['mode'], root: string | null): string | null {
+    const s = slots[slot];
+    if (s.kind !== 'human' || s.userId === null || summary.forfeitSlot !== null || summary.rounds.length < 2) return null;
+    const rounds: ChallengeRound[] = [];
+    for (let i = 0; i < summary.rounds.length; i++) {
+      const rec = recs.get(i);
+      if (rec) rounds.push({ domain: rec.domain, content: rec.content, script: { events: rec.events, durationMs: Math.round(rec.durationMs) }, score: rec.score });
+      else if (summary.rounds[i].scores[slot] === 0 && plans[i]) rounds.push({ domain: plans[i].domain, content: plans[i].content, script: { events: [], durationMs: 0 }, score: 0 });
+      else return null;
+    }
+    const code = createChallenge({
+      userId: s.userId, root, source, rounds,
+      total: summary.totals[slot], roundWins: summary.roundWins[slot], rating: s.ratings.general.rating,
+    });
+    capture(s.userId, 'challenge_created', { code, source, reply: !!root });
+    return code;
+  }
+
+  private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; daily?: (s: DuelSummary) => NonNullable<DuelExtra>['daily']; onEnd?: (s: DuelSummary) => void; challenge?: { root: string; vs: string } } = {}) {
     const rated = opts.rated ?? true;
     const id = crypto.randomUUID();
     const humans = slots.filter((s) => s.kind === 'human').map((s) => s.userId!);
     const startedAt = Date.now();
     const domains = plans.map((p) => p.domain);
+    /** Each human's recorded rounds by index, to save the duel as a challenge link at the end. */
+    const recs: [Map<number, RoundRecording>, Map<number, RoundRecording>] = [new Map(), new Map()];
     // Every ranked duel counts towards the free daily limit (friend duels and practice are never rated).
     if (rated) for (const uid of humans) countDailyDuel(uid, utcDay(startedAt));
     for (const slot of [0, 1] as Slot[]) {
@@ -355,6 +435,7 @@ export class GameServer {
             answers: rec.events.filter((e) => (e as { done?: boolean }).done).length,
           });
           recordRound(s.userId, s.ratings, rec);
+          recs[slot].set(rec.index ?? recs[slot].size, rec);
           if (rec.domain === 'trivia') {
             const items = (rec.content as TriviaContent).items;
             for (const ev of rec.events) if (ev.done && items[ev.item]) recordQuestionAnswer(items[ev.item].qid, ev.correct);
@@ -375,6 +456,21 @@ export class GameServer {
             }
           }
           if (opts.practice) for (const e of extras as DuelExtra[]) if (e) e.practice = opts.practice;
+          if (meta.mode !== 'daily') {
+            for (const slot of [0, 1] as Slot[]) {
+              if (slots[slot].kind !== 'human') continue;
+              let code: string | null = null;
+              try {
+                code = this.saveChallenge(slots, slot, plans, summary, recs[slot], meta.mode, opts.challenge?.root ?? null);
+              } catch (e) {
+                console.error('[challenge] save failed', e);
+              }
+              extras[slot] = {
+                ...((extras[slot] as NonNullable<DuelExtra>) ?? {}),
+                challenge: { code, vs: opts.challenge?.vs, fresh: meta.mode === 'challenge_new' || undefined },
+              };
+            }
+          }
           if (opts.daily) {
             const d = opts.daily(summary);
             const e = (extras[0] ?? {}) as NonNullable<DuelExtra>;

@@ -111,9 +111,33 @@ export const api = {
   setFrame: (id: string) => request<Me>(`/frame/${encodeURIComponent(id)}`, { method: 'POST', body: '{}' }),
   setNameColors: (colors: string[] | null) => request<Me>('/name-colors', { method: 'POST', body: JSON.stringify({ colors }) }),
   setBackground: (id: string) => request<Me>(`/background/${encodeURIComponent(id)}`, { method: 'POST', body: '{}' }),
+  challenge: (code: string) => request<ChallengeInfo>(`/challenge/${encodeURIComponent(code)}`),
+  challengeInbox: () => request<{ items: ChallengeInboxItem[] }>('/challenges/inbox'),
+  challengeSeen: () => request<{ ok: true }>('/challenges/seen', { method: 'POST', body: '{}' }),
   changePassword: (current: string, next: string) =>
     request<Me & { token: string }>('/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
 };
+
+/** Why a duel link can't be played (ok = it can). */
+export type ChallengeStatus = 'ok' | 'not_found' | 'expired' | 'own' | 'played' | 'seen';
+
+/** A friend's duel link, before playing it. */
+export interface ChallengeInfo {
+  status: ChallengeStatus;
+  challenge: { code: string; by: string; domains: string[]; total: number; roundWins: number } | null;
+}
+
+/** Someone played your duel (result from your side). */
+export interface ChallengeInboxItem {
+  code: string;
+  player: string;
+  result: 'win' | 'loss' | 'draw';
+  you: number;
+  them: number;
+  youRounds: number;
+  themRounds: number;
+  at: number;
+}
 
 /** Coins, icons the player may use (free ones included) and the one in use. */
 export interface IconState {

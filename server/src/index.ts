@@ -18,6 +18,8 @@ import { mountSitemaps } from './sitemaps';
 import { mountSeoPack } from './seo-pack';
 import { pruneIdleGuests } from './db';
 import { normalizeCode } from './rooms';
+import { challengePreview, getChallenge, normalizeChallengeCode } from './challenges';
+import { DOMAIN_NAMES } from './domains';
 import { attachSockets } from './socket';
 import { serveImage, warmImageCache } from './images';
 import './modes/photos';
@@ -79,6 +81,28 @@ if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {
     const { html, inlineScriptHash } = renderIndex();
     const title = `Join my 1v1 duel · room ${code}`;
     const desc = 'Your friend challenged you to a 1v1 quiz duel: 3 rounds, best of three. Free in the browser, no sign-up.';
+    const page = html
+      .replace(/<meta name="robots" content="[^"]*"\s*\/?>/, '<meta name="robots" content="noindex, nofollow" />')
+      .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)
+      .replace(/(<meta property="og:description" content=")[^"]*/, `$1${desc}`)
+      .replace(/(<meta name="twitter:title" content=")[^"]*/, `$1${title}`)
+      .replace(/(<meta name="twitter:description" content=")[^"]*/, `$1${desc}`);
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Content-Security-Policy', contentSecurityPolicy([inlineScriptHash]));
+    res.type('html').send(page);
+  });
+  // "Beat my exact duel" links (/vs/K7QX2M): the app plays the challenge; never indexed, with a preview for chats.
+  app.get('/vs/:code', (req, res) => {
+    const code = normalizeChallengeCode(req.params.code);
+    const c = code ? getChallenge(code) : null;
+    if (!c) return res.redirect(302, '/');
+    const p = challengePreview(c);
+    const { html, inlineScriptHash } = renderIndex();
+    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const games = p.domains.map((d) => DOMAIN_NAMES[d] ?? d).join(', ');
+    const title = esc(`${p.by} challenges you: beat ${p.total.toLocaleString('en-US')} points`);
+    const desc = esc(`Same ${p.domains.length} games, same questions: ${games}. One try, free in the browser, no sign-up.`);
     const page = html
       .replace(/<meta name="robots" content="[^"]*"\s*\/?>/, '<meta name="robots" content="noindex, nofollow" />')
       .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)

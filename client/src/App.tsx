@@ -16,6 +16,7 @@ import { FriendScreen, RoomScreen } from './screens/FriendScreen';
 import { SelectGameScreen } from './screens/SelectGameScreen';
 import { PremiumScreen } from './screens/PremiumScreen';
 import { DailyScreen } from './screens/DailyScreen';
+import { ChallengeScreen } from './screens/ChallengeScreen';
 import { useDaily } from './lib/daily';
 import { LimitSheet } from './components/LimitSheet';
 import { RewardGate, nextFriendGameNeedsAd } from './components/RewardGate';
@@ -237,6 +238,21 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
       ) : null;
   }
 
+  // A friend's "beat my exact duel" link.
+  if (duel.challenge) {
+    return (
+      <ChallengeScreen
+        code={duel.challenge.code}
+        socketError={duel.challenge.error}
+        connected={state.connected}
+        onPlay={duel.playChallenge}
+        onHome={() => {
+          duel.closeChallenge();
+          go('home');
+        }}
+      />
+    );
+  }
   if (duel.room && (route === 'home' || route === 'friend')) {
     return (
       <RoomScreen

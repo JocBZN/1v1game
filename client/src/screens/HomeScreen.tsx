@@ -15,6 +15,7 @@ import { track } from '../lib/analytics';
 import { AdSlot } from '../components/AdSlot';
 import { PlayerName } from '../components/Frame';
 import { DailyCard } from '../components/Daily';
+import { ChallengeInbox } from '../components/ChallengeInbox';
 import type { DailyState } from '../lib/daily';
 
 /** "Beat one person at ___" with the game name rolling. */
@@ -300,6 +301,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
         <motion.div {...enter(1)}><RollingTitle /></motion.div>
         <motion.section {...enter(2)} className="flex flex-col gap-3">
           <FaceOff me={me} onProfile={() => onNavigate('profile')} />
+          <ChallengeInbox connected={connected} />
           <PlayButton onPlay={onPlay} connected={connected} />
           <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} />
           {premiumLine}
@@ -340,6 +342,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           {/* row 2: who you are, who you face, play | the games, both starting at the same height */}
           <div className="flex flex-col gap-3">
             <FaceOff me={me} onProfile={() => onNavigate('profile')} />
+            <ChallengeInbox connected={connected} />
             <PlayButton onPlay={onPlay} connected={connected} big />
             <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />
             {premiumLine}

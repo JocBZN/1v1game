@@ -315,7 +315,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
               <Users size={16} strokeWidth={2.4} /> Room score <span className="font-bold text-me">{room.score[0]}</span> – <span className="font-bold text-red">{room.score[1]}</span>
             </div>
           )}
-          {result.practice ? 'Practice vs bot' : 'Friend duel'} · no rating change
+          {result.practice ? 'Practice vs bot' : result.challenge?.vs ? `${result.challenge.vs}’s duel` : result.challenge?.fresh ? 'Challenge duel' : 'Friend duel'} · no rating change
         </SoftPanel>
       )}
     </>
@@ -330,14 +330,23 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
   // Challenge someone: the share sheet on phones, the clipboard elsewhere.
   const [shared, setShared] = useState('');
   const games = result.rounds.map((r) => DOMAINS[r.domain].name).join(', ');
+  // A duel link: the friend plays these exact games and questions against a replay of you.
+  const code = result.challenge?.code ?? null;
+  const vs = result.challenge?.vs;
+  const pts = total.toLocaleString('en-US');
   const shareText = solo
     ? `I scored ${total} points on today’s Daily Duel (${games}). Can you beat me?`
-    : win
-      ? `I just won a 1v1 duel at ${games}. Think you can beat me?`
-      : `${games}: 3 rounds, live, 1v1. Think you can beat me?`;
+    : code
+      ? vs && win
+        ? `I just beat ${vs}’s duel with ${pts} points (${games}). Same questions for you, one try. Can you beat me?`
+        : `I scored ${pts} points at ${games}. Same questions for you, one try. Can you beat me?`
+      : win
+        ? `I just won a 1v1 duel at ${games}. Think you can beat me?`
+        : `${games}: 3 rounds, live, 1v1. Think you can beat me?`;
+  const shareLabel = result.challenge?.fresh ? 'Send this duel to your friend' : code ? 'Challenge a friend to beat this duel' : 'Challenge a friend to beat you';
   const share = async () => {
-    const url = `${location.origin}/?ref=share`;
-    track('result_share', { result: result.result });
+    const url = code ? `${location.origin}/vs/${code}` : `${location.origin}/?ref=share`;
+    track('result_share', { result: result.result, challenge: !!code, fresh: !!result.challenge?.fresh, vs: !!vs });
     try {
       if (navigator.share) return await navigator.share({ title: 'Duel', text: shareText, url });
       await navigator.clipboard.writeText(`${shareText} ${url}`);
@@ -367,7 +376,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         <span className="relative flex items-center justify-between gap-3">
           <span className="min-w-0">
             <span className="block truncate font-display text-3xl font-bold tracking-tight">{againLabel}</span>
-            <span className="block text-sm font-medium opacity-80">{result.daily ? 'new challenge tomorrow' : result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly ? 'same room, new games' : '3 new random games'}</span>
+            <span className="block text-sm font-medium opacity-80">{result.daily ? 'new challenge tomorrow' : result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly && room ? 'same room, new games' : '3 new random games'}</span>
           </span>
           <motion.span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cream text-teal"
@@ -381,9 +390,11 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
       <button
         type="button"
         onClick={() => void share()}
-        className="flex items-center justify-center gap-2 rounded-3xl border border-line bg-surface/80 py-3 text-sm font-bold backdrop-blur hover:bg-sunken"
+        className={result.challenge?.fresh
+          ? 'flex items-center justify-center gap-2 rounded-3xl bg-red py-4 text-base font-bold text-white shadow-[0_12px_26px_-12px_#ff6973]'
+          : 'flex items-center justify-center gap-2 rounded-3xl border border-line bg-surface/80 py-3 text-sm font-bold backdrop-blur hover:bg-sunken'}
       >
-        <Share2 size={17} /> {shared || 'Challenge a friend to beat you'}
+        <Share2 size={17} /> {shared || shareLabel}
       </button>
       <div className={`grid gap-3 ${result.daily ? 'grid-cols-1' : 'grid-cols-2'}`}>
         {[

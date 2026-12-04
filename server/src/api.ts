@@ -8,6 +8,7 @@ import { PROFILE_ICONS, getProfileIcon } from './icons';
 import { RATING_TRACKS, isRatingTrack, type RatingTrack } from './domains';
 import { leagueFor } from './leagues';
 import { dailyState } from './daily';
+import { challengeInbox, challengePreview, challengeStatus, getChallenge, markInboxSeen, normalizeChallengeCode } from './challenges';
 
 type AuthedRequest = Request & { user?: User };
 
@@ -123,6 +124,21 @@ export function createApi() {
     if (!r.ok) return res.status(429).json({ error: 'limit' });
     capture(user.id, 'rewarded_ad_duel', { today: r.count });
     res.json({ ok: true, used: dailyDuels(user.id, utcDay()) });
+  });
+
+  // A friend's duel link (/vs/<code>): who sent it, the games, their score, and whether you can still play it.
+  api.get('/challenge/:code', requireAuth, (req: AuthedRequest, res) => {
+    const code = normalizeChallengeCode(req.params.code);
+    const c = code ? getChallenge(code) : null;
+    const status = challengeStatus(c, req.user!.id);
+    capture(req.user!.id, 'challenge_opened', { code, status, by: c?.userId });
+    res.json({ status, challenge: c ? challengePreview(c) : null });
+  });
+  // Friends who played your duels since you last looked; POST /seen clears them.
+  api.get('/challenges/inbox', requireAuth, (req: AuthedRequest, res) => res.json({ items: challengeInbox(req.user!.id) }));
+  api.post('/challenges/seen', requireAuth, (req: AuthedRequest, res) => {
+    markInboxSeen(req.user!.id);
+    res.json({ ok: true });
   });
 
   // Daily challenge: today's games, your result and streak, the day's leaderboard.

@@ -66,7 +66,7 @@ export function RoundScreen() {
         </div>
         <div className="mt-2.5 flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3" style={{ background: meta.soft }} title={meta.name}>
           <TopicIcon domain={round.domain} size={26} solid />
-          <span className="hidden text-xs font-bold sm:inline" style={{ color: meta.color }}>{meta.name} · round {round.index + 1}/3</span>
+          <span className="hidden text-xs font-bold sm:inline" style={{ color: meta.color }}>{meta.name} · round {round.index + 1}/{found.rounds || 3}</span>
           <RoundBar endsAt={round.endsAt} totalMs={round.timeLimit} color={meta.base} />
           <SecondsLeft endsAt={round.endsAt} className="w-9 text-right text-xs font-bold" />
         </div>

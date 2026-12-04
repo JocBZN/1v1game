@@ -64,6 +64,8 @@ export interface DuelSummary {
 }
 
 export interface RoundRecording {
+  /** Which round of the duel (0-based). */
+  index?: number;
   domain: DomainId;
   content: RoundContent;
   events: ReplayEvent[];
@@ -423,6 +425,7 @@ export class Duel {
       if (this.slots[slot].kind === 'human' && !pr.wasDisconnected && pr.events.length > 0) {
         try {
           this.hooks.onRoundRecorded(slot, {
+            index: round.index,
             domain: round.plan.domain,
             content: round.plan.content,
             events: pr.events,
@@ -438,8 +441,9 @@ export class Duel {
     this.phase = 'result';
     this.phaseEndsAt = this.now() + ROUND_RESULT_MS;
     // Played alone (daily challenge): there is no one to beat, so every round is played.
+    // A replayed challenge may hold only the 2 rounds its sender needed: it ends when they run out (points decide a 1–1).
     const solo = this.slots.some((sl) => sl.solo);
-    const over = solo ? this.outcomes.length >= this.plans.length : isDuelOver(this.outcomes);
+    const over = solo ? this.outcomes.length >= this.plans.length : isDuelOver(this.outcomes) || round.index + 1 >= this.plans.length;
     for (const slot of [0, 1] as Slot[]) {
       this.send(slot, 'round:end', {
         index: round.index,

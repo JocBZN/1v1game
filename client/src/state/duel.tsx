@@ -82,6 +82,8 @@ export interface DuelResult {
   coins?: number;
   /** Daily challenge: score, place and streak. */
   daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number };
+  /** This duel as a link friends can play (code null when it can't be replayed); vs = whose duel you just played; fresh = a new duel made to send. */
+  challenge?: { code: string | null; vs?: string; fresh?: boolean };
 }
 
 export interface RoomMember {
@@ -110,6 +112,14 @@ function codeFromPath(): string | null {
   const m = location.pathname.match(/^\/c\/([A-Za-z0-9]{5})\/?$/);
   return m ? m[1].toUpperCase() : null;
 }
+
+/** /vs/K7QX2M → "K7QX2M" (a friend's "beat my exact duel" link). */
+function challengeFromPath(): string | null {
+  const m = location.pathname.match(/^\/vs\/([A-Za-z0-9]{6})\/?$/);
+  return m ? m[1].toUpperCase() : null;
+}
+
+export type ChallengeError = 'not_found' | 'expired' | 'own' | 'played' | 'seen';
 
 export type Phase = 'idle' | 'searching' | 'found' | 'intro' | 'playing' | 'roundEnd' | 'result';
 
@@ -290,6 +300,12 @@ interface DuelApi {
   /** Set when a free account used all its ranked duels for today. */
   limit: DailyLimit | null;
   clearLimit(): void;
+  /** A friend's duel link opened in this tab (shown until played or closed). */
+  challenge: { code: string; error: ChallengeError | null } | null;
+  playChallenge(): void;
+  closeChallenge(): void;
+  /** A fresh unrated duel against a bot, made to be sent as a link (the "rematch" for a challenge). */
+  newChallenge(): void;
 }
 
 export interface DailyLimit {
@@ -311,6 +327,13 @@ export function DuelProvider({ children }: { children: ReactNode }) {
   const banRef = useRef<DomainId | null>(null);
   const [joining, setJoining] = useState(pendingCode.current !== null);
   const [limit, setLimit] = useState<DailyLimit | null>(null);
+  const [challenge, setChallenge] = useState<{ code: string; error: ChallengeError | null } | null>(() => {
+    const code = challengeFromPath();
+    if (code) history.replaceState(null, '', '/' + location.hash);
+    return code ? { code, error: null } : null;
+  });
+  const challengeRef = useRef(challenge);
+  challengeRef.current = challenge;
 
   useEffect(() => {
     const s = getSocket();
@@ -348,7 +371,14 @@ export function DuelProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'queue:left' });
         setLimit(d);
       }),
-      on<Found>('duel:found', (data) => dispatch({ type: 'duel:found', data })),
+      on<Found>('duel:found', (data) => {
+        setChallenge(null);
+        dispatch({ type: 'duel:found', data });
+      }),
+      on<{ error: ChallengeError }>('challenge:error', (d) => {
+        const c = challengeRef.current;
+        setChallenge(c ? { ...c, error: d.error } : null);
+      }),
       on<any>('round:intro', (data) => dispatch({ type: 'round:intro', data })),
       on<any>('round:start', (data) => dispatch({ type: 'round:start', data })),
       on<any>('round:item', (data) => dispatch({ type: 'round:item', data })),
@@ -429,7 +459,17 @@ export function DuelProvider({ children }: { children: ReactNode }) {
     reset: () => dispatch({ type: 'reset' }),
     limit,
     clearLimit: () => setLimit(null),
-  }), [state, room, roomError, joining, limit]);
+    challenge,
+    playChallenge: () => {
+      const c = challengeRef.current;
+      if (c) getSocket().emit('challenge:play', { code: c.code });
+    },
+    closeChallenge: () => setChallenge(null),
+    newChallenge: () => {
+      dispatch({ type: 'reset' });
+      getSocket().emit('challenge:new');
+    },
+  }), [state, room, roomError, joining, limit, challenge]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

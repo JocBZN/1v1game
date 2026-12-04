@@ -159,7 +159,7 @@ export function IntroScreen({ found, index, domain, roundWins }: { found: Found;
     <Screen className="relative justify-center lg:max-w-2xl">
       <FloatingShapes />
       <div className="relative"><VsHeader found={found} roundWins={roundWins} /></div>
-      <div className="relative mt-10 text-center font-display text-lg font-bold text-muted">Round {index + 1} of 3</div>
+      <div className="relative mt-10 text-center font-display text-lg font-bold text-muted">Round {index + 1} of {found.rounds || 3}</div>
       <div className="relative mt-3">
         <Reel key={index} domain={domain} />
       </div>
