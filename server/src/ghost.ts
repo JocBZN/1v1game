@@ -7,7 +7,7 @@ import type { RatingSnap, RoundPlan, RoundRecording, SlotInit } from './duel/Due
 import { RARER, availableDomains, getMode, pickDomains } from './modes';
 import type { RoundContent } from './modes/types';
 import type { Rng } from './rng';
-import { freshRound, noteSeen, overlap, seenBy } from './freshness';
+import { easyRound, freshRound, noteSeen, overlap, seenBy } from './freshness';
 
 export function contentKey(content: RoundContent): string {
   return crypto.createHash('sha1').update(JSON.stringify(content)).digest('hex');
@@ -43,14 +43,32 @@ function uniformRatings(rating: number, rd: number): Record<RatingTrack, RatingS
 }
 
 /** Pure bot opponent: rating close to the player's, accuracy/speed derived from it. */
-export function buildBotDuel(myGeneral: number, rng: Rng, domains?: DomainId[], seen: ReadonlySet<string> = new Set()): { opponent: SlotInit; plans: RoundPlan[] } {
+/**
+ * The first duels of a new player (0, 1, 2 played): a weaker bot and easier questions, a bit less help
+ * each time, so the first impression is a win. The bot still shows a rating close to the player's.
+ */
+export const WELCOME_DUELS = [
+  { strength: -700, tries: 12 },
+  { strength: -450, tries: 6 },
+  { strength: -250, tries: 3 },
+] as const;
+export const welcomeLevel = (duelsPlayed: number) => WELCOME_DUELS[duelsPlayed] ?? null;
+
+export function buildBotDuel(
+  myGeneral: number,
+  rng: Rng,
+  domains?: DomainId[],
+  seen: ReadonlySet<string> = new Set(),
+  welcome: { strength: number; tries: number } | null = null,
+): { opponent: SlotInit; plans: RoundPlan[] } {
   const rating = Math.round(myGeneral + rng.int(-60, 60));
   const opponent: SlotInit = { kind: 'bot', userId: null, name: rng.pick(BOT_NAMES), ratings: uniformRatings(rating, 150) };
+  const plays = rating + (welcome?.strength ?? 0);
   const plans = (domains ?? pickDomains(rng)).map((domain) => {
     const mode = getMode(domain);
     // Same games are fine, the same questions again are not: avoid what this player already had.
-    const content = freshRound(domain, rng, seen);
-    return { domain, content, scripts: [null, mode.simulateBot(content, rating, rng)] as RoundPlan['scripts'] };
+    const content = welcome ? easyRound(domain, rng, seen, welcome.tries) : freshRound(domain, rng, seen);
+    return { domain, content, scripts: [null, mode.simulateBot(content, plays, rng)] as RoundPlan['scripts'] };
   });
   return { opponent, plans };
 }

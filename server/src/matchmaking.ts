@@ -2,6 +2,8 @@ export interface QueueEntry {
   userId: number;
   rating: number;
   joinedAt: number;
+  /** This player's own wait before a bot (a brand-new player gets one almost at once). */
+  botAfterMs?: number;
 }
 
 export interface MatchmakerOptions {
@@ -49,10 +51,10 @@ export class Matchmaker {
     this.timer = null;
   }
 
-  join(userId: number, rating: number): QueueEntry {
+  join(userId: number, rating: number, botAfterMs?: number): QueueEntry {
     const existing = this.queue.get(userId);
     if (existing) return existing;
-    const entry = { userId, rating, joinedAt: this.now() };
+    const entry: QueueEntry = { userId, rating, joinedAt: this.now(), ...(botAfterMs !== undefined ? { botAfterMs } : {}) };
     this.queue.set(userId, entry);
     // Try immediately so two waiting players meet without waiting for the next tick.
     this.tick();
@@ -104,7 +106,7 @@ export class Matchmaker {
     const wait = this.opts.botAfterMs();
     for (const a of waiting) {
       if (matched.has(a.userId) || !this.queue.has(a.userId)) continue;
-      if (now - a.joinedAt >= wait) {
+      if (now - a.joinedAt >= (a.botAfterMs ?? wait)) {
         this.queue.delete(a.userId);
         this.onGhost(a);
       }

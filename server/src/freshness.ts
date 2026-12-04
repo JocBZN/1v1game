@@ -74,6 +74,31 @@ export function freshRound(domain: DomainId, rng: Rng, seen: ReadonlySet<string>
   return best;
 }
 
+/** How hard a round is on average (item stars, 1–5; 3 when a game has no stars). */
+export function roundStars(content: RoundContent): number {
+  const items = (content as { items?: unknown[] }).items ?? [];
+  const stars = items.map((it) => {
+    const s = it as { stars?: number; difficulty?: number; rare?: boolean };
+    return s.stars ?? ({ 1: 2, 2: 3, 3: 4 } as Record<number, number>)[s.difficulty ?? 0] ?? (s.rare === true ? 4 : s.rare === false ? 2 : 3);
+  });
+  return stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : 3;
+}
+
+/** A fresh round that is also on the easy side: the easiest of `tries` fresh candidates (welcome duels). */
+export function easyRound(domain: DomainId, rng: Rng, seen: ReadonlySet<string>, tries: number): RoundContent {
+  let best = freshRound(domain, rng, seen);
+  let bestKey = overlap(domain, best, seen) * 10 + roundStars(best);
+  for (let i = 1; i < tries; i++) {
+    const c = freshRound(domain, rng, seen);
+    const key = overlap(domain, c, seen) * 10 + roundStars(c);
+    if (key < bestKey) {
+      best = c;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+
 /** Union of what several players have seen (a live or friend duel). */
 export function seenByAll(...userIds: number[]): Set<string> {
   const out = new Set<string>();

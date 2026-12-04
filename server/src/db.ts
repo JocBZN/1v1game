@@ -329,6 +329,9 @@ export const recordPurchase = db.transaction((p: {
 /** For tests and manual grants. */
 export const setPremium = (userId: number, on: boolean) => void stmtSetPremium.run(on ? 1 : 0, on ? Date.now() : null, userId);
 
+const stmtDuelCount = db.prepare("SELECT COUNT(*) AS n FROM duel_players WHERE user_id = ? AND kind = 'human'");
+/** Duels this player has finished (any mode): the first few are the welcome duels. */
+export const duelsPlayed = (userId: number) => (stmtDuelCount.get(userId) as { n: number }).n;
 export const dailyDuels = (userId: number, day: string) => ((stmtDailyGet.get(userId, day) as { n: number } | undefined)?.n ?? 0);
 export const countDailyDuel = (userId: number, day: string) => void stmtDailyInc.run(userId, day);
 /** Old counters are useless after a day; keep the table small. */

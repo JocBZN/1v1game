@@ -18,6 +18,8 @@ export interface League {
 export interface Me {
   user: { id: number; nickname: string; guest: boolean; avatar?: string | null; premium?: boolean; frame?: string | null; /** PRO name colours (1–3) */ colors?: string[] | null; /** Premium page background id (null = normal) */ bg?: string | null; /** ISO country code for the country leaderboard (from the IP, changeable) */ country?: string | null };
   ratings: Record<RatingTrack, TrackStats>;
+  /** duels finished so far (the first ones skip the ban menu and the pop-ups) */
+  duels?: number;
   league: League;
   /** Ranked duels today; limit null = Premium (unlimited). */
   daily?: { used: number; limit: number | null; resetsAt: number };

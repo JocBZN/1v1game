@@ -1,17 +1,21 @@
 import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
-import { addCoins, countDailyDuel, dailyDuels, pruneDailyDuels, db, getQuestionStats, getRating, getRatings, getRecentResults, getUserById, recordQuestionAnswer, saveDuel, saveRating, type DuelPlayerRecord, type User } from './db';
+import { addCoins, countDailyDuel, dailyDuels, duelsPlayed, pruneDailyDuels, db, getQuestionStats, getRating, getRatings, getRecentResults, getUserById, recordQuestionAnswer, saveDuel, saveRating, type DuelPlayerRecord, type User } from './db';
 import { RATING_TRACKS, isDomain, type DomainId, type RatingTrack } from './domains';
 import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type RoundRecording, type Slot, type SlotInit } from './duel/Duel';
 import { challengeStatus, createChallenge, finishChallengePlay, getChallenge, normalizeChallengeCode, pruneChallenges, startChallengePlay, type ChallengeRound } from './challenges';
 import { computeRatingUpdates } from './duel/results';
-import { buildBotDuel, buildGhostDuel, recordRound } from './ghost';
+import { buildBotDuel, buildGhostDuel, recordRound, welcomeLevel } from './ghost';
 import { freshRound, seenBy, seenByAll } from './freshness';
 
 /** Recorded ("async") opponents are on hold: Play gives a live player or a bot. ASYNC_OPPONENTS=1 brings them back. */
 const ASYNC_OPPONENTS = process.env.ASYNC_OPPONENTS === '1';
 /** Search time before a bot: none when the site is quiet (3 people or fewer), 7 s when more are online. */
 /** Search for a real person for 15 s before handing out a bot (GHOST_AFTER_MS overrides, e.g. in tests). */
+/** A brand-new player's first duel: how long to look for a live person before the bot. */
+export const FIRST_DUEL_WAIT_MS = 2000;
+/** A player's very first duel only uses games with a clear right answer (no chess, cube or estimates). */
+export const FIRST_DUEL_GAMES: readonly string[] = ['trivia', 'flags', 'where', 'globe', 'color', 'golf', 'timeline', 'vehicles'];
 export const searchTimeMs = () => (process.env.GHOST_AFTER_MS ? Number(process.env.GHOST_AFTER_MS) : 15_000);
 import { leagueFor } from './leagues';
 import { gridOfRound, type DailyGrid } from './cards';
@@ -177,7 +181,8 @@ export class GameServer {
     this.rooms.leave(user.id);
     const rating = getRatings(user.id).general.rating;
     const wasQueued = this.mm.has(user.id);
-    const entry = this.mm.join(user.id, rating);
+    // A brand-new player isn't kept waiting: a live player if one is searching right now, a bot in 2 s.
+    const entry = this.mm.join(user.id, rating, duelsPlayed(user.id) === 0 ? FIRST_DUEL_WAIT_MS : undefined);
     if (!wasQueued) capture(user.id, 'queue_joined', { rating: Math.round(rating), queue_size: this.mm.size, is_guest: !!user.is_guest });
     if (this.mm.has(user.id)) this.emit(user.id, 'queue:joined', { since: entry.joinedAt });
   }
@@ -601,12 +606,19 @@ export class GameServer {
     const me = this.humanSlot(a.userId);
     const myGeneral = me.ratings.general.rating;
     let built: ReturnType<typeof buildGhostDuel> = null;
-    if (ASYNC_OPPONENTS) try {
+    // The first duels of a new player: a weaker bot, easier questions, only clear-answer games in the very first.
+    const played = duelsPlayed(a.userId);
+    const welcome = welcomeLevel(played);
+    if (ASYNC_OPPONENTS && !welcome) try {
       built = buildGhostDuel(a.userId, myGeneral, rng, new Set(availableDomains().filter((d) => !this.allowedFor(a.userId).includes(d))));
     } catch (e) {
       console.error('[ghost] failed, falling back to bot', e);
     }
-    const { opponent, plans } = built ?? buildBotDuel(myGeneral, rng, pickDomains(rng, 3, this.allowedFor(a.userId)), seenBy(a.userId));
+    const allowed = this.allowedFor(a.userId);
+    const firstAllowed = allowed.filter((d) => FIRST_DUEL_GAMES.includes(d));
+    const domains = pickDomains(rng, 3, played === 0 && firstAllowed.length >= 3 ? firstAllowed : allowed);
+    const { opponent, plans } = built ?? buildBotDuel(myGeneral, rng, domains, seenBy(a.userId), welcome);
+    if (welcome) capture(a.userId, 'welcome_duel', { duels_played: played });
     if (opponent.kind === 'ghost' && opponent.userId !== null) {
       const g = getUserById(opponent.userId);
       opponent.avatar = g?.avatar_icon ?? null;

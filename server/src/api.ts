@@ -1,7 +1,7 @@
 import { capture } from './analytics';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import { authenticate, changePassword, createGuest, login, register } from './auth';
-import { fillUserCountry, setUserCountry, touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground, setNameColors, grantRewardedDuel } from './db';
+import { duelsPlayed, fillUserCountry, setUserCountry, touchLastSeen, getLeaderboard, getRank, getRatings, getRecentDuels, getUserById, type User, buyIcon, getCoins, ownedIcons, ownsIcon, setAvatarIcon, dailyDuels, setAvatarFrame, setAppBackground, setNameColors, grantRewardedDuel } from './db';
 import { FREE_DAILY_DUELS, PREMIUM_PRICE, cleanNameColors, getBackground, getFrame, nameColors, nextUtcMidnight, utcDay } from './premium';
 import { checkoutEnabled, checkoutUrl } from './payments';
 import { PROFILE_ICONS, getProfileIcon } from './icons';
@@ -53,6 +53,8 @@ function me(user: User) {
     },
     ratings,
     league: leagueFor(ratings.general.rating),
+    // Duels finished so far: the first ones start at once (no ban menu) and without pop-ups.
+    duels: duelsPlayed(user.id),
     // Free accounts: ranked duels left today (Premium: unlimited).
     daily: { used: dailyDuels(user.id, utcDay()), limit: user.premium ? null : FREE_DAILY_DUELS, resetsAt: nextUtcMidnight() },
   };

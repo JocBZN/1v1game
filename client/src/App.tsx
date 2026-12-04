@@ -60,7 +60,11 @@ function useRoute(): [Route, (r: Route) => void] {
   return [route, go];
 }
 
-/** Every Play goes through the ban-a-game menu first. */
+/** A player's first duels start straight away: no ban-a-game menu until they know the games. */
+const WELCOME_DUELS = 3;
+const isNewPlayer = (me: Me) => (me.duels ?? WELCOME_DUELS) < WELCOME_DUELS;
+
+/** Every Play goes through the ban-a-game menu first (after the welcome duels). */
 function BanSheetHost({ open, onClose }: { open: boolean; onClose: () => void }) {
   const duel = useDuel();
   if (!open) return null;
@@ -87,7 +91,8 @@ function Game(props: Parameters<typeof GameScreens>[0]) {
   const cfg = useConfig();
   const blocked = useAdBlock(!!cfg?.ads?.client && !props.me.user.premium);
   const calm = duel.state.phase === 'idle' || duel.state.phase === 'result';
-  const gate = blocked && calm && !props.me.user.premium && !['premium', 'signup', 'login'].includes(route);
+  // Never before the first duel is over: a new visitor plays first, then gets asked.
+  const gate = blocked && calm && !props.me.user.premium && (props.me.duels ?? 1) >= 1 && !['premium', 'signup', 'login'].includes(route);
   useEffect(() => { if (gate) track('adblock_gate'); }, [gate]);
   return (
     <>
@@ -217,7 +222,7 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
               return duel.rematch();
             }
             // A natural pause between two ranked duels: the only place a full-screen ad may appear.
-            void interstitial('next_duel', !!me.user.premium).then(() => setBanOpen(true));
+            void interstitial('next_duel', !!me.user.premium).then(() => (isNewPlayer(me) ? duel.play(null) : setBanOpen(true)));
           }}
           onLeaderboard={() => {
             track('result_action', { action: 'leaderboard', result: state.result!.result });
@@ -328,7 +333,7 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
   if (route === 'premium') return <PremiumScreen me={me} onBack={() => go('home')} onSignup={toSignup} />;
   if (route === 'leaderboard') return <LeaderboardScreen me={me} onBack={() => go('home')} onSignup={toSignup} onLogin={toLogin} />;
   if (route === 'profile') return <ProfileScreen me={me} onBack={() => go('home')} onSignup={toSignup} onLogin={toLogin} onLogout={onLogout} onMeChange={onAuthDone} />;
-  return <HomeScreen me={me} daily={daily} connected={state.connected} onPlay={() => setBanOpen(true)} onNavigate={go} />;
+  return <HomeScreen me={me} daily={daily} connected={state.connected} onPlay={() => (isNewPlayer(me) ? duel.play(null) : setBanOpen(true))} onNavigate={go} />;
 }
 
 export default function App() {
@@ -457,7 +462,8 @@ export default function App() {
         )
       )}
       {content}
-      <ConsentBanner />
+      {/* the cookie banner waits until the first duel is over */}
+      {me && (me.duels ?? 1) >= 1 && <ConsentBanner />}
     </>
   );
 }
