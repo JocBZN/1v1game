@@ -10,6 +10,7 @@ import { leagueFor } from './leagues';
 import { loadCountries } from './modes/flags';
 import { clientIp, countryOf } from './visitors';
 import { dailyState } from './daily';
+import { cleanSubscription, deleteSubscription, hasSubscription, pushPublicKey, saveSubscription } from './push';
 import { dailyTallSvg, renderPng } from './cards';
 import { challengeInbox, challengePreview, challengeStatus, getChallenge, markInboxSeen, normalizeChallengeCode } from './challenges';
 
@@ -142,6 +143,19 @@ export function createApi() {
     capture(req.user!.id, 'challenge_opened', { code, status, by: c?.userId });
     res.json({ status, challenge: c ? challengePreview(c) : null });
   });
+  // Web push ("a friend played your duel"): the key to subscribe with, then save or drop this browser.
+  api.get('/push', requireAuth, (req: AuthedRequest, res) => res.json({ key: pushPublicKey(), subscribed: hasSubscription(req.user!.id) }));
+  api.post('/push/subscribe', rateLimit(20, 10 * 60_000), requireAuth, (req: AuthedRequest, res) => {
+    const sub = cleanSubscription(req.body?.subscription);
+    if (!sub) return res.status(400).json({ error: 'bad_subscription' });
+    saveSubscription(req.user!.id, sub, req.body?.lang);
+    capture(req.user!.id, 'push_subscribed', { where: typeof req.body?.where === 'string' ? req.body.where.slice(0, 20) : undefined });
+    res.json({ ok: true });
+  });
+  api.post('/push/unsubscribe', rateLimit(20, 10 * 60_000), requireAuth, (req: AuthedRequest, res) => {
+    if (typeof req.body?.endpoint === 'string') deleteSubscription(req.user!.id, req.body.endpoint);
+    res.json({ ok: true });
+  });
   // Friends who played your duels since you last looked; POST /seen clears them.
   api.get('/challenges/inbox', requireAuth, (req: AuthedRequest, res) => res.json({ items: challengeInbox(req.user!.id) }));
   api.post('/challenges/seen', requireAuth, (req: AuthedRequest, res) => {
@@ -235,7 +249,7 @@ export function createApi() {
     const owned = new Set(ownedIcons(user.id));
     const fresh = getUserById(user.id);
     for (const i of PROFILE_ICONS) {
-      if (i.tier === 'premium' ? !!fresh?.premium : i.price === 0) owned.add(i.id);
+      if (i.tier === 'premium' ? !!fresh?.premium : i.tier !== 'streak' && i.price === 0) owned.add(i.id);
     }
     return { coins: getCoins(user.id), owned: [...owned], selected: getUserById(user.id)?.avatar_icon ?? null };
   };
@@ -249,6 +263,7 @@ export function createApi() {
     const icon = getProfileIcon(req.params.id);
     if (!icon) return res.status(404).json({ error: 'not_found' });
     if (icon.tier === 'premium') return res.status(402).json({ error: 'premium_required', ...iconState(req.user!) });
+    if (icon.tier === 'streak') return res.status(403).json({ error: 'streak_reward', ...iconState(req.user!) });
     const r = icon.price === 0 ? 'owned' : buyIcon(req.user!.id, icon.id, icon.price);
     if (r === 'not_enough_coins') return res.status(402).json({ error: r, ...iconState(req.user!) });
     res.json(iconState(req.user!));
@@ -259,7 +274,7 @@ export function createApi() {
     const icon = getProfileIcon(req.params.id);
     if (!icon) return res.status(404).json({ error: 'not_found' });
     if (icon.tier === 'premium' && !req.user!.premium) return res.status(402).json({ error: 'premium_required' });
-    if (icon.price > 0 && !ownsIcon(req.user!.id, icon.id)) return res.status(402).json({ error: 'not_owned' });
+    if ((icon.price > 0 || icon.tier === 'streak') && !ownsIcon(req.user!.id, icon.id)) return res.status(402).json({ error: 'not_owned' });
     setAvatarIcon(req.user!.id, icon.id);
     res.json(iconState(req.user!));
   });

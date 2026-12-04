@@ -30,7 +30,7 @@ export function DailyCard({ daily, onOpen }: { daily: DailyState | null; onOpen:
   if (!daily) return <div className="h-[64px] animate-pulse rounded-2xl bg-surface/70" />;
   const done = !!daily.played;
   const s = daily.streak;
-  const atRisk = !done && s.current > 0;
+  const atRisk = !s.playedToday && s.current > 0;
   return (
     <motion.button
       onClick={onOpen}

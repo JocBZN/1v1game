@@ -1,5 +1,5 @@
 import {
-  Anchor, Bird, Bug, Cat, Cherry, Cloud, Coffee, Compass, Crown, Dices, Dog, Donut, Feather, Fish, Flame, Flower2, Gamepad2,
+  Anchor, Bird, Bug, Cat, Cherry, Cloud, Coffee, Compass, Crown, Dices, Dog, Donut, Feather, Fish, Flame, FlameKindling, Flower2, Gamepad2,
   Gem, Ghost, Headphones, Heart, IceCreamCone, Leaf, Moon, Mountain, Music, Orbit, Palette, Panda, Pizza, Plane, Puzzle,
   Rabbit, HandFist, Rocket, Sailboat, Shell, Skull, Smile, Snail, Snowflake, Squirrel, Star, Sun, Swords, Telescope, Trophy,
   Turtle, WandSparkles, Zap, type LucideIcon,
@@ -18,6 +18,7 @@ const GLYPHS: Record<string, LucideIcon> = {
   plane: Plane, puzzle: Puzzle, dice: Dices, palette: Palette, headphones: Headphones, shell: Shell, panda: Panda,
   crown: Crown, gem: Gem, trophy: Trophy, swords: Swords, wand: WandSparkles, telescope: Telescope,
   fist: HandFist, orbit: Orbit,
+  'streak-7': FlameKindling,
 };
 
 /**

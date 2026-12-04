@@ -1,7 +1,7 @@
 /**
  * Daily challenge: the same three games with the same questions for everyone, played solo against
- * the clock, once a day (Romania days). Scores go on a daily leaderboard; playing on consecutive days
- * builds a streak.
+ * the clock, once a day (Romania days). Scores go on a daily leaderboard. Starting it counts as a day
+ * played for the streak (see streak.ts).
  */
 import { nameColors } from './premium';
 import crypto from 'node:crypto';
@@ -13,6 +13,9 @@ import { RATING_TRACKS } from './domains';
 import { createRng } from './rng';
 import { roDay } from './visitors';
 import type { DailyGrid } from './cards';
+import { markPlayed, streakOf } from './streak';
+
+export { streakOf };
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS daily_results (
@@ -77,39 +80,13 @@ export function hasPlayed(userId: number, day = today()): boolean {
 
 /** The attempt counts from the start: leaving half-way still uses today's go. */
 export function startAttempt(userId: number, day = today(), now = Date.now()): boolean {
-  return db.prepare('INSERT OR IGNORE INTO daily_results (day, user_id, started_at) VALUES (?, ?, ?)').run(day, userId, now).changes === 1;
+  const ok = db.prepare('INSERT OR IGNORE INTO daily_results (day, user_id, started_at) VALUES (?, ?, ?)').run(day, userId, now).changes === 1;
+  if (ok) markPlayed(userId, day);
+  return ok;
 }
 
 export function finishAttempt(userId: number, day: string, score: number, won: boolean, grid?: DailyGrid) {
   db.prepare('UPDATE daily_results SET score = ?, won = ?, finished = 1, grid = ? WHERE day = ? AND user_id = ?').run(score, won ? 1 : 0, grid ? JSON.stringify(grid) : null, day, userId);
-}
-
-const prevDay = (day: string) => {
-  const t = Date.parse(day + 'T12:00:00Z') - 86_400_000;
-  return new Date(t).toISOString().slice(0, 10);
-};
-
-/** Current streak (alive if the last played day is today or yesterday) and best ever. */
-export function streakOf(userId: number, day = today()): { current: number; best: number; playedToday: boolean } {
-  const days = (db.prepare('SELECT day FROM daily_results WHERE user_id = ? ORDER BY day DESC').all(userId) as { day: string }[]).map((r) => r.day);
-  const set = new Set(days);
-  const playedToday = set.has(day);
-  let current = 0;
-  let d = playedToday ? day : prevDay(day);
-  while (set.has(d)) {
-    current++;
-    d = prevDay(d);
-  }
-  // best: longest run in the history
-  let best = 0;
-  let run = 0;
-  let last: string | null = null;
-  for (const x of [...days].reverse()) {
-    run = last !== null && prevDay(x) === last ? run + 1 : 1;
-    best = Math.max(best, run);
-    last = x;
-  }
-  return { current, best: Math.max(best, current), playedToday };
 }
 
 export interface DailyRow { rank: number; name: string; score: number; won: boolean; premium: boolean; colors: string[] | null; frame: string | null; avatar: string | null; you: boolean }

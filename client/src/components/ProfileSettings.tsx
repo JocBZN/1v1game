@@ -23,7 +23,7 @@ export function IconButton({ me, onOpen }: { me: Me; onOpen: () => void }) {
   );
 }
 
-const TIERS: IconTier[] = ['premium', 'free', 'common', 'rare', 'epic', 'legendary'];
+const TIERS: IconTier[] = ['premium', 'streak', 'free', 'common', 'rare', 'epic', 'legendary'];
 
 /** Rarity colour for small text on cream (the bright cyan is too light there, so it uses teal-ish). */
 const tierText = (t: IconTier) => (t === 'common' ? '#0a8f94' : t === 'legendary' || t === 'premium' ? '#d94a55' : TIER_COLORS[t].bg);
@@ -125,6 +125,7 @@ export function IconPicker({ me, onChange, onFrame, onBackground, onNameColors, 
                 </span>
                 {TIER_PRICE[tier] > 0 && <Coins n={TIER_PRICE[tier]} className="text-xs text-muted" />}
                 {tier === 'premium' && !me.user.premium && <span className="flex items-center gap-1 text-xs text-muted"><Crown size={12} /> with Premium</span>}
+                {tier === 'streak' && <span className="text-xs text-muted">play 7 days in a row</span>}
               </h3>
               <div className="grid grid-cols-5 gap-2.5">
                 {PROFILE_ICONS.filter((i) => i.tier === tier).map((i) => {
@@ -174,6 +175,8 @@ export function IconPicker({ me, onChange, onFrame, onBackground, onNameColors, 
                 >
                   {inUse ? 'In use' : 'Use'}
                 </button>
+              ) : pick.tier === 'streak' ? (
+                <span className="max-w-[9rem] text-right text-xs font-semibold text-muted">Play 7 days in a row to get it</span>
               ) : pick.tier === 'premium' ? (
                 <button type="button" onClick={() => { location.hash = '/premium'; }} className="btn px-4 py-3 bg-red text-white">
                   <Crown size={15} /> Get Premium
@@ -192,7 +195,7 @@ export function IconPicker({ me, onChange, onFrame, onBackground, onNameColors, 
           ) : (
             <p className="text-center text-sm text-muted">Tap an icon to see it.</p>
           )}
-          {pick && !canUse && pick.tier !== 'premium' && state && state.coins < pick.price && (
+          {pick && !canUse && pick.tier !== 'premium' && pick.tier !== 'streak' && state && state.coins < pick.price && (
             <p className="mt-2 text-xs text-muted">You have {state.coins} coins. Win a duel for 3 coins, lose one for 1.</p>
           )}
           {error && <p className="mt-2 text-sm font-medium text-red">{error}</p>}

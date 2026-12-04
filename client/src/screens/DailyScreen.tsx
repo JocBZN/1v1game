@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { Crown, Flame, Play, Share2, Trophy } from 'lucide-react';
+import { Crown, Flame, Gift, Play, Share2, Trophy } from 'lucide-react';
 import { dailyShareText, prepareCard, shareWithCard, type ShareCard } from '../lib/share';
 import { track } from '../lib/analytics';
 import { currentLang } from '../lib/i18n';
@@ -97,9 +97,15 @@ export function DailyScreen({ me, daily, connected, onPlay, onBack }: {
             {s.playedToday
               ? `Done for today. Come back tomorrow to make it ${s.current + 1}.`
               : s.current > 0
-                ? `Play today or your ${s.current}-day streak resets at midnight.`
-                : 'Play every day to build a streak.'}
+                ? `Play any game today or your ${s.current}-day streak resets at midnight.`
+                : 'Play any game every day to build a streak.'}
           </p>
+          {s.toReward !== undefined && (
+            <p className="mt-2 flex items-center gap-1.5 rounded-2xl bg-orange-soft px-3 py-2 text-xs font-semibold text-orange-strong">
+              <Gift size={14} strokeWidth={2.4} className="shrink-0" />
+              {s.toReward === 1 ? 'One more day for 100 coins' : `${s.toReward} more days for 100 coins`}
+            </p>
+          )}
         </motion.section>
 
         {/* today's games + play */}

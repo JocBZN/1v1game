@@ -80,6 +80,8 @@ export interface DuelResult {
   practice?: DomainId;
   /** coins earned in this duel */
   coins?: number;
+  /** 7 (14, 21…) days in a row reached with this game: coins, and the streak icon the first time */
+  streakReward?: { days: number; coins: number; icon: string | null };
   /** Daily challenge: score, place and streak. */
   daily?: { day: string; score: number; rank: number | null; players: number; streak: number; best: number; grid?: { domain: string; cells: string }[] };
   /** This duel as a link friends can play (code null when it can't be replayed); vs = whose duel you just played; fresh = a new duel made to send. */

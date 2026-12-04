@@ -39,9 +39,9 @@ describe('daily challenge', () => {
   it('counts consecutive days as a streak, kept alive until the day is missed', () => {
     const u = auth.createGuest().id;
     for (const d of ['2026-11-25', '2026-11-26', '2026-11-28', '2026-11-29', '2026-11-30']) daily.startAttempt(u, d);
-    expect(daily.streakOf(u, '2026-11-30')).toEqual({ current: 3, best: 3, playedToday: true });
+    expect(daily.streakOf(u, '2026-11-30')).toMatchObject({ current: 3, best: 3, playedToday: true });
     // next day, not played yet: the streak is still alive
-    expect(daily.streakOf(u, '2026-12-01')).toEqual({ current: 3, best: 3, playedToday: false });
+    expect(daily.streakOf(u, '2026-12-01')).toMatchObject({ current: 3, best: 3, playedToday: false });
     // a day missed: gone
     expect(daily.streakOf(u, '2026-12-02').current).toBe(0);
   });

@@ -5,11 +5,11 @@
  * Shared with the client (which draws them), so keep this file free of server-only imports.
  */
 
-export type IconTier = 'free' | 'common' | 'rare' | 'epic' | 'legendary' | 'premium';
+export type IconTier = 'free' | 'common' | 'rare' | 'epic' | 'legendary' | 'premium' | 'streak';
 
 /** Premium characters cost no coins: they come with Premium. */
-export const TIER_PRICE: Record<IconTier, number> = { free: 0, common: 100, rare: 300, epic: 750, legendary: 2000, premium: 0 };
-export const TIER_LABEL: Record<IconTier, string> = { free: 'Free', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', premium: 'Premium' };
+export const TIER_PRICE: Record<IconTier, number> = { free: 0, common: 100, rare: 300, epic: 750, legendary: 2000, premium: 0, streak: 0 };
+export const TIER_LABEL: Record<IconTier, string> = { free: 'Free', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', premium: 'Premium', streak: '7-day streak' };
 
 /** One colour per rarity, from the site palette: background, glyph, soft accent. */
 export const TIER_COLORS: Record<IconTier, { bg: string; fg: string; soft: string }> = {
@@ -19,6 +19,7 @@ export const TIER_COLORS: Record<IconTier, { bg: string; fg: string; soft: strin
   epic: { bg: '#ff6973', fg: '#ffeecc', soft: '#ffb0a3' }, // coral
   legendary: { bg: '#46425e', fg: '#ffeecc', soft: '#ffb0a3' }, // drawn with a teal→coral gradient
   premium: { bg: '#46425e', fg: '#ffeecc', soft: '#ffb0a3' }, // characters, drawn with their own colours
+  streak: { bg: '#ff6973', fg: '#ffeecc', soft: '#ffb0a3' }, // earned, never sold: coral with a cream glyph
 };
 
 export interface ProfileIcon {
@@ -48,6 +49,8 @@ const DEFS: [string, string, IconTier][] = [
   ['wand', 'Magic wand', 'epic'], ['telescope', 'Telescope', 'epic'],
   // legendary (2)
   ['fist', 'Fist', 'legendary'], ['orbit', 'Orbit', 'legendary'],
+  // earned with a 7-day play streak (see streak.ts), never sold
+  ['streak-7', 'Week on fire', 'streak'],
   // premium characters (20): unlocked by Premium, drawn by client/src/components/Characters.tsx
   ['char-fox', 'Fox', 'premium'], ['char-cat', 'Cat', 'premium'], ['char-robot', 'Robot', 'premium'], ['char-ninja', 'Ninja', 'premium'],
   ['char-astro', 'Astronaut', 'premium'], ['char-owl', 'Owl', 'premium'], ['char-dino', 'Dino', 'premium'], ['char-alien', 'Alien', 'premium'],
@@ -62,6 +65,9 @@ export const PROFILE_ICONS: ProfileIcon[] = DEFS.map(([id, name, tier]) => ({
   tier,
   price: TIER_PRICE[tier],
 }));
+
+/** The icon a 7-day play streak unlocks. */
+export const STREAK_ICON = 'streak-7';
 
 const BY_ID = new Map(PROFILE_ICONS.map((i) => [i.id, i]));
 export const getProfileIcon = (id: unknown): ProfileIcon | undefined => (typeof id === 'string' ? BY_ID.get(id) : undefined);

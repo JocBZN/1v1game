@@ -118,6 +118,9 @@ export const api = {
   setBackground: (id: string) => request<Me>(`/background/${encodeURIComponent(id)}`, { method: 'POST', body: '{}' }),
   challenge: (code: string) => request<ChallengeInfo>(`/challenge/${encodeURIComponent(code)}`),
   challengeInbox: () => request<{ items: ChallengeInboxItem[] }>('/challenges/inbox'),
+  pushKey: () => request<{ key: string; subscribed: boolean }>('/push'),
+  pushSubscribe: (subscription: PushSubscriptionJSON, lang: string, where: string) =>
+    request<{ ok: true }>('/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription, lang, where }) }),
   challengeSeen: () => request<{ ok: true }>('/challenges/seen', { method: 'POST', body: '{}' }),
   changePassword: (current: string, next: string) =>
     request<Me & { token: string }>('/password', { method: 'POST', body: JSON.stringify({ current, next }) }),

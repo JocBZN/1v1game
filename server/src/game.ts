@@ -6,6 +6,8 @@ import { Duel, type DuelSummary, type RatingSnap, type RoundPlan, type RoundReco
 import { challengeStatus, createChallenge, finishChallengePlay, getChallenge, normalizeChallengeCode, pruneChallenges, startChallengePlay, type ChallengeRound } from './challenges';
 import { computeRatingUpdates } from './duel/results';
 import { buildBotDuel, buildGhostDuel, recordRound, welcomeLevel } from './ghost';
+import { claimStreakReward, markPlayed, type StreakReward } from './streak';
+import { notifyDuelPlayed } from './push';
 import { freshRound, seenBy, seenByAll } from './freshness';
 
 /** Recorded ("async") opponents are on hold: Play gives a live player or a bot. ASYNC_OPPONENTS=1 brings them back. */
@@ -56,6 +58,8 @@ interface DuelMeta {
 
 type DuelExtra = {
   friendly?: boolean;
+  /** Paid by this game: 7 (14, 21…) days in a row. */
+  streakReward?: StreakReward;
   /** Practice duel against a bot on one chosen game. */
   practice?: DomainId;
   ratingChanges?: Record<string, { before: number; after: number }>;
@@ -295,6 +299,12 @@ export class GameServer {
           playerRounds: summary.roundWins[0], ownerRounds: summary.roundWins[1],
         });
         capture(user.id, 'challenge_finished', { code: c.code, by: c.userId, result, forfeit: summary.forfeitSlot !== null });
+        // the sender hears about it on their phone, if they asked to
+        try {
+          notifyDuelPlayed(c.userId, user.nickname, result === 'W' ? 'loss' : result === 'L' ? 'win' : 'draw', summary.roundWins[1], summary.roundWins[0]);
+        } catch (e) {
+          console.warn('[push]', e);
+        }
       },
     });
   }
@@ -460,6 +470,21 @@ export class GameServer {
               if (!n) continue;
               addCoins(s.userId, n);
               extras[slot] = { ...((extras[slot] as NonNullable<DuelExtra>) ?? {}), coins: n };
+            }
+          }
+          // any finished game keeps the play streak going; a week of it pays a reward
+          for (const slot of [0, 1] as Slot[]) {
+            const s = slots[slot];
+            if (s.kind !== 'human' || s.userId === null) continue;
+            try {
+              markPlayed(s.userId);
+              const reward = claimStreakReward(s.userId);
+              if (reward) {
+                extras[slot] = { ...((extras[slot] as NonNullable<DuelExtra>) ?? {}), streakReward: reward };
+                capture(s.userId, 'streak_reward', { days: reward.days, coins: reward.coins, icon: reward.icon });
+              }
+            } catch (e) {
+              console.error('[streak]', e);
             }
           }
           if (opts.practice) for (const e of extras as DuelExtra[]) if (e) e.practice = opts.practice;

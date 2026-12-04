@@ -9,7 +9,7 @@ export interface DailyState {
   domains: DomainId[];
   resetsAt: number;
   played: { score: number; won: boolean; finished: boolean; rank: number | null; /** spoiler-free answers: g right, y some points, x nothing */ grid?: { domain: string; cells: string }[] | null } | null;
-  streak: { current: number; best: number; playedToday: boolean };
+  streak: { current: number; best: number; playedToday: boolean; toReward?: number };
   players: number;
   leaderboard: DailyRow[];
   you: DailyRow | null;

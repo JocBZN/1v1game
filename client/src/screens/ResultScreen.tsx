@@ -2,7 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { StreakFlame } from '../components/Daily';
 import confetti from 'canvas-confetti';
-import { ArrowRight, ArrowUpRight, CalendarCheck, CircleDollarSign as Coin, Crown, Equal, Flag, Home, Share2, ShieldX, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Bell, BellRing, CalendarCheck, CircleDollarSign as Coin, Crown, Equal, Flag, Home, Share2, ShieldX, Trophy, Users } from 'lucide-react';
+import { enablePush, pushState, type PushState } from '../lib/push';
+import { IconAvatar, getProfileIcon } from '../lib/icons';
 import { DOMAINS, type DomainId } from '../lib/domains';
 import { LEAGUE_META, leagueRank } from '../lib/leagues';
 import type { DuelResult, Found, RatingChange, RoomState } from '../state/duel';
@@ -298,8 +300,22 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
     </SoftPanel>
   );
 
+  const reward = result.streakReward;
+  const rewardIcon = reward?.icon ? getProfileIcon(reward.icon) : undefined;
   const extras = (
     <>
+      {reward && (
+        <SoftPanel className="flex items-center gap-3 p-4">
+          {rewardIcon ? <IconAvatar icon={rewardIcon} size={48} /> : <StreakFlame n={reward.days} size={26} />}
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-lg font-bold leading-tight">{`${reward.days} days in a row`}</div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              <span className="inline-flex items-center gap-1 font-bold text-orange-strong"><Coin size={14} strokeWidth={2.4} /> {`+${reward.coins} coins`}</span>
+              {rewardIcon && <span>{me.user.guest ? 'New icon: sign up to use it' : 'New icon unlocked'}</span>}
+            </div>
+          </div>
+        </SoftPanel>
+      )}
       {me.user.guest && general && (
         <SignupPrompt
           compact
@@ -357,11 +373,26 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
     void prepareCard(card);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card?.src]);
+  // After sending a duel link: offer a notification for when the friend plays it.
+  const [push, setPush] = useState<PushState | 'busy' | null>(null);
+  const [sentLink, setSentLink] = useState(false);
+  useEffect(() => {
+    if (code && !result.daily) void pushState().then(setPush).catch(() => setPush('unsupported'));
+  }, [code, result.daily]);
+  const turnOnPush = async () => {
+    setPush('busy');
+    try {
+      setPush(await enablePush('result'));
+    } catch {
+      setPush('off');
+    }
+  };
   const share = async () => {
     const url = code ? `${location.origin}/vs/${code}` : result.daily ? `${location.origin}/?ref=daily` : `${location.origin}/?ref=share`;
     track('result_share', { result: result.result, challenge: !!code, fresh: !!result.challenge?.fresh, vs: !!vs, daily: !!result.daily });
     const r = await shareWithCard(shareText, url, card);
     if (r === 'copied') setShared('Copied. Paste it in a chat.');
+    if (code) setSentLink(true);
   };
 
   const actions = (
@@ -404,6 +435,21 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
       >
         <Share2 size={17} /> {shared || shareLabel}
       </button>
+      {sentLink && (push === 'off' || push === 'busy') && (
+        <button
+          type="button"
+          disabled={push === 'busy'}
+          onClick={() => void turnOnPush()}
+          className="flex items-center justify-center gap-2 rounded-3xl bg-slate py-3 text-sm font-bold text-cream disabled:opacity-60"
+        >
+          <Bell size={16} /> Notify me when they play
+        </button>
+      )}
+      {sentLink && push === 'on' && (
+        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-teal">
+          <BellRing size={15} /> We’ll let you know when they play.
+        </p>
+      )}
       <div className={`grid gap-3 ${result.daily ? 'grid-cols-1' : 'grid-cols-2'}`}>
         {[
           ...(result.daily ? [] : [{ on: onLeaderboard, icon: Trophy, label: 'Leaderboard', sub: 'see where you stand', color: '#00b9be' }]),
