@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { SoundToggle } from '../components/SoundToggle';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, Crown, Download, LogIn, Trophy, UserPlus, Users } from 'lucide-react';
+import { ArrowRight, Crown, Download, LogIn, Pencil, Trophy, UserPlus, Users } from 'lucide-react';
 import type { Route } from '../App';
 import type { Me } from '../lib/api';
 import { MATCH_DOMAINS } from '../lib/domains';
@@ -17,6 +17,7 @@ import { AdSlot } from '../components/AdSlot';
 import { PlayerName } from '../components/Frame';
 import { DailyCard } from '../components/Daily';
 import { ChallengeInbox } from '../components/ChallengeInbox';
+import { IconPicker } from '../components/ProfileSettings';
 import type { DailyState } from '../lib/daily';
 
 /** "Beat one person at ___" with the game name rolling. */
@@ -51,20 +52,35 @@ function RollingTitle({ big }: { big?: boolean }) {
   );
 }
 
-/** You vs the unknown opponent. Tap your side to open your profile. */
-function FaceOff({ me, onProfile }: { me: Me; onProfile: () => void }) {
+/**
+ * You vs the unknown opponent. Tap your side to open your profile; the avatar itself (pencil on hover,
+ * a small badge on touch screens) opens the icon, style and background picker right here.
+ */
+function FaceOff({ me, onProfile, onMeChange }: { me: Me; onProfile: () => void; onMeChange: (me: Me) => void }) {
   const g = me.ratings.general;
   const league = LEAGUE_META[me.league.id];
   const prog = leagueProgress(g.rating);
   const rating = useAnimatedNumber(g.rating, 900);
   const still = useReducedMotion();
+  const [picking, setPicking] = useState(false);
+  const canEdit = !me.user.guest;
   return (
     <div className="relative flex items-stretch">
+      {picking && (
+        <IconPicker
+          me={me}
+          onClose={() => setPicking(false)}
+          onChange={(avatar) => onMeChange({ ...me, user: { ...me.user, avatar } })}
+          onFrame={(frame) => onMeChange({ ...me, user: { ...me.user, frame } })}
+          onBackground={(m) => onMeChange(m)}
+          onNameColors={(m) => onMeChange(m)}
+        />
+      )}
+      <motion.div whileHover={{ y: -2 }} className="relative flex min-w-0 flex-1 basis-0">
       <motion.button
         onClick={onProfile}
-        whileHover={{ y: -2 }}
         whileTap={{ scale: 0.97 }}
-        className="flex min-w-0 flex-1 basis-0 items-center gap-2.5 rounded-3xl bg-surface/80 py-3 pl-3 pr-7 text-left shadow-[0_10px_30px_-18px_rgb(70_66_94/0.5)] backdrop-blur"
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-3xl bg-surface/80 py-3 pl-3 pr-7 text-left shadow-[0_10px_30px_-18px_rgb(70_66_94/0.5)] backdrop-blur"
         aria-label="Open your profile"
       >
         <Avatar name={me.user.nickname} icon={me.user.avatar} frame={me.user.frame} size={38} ring={league.color} />
@@ -85,6 +101,25 @@ function FaceOff({ me, onProfile }: { me: Me; onProfile: () => void }) {
           )}
         </div>
       </motion.button>
+      {canEdit && (
+        <button
+          type="button"
+          onClick={() => { track('home_edit_avatar'); setPicking(true); }}
+          className="group/edit absolute left-3 top-1/2 h-[38px] w-[38px] -translate-y-1/2 rounded-full"
+          aria-label="Edit your icon and background"
+          title="Edit your icon and background"
+        >
+          {/* mouse: the pencil appears over the avatar on hover */}
+          <span className="absolute inset-0 flex items-center justify-center rounded-full bg-slate/60 text-cream opacity-0 transition group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100 [@media(hover:none)]:hidden">
+            <Pencil size={15} strokeWidth={2.5} />
+          </span>
+          {/* touch screens have no hover: a small badge instead */}
+          <span className="absolute -bottom-1 -right-1 hidden h-[18px] w-[18px] items-center justify-center rounded-full bg-teal text-cream shadow ring-2 ring-[var(--color-surface)] [@media(hover:none)]:flex">
+            <Pencil size={9} strokeWidth={3} />
+          </span>
+        </button>
+      )}
+      </motion.div>
 
       <div className="relative z-10 -mx-5 flex shrink-0 items-center"><VsBubble /></div>
 
@@ -170,8 +205,9 @@ function Section({ title, hint }: { title: string; hint?: string }) {
   );
 }
 
-export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected }: {
+export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, onMeChange, connected }: {
   me: Me;
+  onMeChange: (me: Me) => void;
   daily: DailyState | null;
   onPlay: () => void;
   onNavigate: (to: Route) => void;
@@ -302,7 +338,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
         </motion.header>
         <motion.div {...enter(1)}><RollingTitle /></motion.div>
         <motion.section {...enter(2)} className="flex flex-col gap-3">
-          <FaceOff me={me} onProfile={() => onNavigate('profile')} />
+          <FaceOff me={me} onProfile={() => onNavigate('profile')} onMeChange={onMeChange} />
           <ChallengeInbox connected={connected} />
           <PlayButton onPlay={onPlay} connected={connected} />
           <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} />
@@ -343,7 +379,7 @@ export function HomeScreen({ me, daily: challenge, onPlay, onNavigate, connected
           <div />
           {/* row 2: who you are, who you face, play | the games, both starting at the same height */}
           <div className="flex flex-col gap-3">
-            <FaceOff me={me} onProfile={() => onNavigate('profile')} />
+            <FaceOff me={me} onProfile={() => onNavigate('profile')} onMeChange={onMeChange} />
             <ChallengeInbox connected={connected} />
             <PlayButton onPlay={onPlay} connected={connected} big />
             <DailyCard daily={challenge} onOpen={() => onNavigate('daily')} big />

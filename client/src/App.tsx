@@ -333,7 +333,7 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
   if (route === 'premium') return <PremiumScreen me={me} onBack={() => go('home')} onSignup={toSignup} />;
   if (route === 'leaderboard') return <LeaderboardScreen me={me} onBack={() => go('home')} onSignup={toSignup} onLogin={toLogin} />;
   if (route === 'profile') return <ProfileScreen me={me} onBack={() => go('home')} onSignup={toSignup} onLogin={toLogin} onLogout={onLogout} onMeChange={onAuthDone} />;
-  return <HomeScreen me={me} daily={daily} connected={state.connected} onPlay={() => (isNewPlayer(me) ? duel.play(null) : setBanOpen(true))} onNavigate={go} />;
+  return <HomeScreen me={me} daily={daily} connected={state.connected} onPlay={() => (isNewPlayer(me) ? duel.play(null) : setBanOpen(true))} onNavigate={go} onMeChange={onAuthDone} />;
 }
 
 export default function App() {

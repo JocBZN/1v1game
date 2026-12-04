@@ -538,3 +538,6 @@ H['vs {x}'] = ['contra {x}', 'contra {x}', 'contre {x}', 'gegen {x}', 'contro {x
 H['Dropped to {x}. You’ll be back.'] = ['Bajaste a {x}. Volverás.', 'Desceste para {x}. Vais voltar.', 'Redescendu en {x}. Tu reviendras.', 'Abgestiegen in {x}. Du kommst zurück.', 'Sceso in {x}. Tornerai su.', 'Ai coborât în {x}. Te vei întoarce.', 'Spadek do {x}. Wrócisz.', '{x} ligine düştün. Geri döneceksin.']
 H['Round # · {x}'] = ['Ronda # · {x}', 'Ronda # · {x}', 'Manche # · {x}', 'Runde # · {x}', 'Round # · {x}', 'Runda # · {x}', 'Runda # · {x}', 'Tur # · {x}']
 H['{x} · round #/#'] = ['{x} · ronda #/#', '{x} · ronda #/#', '{x} · manche #/#', '{x} · Runde #/#', '{x} · round #/#', '{x} · runda #/#', '{x} · runda #/#', '{x} · tur #/#']
+
+# --- Dec 2026: edit the icon from Home
+H['Edit your icon and background'] = ['Edita tu icono y tu fondo', 'Edita o teu ícone e o fundo', 'Modifier ton icône et ton fond', 'Symbol und Hintergrund ändern', 'Modifica icona e sfondo', 'Schimbă iconița și fundalul', 'Zmień ikonę i tło', 'Simgeni ve arka planını düzenle']
