@@ -1,7 +1,6 @@
 /**
  * Programmatic SEO: crawlable quiz pages built from the public practice questions.
  *   /quiz                      hub (all quizzes)
- *   /quiz/general-knowledge    mixed questions from every category
  *   /quiz/<topic>              one page per trivia category (questions, options, answers, FAQ)
  *   /flag-quiz/<continent>     all flags of a continent with names
  * Every page has Quiz/FAQ/Breadcrumb structured data and links to its neighbours.
@@ -11,7 +10,7 @@ import type express from 'express';
 import { loadCountries } from './modes/flags';
 import { practiceQuestions, TRIVIA_CATEGORIES, type Question } from './modes/trivia';
 import { publicUrl, shell } from './seo';
-import { FLAG_REGIONS, GENERAL_KNOWLEDGE, QUIZ_HUB, QUIZ_PAGES } from './seo-quiz-content';
+import { FLAG_REGION_PAGES, GENERAL_KNOWLEDGE, MERGED_PAGES, QUIZ_HUB, QUIZ_PAGES } from './seo-quiz-content';
 import { hasPack } from './seo-pack';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -78,7 +77,7 @@ const crumbsHtml = (items: [string, string][]) =>
 const faqHtml = (faq: [string, string][]) =>
   `<h2>FAQ</h2><div class="card">${faq.map(([q, a]) => `<details open><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 
-const relatedHref = (slug: string) => (slug === 'flags' ? '/flag-quiz' : `/quiz/${slug}`);
+const relatedHref = (slug: string) => (slug === 'flags' ? '/flag-quiz' : slug === GENERAL_KNOWLEDGE.slug ? '/general-knowledge-questions/' : `/quiz/${slug}`);
 const relatedName = (slug: string) =>
   slug === 'flags' ? 'Flag quiz' : slug === GENERAL_KNOWLEDGE.slug ? 'General knowledge quiz' : `${QUIZ_PAGES.find((p) => p.slug === slug)?.name ?? slug} quiz`;
 
@@ -114,37 +113,10 @@ ${faqHtml(copy.faq)}
   };
 }
 
-function generalKnowledgePage(): string {
-  // Up to 5 questions from every category, interleaved so the page reads like a mixed quiz.
-  const per = TRIVIA_CATEGORIES.map((c) => stableSort(practiceQuestions(c), (q) => 'gk' + q.id).slice(0, 5));
-  const qs: Question[] = [];
-  for (let i = 0; i < 5; i++) for (const list of per) if (list[i]) qs.push(list[i]);
-  const n = qs.length;
-  const path = `/quiz/${GENERAL_KNOWLEDGE.slug}`;
-  const crumbs: [string, string][] = [['Home', '/'], ['Quizzes', '/quiz'], ['General knowledge quiz', path]];
-  const body = `${crumbsHtml(crumbs)}
-<h1>${esc(GENERAL_KNOWLEDGE.h1)}</h1>
-<p class="lead">${esc(GENERAL_KNOWLEDGE.intro)}</p>
-${playCta('a trivia duel')}
-<h2>${n} general knowledge questions with answers</h2>
-${questionsHtml(qs)}
-${faqHtml(GENERAL_KNOWLEDGE.faq)}
-<h2>Quizzes by topic</h2>
-<nav class="topics">${QUIZ_PAGES.map((p) => `<a href="/quiz/${p.slug}">${esc(p.name)} quiz</a>`).join('')}<a href="/flag-quiz">Flag quiz</a></nav>`;
-  return shell({
-    path,
-    title: GENERAL_KNOWLEDGE.title.replace('{n}', String(n)),
-    description: GENERAL_KNOWLEDGE.description.replace('{n}', String(n)),
-    bodyHtml: body,
-    brand: false,
-    jsonLd: [quizLd('General knowledge quiz', path, qs, 'General knowledge'), faqLd(GENERAL_KNOWLEDGE.faq), crumbsLd(crumbs)],
-  });
-}
 
 function hubPage(): string {
   const total = practiceQuestions().length;
   const cards = [
-    `<a href="/quiz/${GENERAL_KNOWLEDGE.slug}">General knowledge</a>`,
     ...QUIZ_PAGES.map((p) => `<a href="/quiz/${p.slug}">${esc(p.name)} quiz <small>(${practiceQuestions(p.cat).length})</small></a>`),
     `<a href="/flag-quiz">Flag quiz</a>`,
     `<a href="/chess-puzzles">Chess puzzles</a>`,
@@ -188,7 +160,7 @@ function hubPage(): string {
         '@type': 'CollectionPage',
         name: QUIZ_HUB.h1,
         url: `${publicUrl()}/quiz`,
-        hasPart: [GENERAL_KNOWLEDGE.slug, ...QUIZ_PAGES.map((p) => p.slug)].map((s) => ({ '@type': 'Quiz', url: `${publicUrl()}/quiz/${s}` })),
+        hasPart: QUIZ_PAGES.map((p) => p.slug).map((s) => ({ '@type': 'Quiz', url: `${publicUrl()}/quiz/${s}` })),
       },
       crumbsLd(crumbs),
     ],
@@ -216,7 +188,7 @@ function flagStudyHtml(id: string, regionName: string): string {
 }
 
 export function flagRegionPage(id: string): string | null {
-  const region = FLAG_REGIONS.find((r) => r.id === id);
+  const region = FLAG_REGION_PAGES.find((r) => r.id === id);
   if (!region) return null;
   const countries = loadCountries()
     .filter((c) => c.region === id)
@@ -225,7 +197,7 @@ export function flagRegionPage(id: string): string | null {
   const path = `/flag-quiz/${id}`;
   const name = region.name.replace(/^the /, '');
   const crumbs: [string, string][] = [['Home', '/'], ['Flag quiz', '/flag-quiz'], [`Flags of ${name}`, path]];
-  const others = FLAG_REGIONS.filter((r) => r.id !== id);
+  const others = FLAG_REGION_PAGES.filter((r) => r.id !== id);
   const body = `${crumbsHtml(crumbs)}
 <h1>Flags of ${esc(region.name)}: all ${n} ${esc(region.adjective)} flags with names</h1>
 <p class="lead">Every country flag of ${esc(region.name)} in one list, alphabetically, with its name. Study them here, then test yourself in a live flag quiz: eight flags, six seconds each, and the wrong answers always come from the same continent.</p>
@@ -234,7 +206,7 @@ export function flagRegionPage(id: string): string | null {
 <div class="flags">${countries.map((c) => `<div><img class="flag" src="/flags/${c.code.toLowerCase()}.svg" alt="Flag of ${esc(c.name)}" width="44" height="33" loading="lazy">${esc(c.name)}</div>`).join('')}</div>
 ${flagStudyHtml(id, name)}
 <h2>Flags of other continents</h2>
-<nav class="topics">${others.map((r) => `<a href="/flag-quiz/${r.id}">Flags of ${esc(r.name.replace(/^the /, ''))}</a>`).join('')}<a href="/quiz/geography">Geography quiz</a></nav>`;
+<nav class="topics">${others.map((r) => `<a href="/flag-quiz/${r.id}">Flags of ${esc(r.name.replace(/^the /, ''))}</a>`).join('')}${hasPack() ? '<a href="/flag-quiz/north-america/">Flags of North America</a><a href="/flag-quiz/south-america/">Flags of South America</a>' : ''}<a href="/quiz/geography">Geography quiz</a></nav>`;
   return shell({
     path,
     title: `Flags of ${name}: All ${n} ${region.adjective} Flags with Names`,
@@ -257,7 +229,7 @@ ${flagStudyHtml(id, name)}
 
 /** Paths of every page this module serves (for the sitemap). */
 export function quizPaths(): string[] {
-  return ['/quiz', `/quiz/${GENERAL_KNOWLEDGE.slug}`, ...QUIZ_PAGES.map((p) => `/quiz/${p.slug}`), ...FLAG_REGIONS.map((r) => `/flag-quiz/${r.id}`)];
+  return ['/quiz', ...QUIZ_PAGES.map((p) => `/quiz/${p.slug}`), ...FLAG_REGION_PAGES.map((r) => `/flag-quiz/${r.id}`)];
 }
 
 export function mountQuizPages(app: express.Express) {
@@ -273,8 +245,9 @@ export function mountQuizPages(app: express.Express) {
     res.setHeader('Cache-Control', 'public, max-age=600');
     res.type('html').send(html);
   };
+  // merged pages: one permanent redirect each (with or without the trailing slash)
+  for (const [from, to] of Object.entries(MERGED_PAGES)) app.get([from, from + '/'], (_req, res) => res.redirect(301, to));
   app.get('/quiz', (_req, res) => send(res, 'hub', hubPage));
-  app.get(`/quiz/${GENERAL_KNOWLEDGE.slug}`, (_req, res) => send(res, 'gk', generalKnowledgePage));
   app.get('/quiz/:slug', (req, res) => send(res, `c:${req.params.slug}`, () => categoryPage(req.params.slug)?.html ?? null));
   app.get('/flag-quiz/:region', (req, res) => send(res, `f:${req.params.region}`, () => flagRegionPage(req.params.region)));
 }

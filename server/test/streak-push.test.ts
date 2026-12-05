@@ -116,7 +116,7 @@ describe('push: a friend played your duel', () => {
 
   it('subscribe over the API, get notified when the link is played, drop gone subscriptions', async () => {
     const owner = auth.createGuest();
-    const key = await (await fetch(base + '/push', { headers: { Authorization: `Bearer ${owner.token}` } })).json();
+    const key = (await (await fetch(base + '/push', { headers: { Authorization: `Bearer ${owner.token}` } })).json()) as any;
     expect(key.key).toMatch(/^[A-Za-z0-9_-]{80,}$/);
     expect(key.subscribed).toBe(false);
     const res = await fetch(base + '/push/subscribe', {

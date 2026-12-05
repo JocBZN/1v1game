@@ -189,3 +189,15 @@ export const FLAG_REGIONS = [
   { id: 'americas', name: 'the Americas', adjective: 'American' },
   { id: 'oceania', name: 'Oceania', adjective: 'Oceanian' },
 ] as const;
+
+/** Continents with their own flag page here; the Americas are covered by /flag-quiz/north-america/ and /south-america/. */
+export const FLAG_REGION_PAGES = FLAG_REGIONS.filter((r) => r.id !== 'americas');
+
+/**
+ * Pages merged into a stronger one (they competed for the same searches): 301 to the page that stays.
+ * The general knowledge quiz → the 180-question page (in 9 languages); the Americas → North America.
+ */
+export const MERGED_PAGES: Record<string, string> = {
+  '/quiz/general-knowledge': '/general-knowledge-questions/',
+  '/flag-quiz/americas': '/flag-quiz/north-america/',
+};

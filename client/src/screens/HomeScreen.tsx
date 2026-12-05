@@ -175,9 +175,17 @@ function PlayButton({ onPlay, connected, big }: { onPlay: () => void; connected:
   );
 }
 
-/** Soft square per game: just a showcase of what a duel can throw at you. */
+/** Each game's own page (rules, tips, FAQ): the tiles link there, so search engines find them from the home page. */
+const GAME_PAGE: Record<string, string> = {
+  trivia: '/trivia', chess: '/chess-puzzles', flags: '/flag-quiz', cube: '/rubiks-cube', split: '/split-the-shape', color: '/color-game',
+  golf: '/mini-golf', timeline: '/timeline-game', opinion: '/estimation-game', year: '/guess-the-year', price: '/price-guessing-game',
+  followers: '/followers-game', globe: '/map-quiz', photo: '/history-photo-quiz', vehicles: '/car-quiz', where: '/guess-the-country',
+};
+
+/** Soft square per game, each a link to that game's page; then a link to the quizzes with answers. */
 function GameTiles({ pc }: { pc?: boolean }) {
   return (
+    <>
     <ul className={pc ? 'grid grid-cols-4 gap-2.5' : 'grid grid-cols-3 gap-3'}>
       {MATCH_DOMAINS.map((d, i) => (
         <motion.li
@@ -186,17 +194,23 @@ function GameTiles({ pc }: { pc?: boolean }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ delay: 0.15 + i * 0.04, type: 'spring', stiffness: 260, damping: 20 }}
         >
-          <motion.div
+          <motion.a
+            href={GAME_PAGE[d.id] ?? '/1v1-games'}
+            onClick={() => track('home_game_page', { domain: d.id })}
             whileHover={{ y: -4, rotate: i % 2 ? 1.5 : -1.5 }}
-            className="flex aspect-square w-full cursor-default flex-col items-center justify-center gap-1 rounded-3xl p-1.5 text-center"
+            className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-3xl p-1.5 text-center"
             style={{ background: d.soft }}
           >
             <TopicIcon domain={d.id} size={pc ? 30 : 36} solid />
             <span className={`line-clamp-2 font-bold leading-tight ${pc ? 'text-[11.5px]' : 'text-[12.5px]'}`} style={{ color: d.color }}>{d.name}</span>
-          </motion.div>
+          </motion.a>
         </motion.li>
       ))}
     </ul>
+    <a href="/quiz" className="mt-2.5 flex items-center justify-end gap-1 px-0.5 text-xs font-semibold text-muted hover:text-text">
+      Quizzes with answers <ArrowRight size={13} strokeWidth={2.5} />
+    </a>
+    </>
   );
 }
 

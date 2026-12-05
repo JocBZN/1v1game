@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type express from 'express';
 import { scriptHash } from './security';
-import { FLAG_REGIONS } from './seo-quiz-content';
+import { FLAG_REGION_PAGES } from './seo-quiz-content';
 import { hasPack, hreflangTags } from './seo-pack';
 
 export const SITE = {
@@ -903,9 +903,9 @@ function pageHtml(p: TopicPage): string {
   ];
   const quizHub =
     ['trivia', 'quiz-games', 'trivia-games', '1v1-games', 'brain-games', '2-player-games', 'timeline-game', 'estimation-game'].includes(p.slug)
-      ? `<h2>Practice quizzes with answers</h2><p>Warm up with free quizzes by topic: <a href="/quiz">all quizzes</a>, <a href="/quiz/general-knowledge">general knowledge</a>, <a href="/quiz/history">history</a>, <a href="/quiz/geography">geography</a>, <a href="/quiz/science">science</a>, <a href="/quiz/football">football</a>, <a href="/quiz/world-capitals/">world capitals</a>, <a href="/quiz/space/">space</a> and more, or the <a href="/quiz-of-the-day/">quiz of the day</a>.</p>`
+      ? `<h2>Practice quizzes with answers</h2><p>Warm up with free quizzes by topic: <a href="/quiz">all quizzes</a>, <a href="/general-knowledge-questions/">general knowledge</a>, <a href="/quiz/history">history</a>, <a href="/quiz/geography">geography</a>, <a href="/quiz/science">science</a>, <a href="/quiz/football">football</a>, <a href="/quiz/world-capitals/">world capitals</a>, <a href="/quiz/space/">space</a> and more, or the <a href="/quiz-of-the-day/">quiz of the day</a>.</p>`
       : ['flag-quiz', 'geography-games'].includes(p.slug)
-        ? `<h2>Flags by continent</h2><nav class="topics">${FLAG_REGIONS.map((r) => `<a href="/flag-quiz/${r.id}">Flags of ${esc(r.name)}</a>`).join('')}${hasPack() ? '<a href="/flag-quiz/north-america/">Flags of North America</a><a href="/flag-quiz/south-america/">Flags of South America</a>' : ''}</nav>`
+        ? `<h2>Flags by continent</h2><nav class="topics">${FLAG_REGION_PAGES.map((r) => `<a href="/flag-quiz/${r.id}">Flags of ${esc(r.name)}</a>`).join('')}${hasPack() ? '<a href="/flag-quiz/north-america/">Flags of North America</a><a href="/flag-quiz/south-america/">Flags of South America</a>' : ''}</nav>`
         : '';
   const body = `<h1>${esc(p.h1)}</h1>
 <p class="lead">${esc(p.intro)}</p>

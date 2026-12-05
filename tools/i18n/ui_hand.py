@@ -557,3 +557,6 @@ H['New icon: sign up to use it'] = ['Icono nuevo: regístrate para usarlo', 'Íc
 H['New icon unlocked'] = ['Icono nuevo desbloqueado', 'Ícone novo desbloqueado', 'Nouvelle icône débloquée', 'Neues Symbol freigeschaltet', 'Nuova icona sbloccata', 'Iconiță nouă deblocată', 'Nowa ikona odblokowana', 'Yeni simge açıldı']
 H['Notify me when they play'] = ['Avísame cuando juegue', 'Avisa-me quando jogar', 'Préviens-moi quand il ou elle joue', 'Sag mir Bescheid, wenn gespielt wird', 'Avvisami quando gioca', 'Anunță-mă când joacă', 'Powiadom mnie, gdy zagra', 'Oynadığında bana haber ver']
 H['We’ll let you know when they play.'] = ['Te avisaremos cuando juegue.', 'Vamos avisar-te quando jogar.', 'On te prévient dès qu’il ou elle joue.', 'Wir sagen dir Bescheid, wenn gespielt wird.', 'Ti avviseremo quando gioca.', 'Te anunțăm când joacă.', 'Damy ci znać, gdy zagra.', 'Oynadığında sana haber vereceğiz.']
+
+# --- Dec 2026: home links to game pages
+H['Quizzes with answers'] = ['Quizzes con respuestas', 'Quizzes com respostas', 'Quiz avec réponses', 'Quiz mit Antworten', 'Quiz con risposte', 'Quiz-uri cu răspunsuri', 'Quizy z odpowiedziami', 'Cevaplı quizler']

@@ -13,7 +13,7 @@ import { SERVER_ROOT } from './paths';
 import { contentSecurityPolicy, mountSecurity } from './security';
 import { DEPLOYED_AT, makeIndexRenderer, mountSeo, publicUrl } from './seo';
 import { flagRegionPage, mountQuizPages, quizPaths } from './seo-quiz';
-import { FLAG_REGIONS } from './seo-quiz-content';
+import { FLAG_REGION_PAGES } from './seo-quiz-content';
 import { mountSitemaps } from './sitemaps';
 import { mountSeoPack } from './seo-pack';
 import { pruneIdleGuests } from './db';
@@ -63,7 +63,7 @@ mountSeo(app, quizPaths);
 mountSitemaps(app, {
   base: publicUrl,
   lastmod: DEPLOYED_AT,
-  serverPages: () => FLAG_REGIONS.map((r) => ({ path: `/flag-quiz/${r.id}`, html: flagRegionPage(r.id) })),
+  serverPages: () => FLAG_REGION_PAGES.map((r) => ({ path: `/flag-quiz/${r.id}`, html: flagRegionPage(r.id) })),
 });
 
 if (fs.existsSync(path.join(CLIENT_DIST, 'index.html'))) {

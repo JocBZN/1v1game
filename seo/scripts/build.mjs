@@ -42,7 +42,7 @@ export const EN_EXISTING = {
     '/mini-golf': 'One-shot mini golf', '/timeline-game': 'Timeline game', '/estimation-game': 'Estimation game',
     '/guess-the-year': 'Guess the release year', '/price-guessing-game': 'Price guessing game', '/followers-game': 'Followers guessing game',
     '/rubiks-cube': 'Rubik’s Cube online (3D)', '/how-to-play': 'How to play',
-    '/quiz/general-knowledge': 'General knowledge quiz', '/quiz/football': 'Football quiz', '/quiz/tv-shows': 'TV shows quiz',
+    '/quiz/football': 'Football quiz', '/quiz/tv-shows': 'TV shows quiz',
     '/quiz/medical': 'Medical quiz', '/quiz/math': 'Math quiz', '/quiz/technology': 'Technology quiz',
     '/quiz/beauty': 'Beauty quiz', '/quiz/celebrities': 'Celebrities quiz',
   },
