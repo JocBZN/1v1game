@@ -351,8 +351,9 @@ export default function App() {
     api.me().then(setMe).catch(() => {});
   }, []);
 
-  // Premium page background (chosen under Profile → Background), painted behind the whole site.
-  const bgId = me?.user.premium ? me.user.bg ?? null : null;
+  // Page background (chosen under Profile → Background), painted behind the whole site. The server
+  // only sends one the player may use (free ones always, Premium ones while Premium lasts).
+  const bgId = me?.user.bg ?? null;
   const pageBg = getBackground(bgId);
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 639px)').matches);
   useEffect(() => {

@@ -127,14 +127,27 @@ describe('premium', () => {
     expect(me.user.colors).toBeNull();
   });
 
-  it('page backgrounds need Premium and only show for Premium players', async () => {
+  it('plain backgrounds are free for everyone and stay after Premium ends', async () => {
+    const u = account('Plain');
+    let me = await (await post('/background/grid', u.token)).json() as any;
+    expect(me.user.bg).toBe('grid');
+    me = await (await post('/background/sunset', u.token)).json() as any;
+    expect(me.user.bg).toBe('sunset');
+    db.setPremium(u.id, true);
+    await post('/background/lagoon', u.token);
+    db.setPremium(u.id, false);
+    me = await (await get('/me', u.token)).json() as any;
+    expect(me.user.bg).toBe('lagoon');
+  });
+
+  it('illustrated scenes need Premium and only show for Premium players', async () => {
     const u = account('Painter');
-    expect((await post('/background/sunset', u.token)).status).toBe(402);
+    expect((await post('/background/space', u.token)).status).toBe(402);
     expect((await post('/background/nope', u.token)).status).toBe(404);
     expect((await post('/background/default', u.token)).status).toBe(200);
     db.setPremium(u.id, true);
-    let me = await (await post('/background/sunset', u.token)).json() as any;
-    expect(me.user.bg).toBe('sunset');
+    let me = await (await post('/background/space', u.token)).json() as any;
+    expect(me.user.bg).toBe('space');
     db.setPremium(u.id, false);
     me = await (await get('/me', u.token)).json() as any;
     expect(me.user.bg).toBeNull(); // lapsed Premium: back to the classic page

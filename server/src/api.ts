@@ -48,8 +48,8 @@ function me(user: User) {
       id: user.id, nickname: user.nickname, guest: !!user.is_guest, avatar: user.avatar_icon ?? null,
       premium: !!user.premium, frame: user.avatar_frame ?? null,
       colors: nameColors(user.name_colors, user.premium),
-      // the page background only applies while Premium lasts
-      bg: user.premium ? user.app_bg ?? null : null,
+      // free backgrounds always show; a Premium one only while Premium lasts
+      bg: user.premium || getBackground(user.app_bg)?.premium === false ? user.app_bg ?? null : null,
       country: user.country ?? null,
     },
     ratings,

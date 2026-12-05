@@ -89,7 +89,7 @@ export function IconPicker({ me, onChange, onFrame, onBackground, onNameColors, 
                 onClick={() => setTab(id)}
                 className={`flex min-w-0 flex-auto items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] font-bold transition sm:px-3 sm:text-sm ${tab === id ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
               >
-                {id !== 'icon' && <Crown size={12} className="shrink-0" />}
+                {id === 'style' && <Crown size={12} className="shrink-0" />}
                 {/* phones: a shorter name so the three tabs and the close button fit on one line */}
                 <span className="truncate sm:hidden">{short}</span>
                 <span className="hidden truncate sm:inline">{label}</span>
@@ -375,7 +375,7 @@ function BackgroundPicker({ me, onBackground }: { me: Me; onBackground?: (me: Me
   return (
     <div className="flex-1 overflow-y-auto px-5 pb-6">
       <p className="mt-4 text-sm text-muted">
-        {premium ? 'Pick the background behind the whole game.' : 'Backgrounds come with Premium.'}
+        {premium ? 'Pick the background behind the whole game.' : 'Plain backgrounds are free. The illustrated scenes come with Premium.'}
       </p>
       <div className="mt-3 grid grid-cols-3 gap-3">
         {BACKGROUNDS.map((b) => {

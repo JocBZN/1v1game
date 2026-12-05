@@ -72,16 +72,17 @@ export function nameColors(raw: string | null | undefined, premium: unknown): st
   return cleanNameColors(raw.split(','));
 }
 
+/** Plain colours and the grid are free for everyone; the illustrated scenes come with Premium. */
 export const BACKGROUNDS: Background[] = [
   { id: 'default', name: 'Classic', premium: false, css: '#ffeecc' },
-  { id: 'peach', name: 'Peach', premium: true, css: 'linear-gradient(160deg, #ffe1cf 0%, #ffc9b8 100%)' },
-  { id: 'mint', name: 'Mint', premium: true, css: 'linear-gradient(160deg, #e3f7ec 0%, #bfe9d6 100%)' },
-  { id: 'sky', name: 'Sky', premium: true, css: 'linear-gradient(180deg, #dff1ff 0%, #bcdcf5 100%)' },
-  { id: 'lavender', name: 'Lavender', premium: true, css: 'linear-gradient(160deg, #efe6ff 0%, #d9c9f7 100%)' },
-  { id: 'sunset', name: 'Sunset', premium: true, css: 'linear-gradient(170deg, #ffe7b3 0%, #ffc4a8 55%, #f7b2c4 100%)' },
-  { id: 'aurora', name: 'Aurora', premium: true, css: 'linear-gradient(135deg, #d4f5ef 0%, #e2e0ff 50%, #ffe0ec 100%)' },
-  { id: 'lagoon', name: 'Lagoon', premium: true, css: 'linear-gradient(160deg, #d2f0ef 0%, #a9e2e4 100%)' },
-  { id: 'grid', name: 'Grid paper', premium: true, css: 'linear-gradient(#46425e12 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, #46425e12 1px, transparent 1px) 0 0 / 28px 28px, #fff7e8' },
+  { id: 'peach', name: 'Peach', premium: false, css: 'linear-gradient(160deg, #ffe1cf 0%, #ffc9b8 100%)' },
+  { id: 'mint', name: 'Mint', premium: false, css: 'linear-gradient(160deg, #e3f7ec 0%, #bfe9d6 100%)' },
+  { id: 'sky', name: 'Sky', premium: false, css: 'linear-gradient(180deg, #dff1ff 0%, #bcdcf5 100%)' },
+  { id: 'lavender', name: 'Lavender', premium: false, css: 'linear-gradient(160deg, #efe6ff 0%, #d9c9f7 100%)' },
+  { id: 'sunset', name: 'Sunset', premium: false, css: 'linear-gradient(170deg, #ffe7b3 0%, #ffc4a8 55%, #f7b2c4 100%)' },
+  { id: 'aurora', name: 'Aurora', premium: false, css: 'linear-gradient(135deg, #d4f5ef 0%, #e2e0ff 50%, #ffe0ec 100%)' },
+  { id: 'lagoon', name: 'Lagoon', premium: false, css: 'linear-gradient(160deg, #d2f0ef 0%, #a9e2e4 100%)' },
+  { id: 'grid', name: 'Grid paper', premium: false, css: 'linear-gradient(#46425e12 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, #46425e12 1px, transparent 1px) 0 0 / 28px 28px, #fff7e8' },
   ...SCENES.map((sc) => ({ ...sc, premium: true, scene: true })),
 ];
 const BG_BY_ID = new Map(BACKGROUNDS.map((b) => [b.id, b]));
