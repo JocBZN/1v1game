@@ -175,14 +175,7 @@ function PlayButton({ onPlay, connected, big }: { onPlay: () => void; connected:
   );
 }
 
-/** Each game's own page (rules, tips, FAQ): the tiles link there, so search engines find them from the home page. */
-const GAME_PAGE: Record<string, string> = {
-  trivia: '/trivia', chess: '/chess-puzzles', flags: '/flag-quiz', cube: '/rubiks-cube', split: '/split-the-shape', color: '/color-game',
-  golf: '/mini-golf', timeline: '/timeline-game', opinion: '/estimation-game', year: '/guess-the-year', price: '/price-guessing-game',
-  followers: '/followers-game', globe: '/map-quiz', photo: '/history-photo-quiz', vehicles: '/car-quiz', where: '/guess-the-country',
-};
-
-/** Soft square per game, each a link to that game's page. (The quiz pages are for search engines: linked from the site's pages and the sitemap, not from the app.) */
+/** Soft square per game: just a picture of what's in the duel. (The game and quiz pages are for search engines: linked from the site's pages and the sitemap, not from the app.) */
 function GameTiles({ pc }: { pc?: boolean }) {
   return (
     <>
@@ -194,16 +187,14 @@ function GameTiles({ pc }: { pc?: boolean }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ delay: 0.15 + i * 0.04, type: 'spring', stiffness: 260, damping: 20 }}
         >
-          <motion.a
-            href={GAME_PAGE[d.id] ?? '/1v1-games'}
-            onClick={() => track('home_game_page', { domain: d.id })}
+          <motion.div
             whileHover={{ y: -4, rotate: i % 2 ? 1.5 : -1.5 }}
             className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-3xl p-1.5 text-center"
             style={{ background: d.soft }}
           >
             <TopicIcon domain={d.id} size={pc ? 30 : 36} solid />
             <span className={`line-clamp-2 font-bold leading-tight ${pc ? 'text-[11.5px]' : 'text-[12.5px]'}`} style={{ color: d.color }}>{d.name}</span>
-          </motion.a>
+          </motion.div>
         </motion.li>
       ))}
     </ul>
