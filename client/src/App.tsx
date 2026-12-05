@@ -221,6 +221,11 @@ function GameScreens({ me, refreshMe, onAuthDone, onLogout, setBanOpen }: {
               if (!me.user.premium && nextFriendGameNeedsAd()) return setFriendGate(true);
               return duel.rematch();
             }
+            // A friend duel whose room is gone: back to "Play a friend", never a random opponent or a bot.
+            if (state.result!.friendly && !state.result!.challenge) {
+              duel.reset();
+              return go('friend');
+            }
             // A natural pause between two ranked duels: the only place a full-screen ad may appear.
             void interstitial('next_duel', !!me.user.premium).then(() => (isNewPlayer(me) ? duel.play(null) : setBanOpen(true)));
           }}

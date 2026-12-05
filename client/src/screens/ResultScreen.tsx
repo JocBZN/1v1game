@@ -342,7 +342,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
     ? room.guest && (room.you === 'host' ? room.guest.ready : room.host.ready)
       ? `${result.opponent.name} wants a rematch`
       : 'Rematch'
-    : 'Another duel';
+    : result.friendly && !result.challenge ? 'Play a friend' : 'Another duel';
 
   // Challenge someone: the share sheet on phones, the clipboard elsewhere.
   const [shared, setShared] = useState('');
@@ -415,7 +415,7 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         <span className="relative flex items-center justify-between gap-3">
           <span className="min-w-0">
             <span className="block truncate font-display text-3xl font-bold tracking-tight">{againLabel}</span>
-            <span className="block text-sm font-medium opacity-80">{result.daily ? 'new challenge tomorrow' : result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly && room ? 'same room, new games' : '3 new random games'}</span>
+            <span className="block text-sm font-medium opacity-80">{result.daily ? 'new challenge tomorrow' : result.practice ? `${DOMAINS[result.practice].name} vs bot` : result.friendly && room ? 'same room, new games' : result.friendly && !result.challenge ? 'your friend left the room' : '3 new random games'}</span>
           </span>
           <motion.span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cream text-teal"

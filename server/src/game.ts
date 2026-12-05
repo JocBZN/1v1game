@@ -181,8 +181,13 @@ export class GameServer {
       this.emit(user.id, 'queue:limit', { used, limit: FREE_DAILY_DUELS, resetsAt: nextUtcMidnight() });
       return;
     }
-    // Searching for a random opponent means leaving any private room.
-    this.rooms.leave(user.id);
+    // In a private room: never a random opponent, never a bot. The room stays; this tab gets it back.
+    if (this.rooms.roomOf(user.id)) {
+      this.mm.leave(user.id);
+      this.emit(user.id, 'queue:left');
+      this.rooms.sync(user.id);
+      return;
+    }
     const rating = getRatings(user.id).general.rating;
     const wasQueued = this.mm.has(user.id);
     // A brand-new player isn't kept waiting: a live player if one is searching right now, a bot in 2 s.
@@ -627,6 +632,8 @@ export class GameServer {
    * and only used when ASYNC_OPPONENTS=1.
    */
   private startGhostDuel(a: QueueEntry) {
+    // Someone who has since opened a private room waits for their friend, not a bot.
+    if (this.rooms.roomOf(a.userId)) return this.emit(a.userId, 'queue:left');
     const rng = createRng();
     const me = this.humanSlot(a.userId);
     const myGeneral = me.ratings.general.rating;
