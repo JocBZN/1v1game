@@ -182,7 +182,7 @@ const GAME_PAGE: Record<string, string> = {
   followers: '/followers-game', globe: '/map-quiz', photo: '/history-photo-quiz', vehicles: '/car-quiz', where: '/guess-the-country',
 };
 
-/** Soft square per game, each a link to that game's page; then a link to the quizzes with answers. */
+/** Soft square per game, each a link to that game's page. (The quiz pages are for search engines: linked from the site's pages and the sitemap, not from the app.) */
 function GameTiles({ pc }: { pc?: boolean }) {
   return (
     <>
@@ -207,9 +207,6 @@ function GameTiles({ pc }: { pc?: boolean }) {
         </motion.li>
       ))}
     </ul>
-    <a href="/quiz" className="mt-2.5 flex items-center justify-end gap-1 px-0.5 text-xs font-semibold text-muted hover:text-text">
-      Quizzes with answers <ArrowRight size={13} strokeWidth={2.5} />
-    </a>
     </>
   );
 }
