@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { StreakFlame } from '../components/Daily';
 import confetti from 'canvas-confetti';
-import { ArrowRight, ArrowUpRight, Bell, BellRing, CalendarCheck, CircleDollarSign as Coin, Crown, Equal, Flag, Home, Share2, ShieldX, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Bell, BellRing, CalendarCheck, CircleDollarSign as Coin, Crown, Equal, Flag, Home, Share2, ShieldX, Trophy, UserRound, Users } from 'lucide-react';
 import { enablePush, pushState, type PushState } from '../lib/push';
 import { IconAvatar, getProfileIcon } from '../lib/icons';
 import { DOMAINS, type DomainId } from '../lib/domains';
@@ -13,6 +13,7 @@ import { FloatingShapes, SoftPanel, VsBubble } from '../components/Fun';
 import { SignupPrompt } from '../components/SignupPrompt';
 import type { Me } from '../lib/api';
 import { PlayerName } from '../components/Frame';
+import { PlayerProfileSheet } from '../components/PlayerProfile';
 import { AdSlot } from '../components/AdSlot';
 import { track } from '../lib/analytics';
 import { dailyShareText, prepareCard, shareWithCard, type ShareCard } from '../lib/share';
@@ -69,7 +70,7 @@ function celebratePremium() {
 }
 
 /** One side of the final score: light panel for you, dark slate for the opponent (same as the home face-off). */
-function Side({ name, avatar, frame, premium, colors, wins, side, won, extra }: { name: string; avatar?: string | null; frame?: string | null; premium?: boolean; colors?: string[] | null; wins: number; side: 'me' | 'foe'; won: boolean; extra?: ReactNode }) {
+function Side({ name, avatar, frame, premium, colors, wins, side, won, extra, onOpen }: { name: string; avatar?: string | null; frame?: string | null; premium?: boolean; colors?: string[] | null; wins: number; side: 'me' | 'foe'; won: boolean; extra?: ReactNode; onOpen?: () => void }) {
   const me = side === 'me';
   return (
     <motion.div
@@ -88,11 +89,26 @@ function Side({ name, avatar, frame, premium, colors, wins, side, won, extra }: 
           <Crown size={15} strokeWidth={2.6} />
         </motion.span>
       )}
-      <Avatar name={name} icon={avatar} frame={frame} size={52} ring={me ? 'var(--color-teal)' : 'var(--color-red)'} />
-      <PlayerName name={name} premium={premium} colors={colors} onDark={!me} className="max-w-full truncate text-sm font-bold" />
+      {onOpen ? (
+        // a real player: tap the face to open their profile
+        <button type="button" onClick={onOpen} className="flex max-w-full flex-col items-center gap-1.5 rounded-2xl transition active:scale-95" aria-label={`${name}’s profile`}>
+          <Avatar name={name} icon={avatar} frame={frame} size={52} ring={me ? 'var(--color-teal)' : 'var(--color-red)'} />
+          <PlayerName name={name} premium={premium} colors={colors} onDark={!me} className="max-w-full truncate text-sm font-bold" />
+        </button>
+      ) : (
+        <>
+          <Avatar name={name} icon={avatar} frame={frame} size={52} ring={me ? 'var(--color-teal)' : 'var(--color-red)'} />
+          <PlayerName name={name} premium={premium} colors={colors} onDark={!me} className="max-w-full truncate text-sm font-bold" />
+        </>
+      )}
       <div className={`font-display text-5xl font-bold leading-none tabular-nums ${me ? 'text-me' : 'text-red'}`}>{wins}</div>
       <div className={`text-[11px] font-semibold ${me ? 'text-muted' : 'opacity-70'}`}>rounds won</div>
       {extra}
+      {onOpen && (
+        <button type="button" onClick={onOpen} className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${me ? 'bg-sunken text-muted' : 'bg-cream/15 text-cream'}`}>
+          <UserRound size={12} strokeWidth={2.6} /> Profile
+        </button>
+      )}
     </motion.div>
   );
 }
@@ -109,6 +125,8 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
   onSignup: () => void;
 }) {
   const still = useReducedMotion();
+  const [viewing, setViewing] = useState(false);
+  const oppId = result.opponent.id ?? null;
   const win = result.result === 'win';
   const loss = result.result === 'loss';
   const solo = !!result.opponent.solo;
@@ -224,7 +242,9 @@ export function ResultScreen({ me, found, result, room, onAgain, onLeaderboard, 
         side="foe"
         won={loss}
         extra={result.opponent.async ? <span className="mt-0.5 rounded-full bg-cream/90"><AsyncTag /></span> : undefined}
+        onOpen={oppId !== null ? () => setViewing(true) : undefined}
       />
+      {viewing && oppId !== null && <PlayerProfileSheet userId={oppId} viewerPremium={!!me.user.premium} onClose={() => setViewing(false)} />}
     </div>
   );
 

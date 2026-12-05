@@ -47,9 +47,6 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
   }, []);
 
   const data = p ?? { ...me, recent: [] };
-  const g = data.ratings.general;
-  const wr = winRate(g.wins, g.losses, g.draws);
-
   return (
     <Screen className="pb-6">
       <PageHeader title="Profile" onBack={onBack} />
@@ -74,20 +71,7 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
             </div>
           </div>
         </div>
-        <div className="mt-5 grid grid-cols-3 divide-x divide-line text-center">
-          <Stat value={g.rating} label="Rating" />
-          <Stat
-            value={
-              <>
-                <span className="text-cyan-strong">{g.wins}</span>
-                <span className="text-line-strong">/</span>
-                <span className="text-red">{g.losses}</span>
-              </>
-            }
-            label={`W / L${g.draws ? ` · ${g.draws}D` : ''}`}
-          />
-          <Stat value={wr === null ? '—' : `${wr}%`} label="Win rate" />
-        </div>
+        <StatGrid data={data} />
       </section>
 
       {me.user.guest && (
@@ -114,6 +98,56 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
 
       {!me.user.guest && <DetailedStats data={data} premium={!!me.user.premium} />}
 
+      <TopicRatings data={data} />
+      <RecentDuels recent={p?.recent ?? null} error={error} empty="No duels yet. Hit Play." />
+
+      {!me.user.guest && (
+        <div className="mt-8 flex justify-center">
+          {confirmLogout ? (
+            <div className="flex items-center gap-3 text-sm">
+              <span className="text-muted">Log out on this device?</span>
+              <button className="font-semibold text-red" onClick={onLogout}>Log out</button>
+              <button className="font-semibold text-muted" onClick={() => setConfirmLogout(false)}>Cancel</button>
+            </div>
+          ) : (
+            <button className="btn btn-ghost text-sm" onClick={() => setConfirmLogout(true)}>
+              <LogOut size={15} strokeWidth={2.5} /> Log out
+            </button>
+          )}
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+type ProfileData = Pick<Me, 'ratings'> & { recent?: ProfileResponse['recent'] };
+
+/** Rating, W/L and win rate: the top of a profile. */
+export function StatGrid({ data }: { data: ProfileData }) {
+  const g = data.ratings.general;
+  const wr = winRate(g.wins, g.losses, g.draws);
+  return (
+    <div className="mt-5 grid grid-cols-3 divide-x divide-line text-center">
+      <Stat value={g.rating} label="Rating" />
+      <Stat
+        value={
+          <>
+            <span className="text-cyan-strong">{g.wins}</span>
+            <span className="text-line-strong">/</span>
+            <span className="text-red">{g.losses}</span>
+          </>
+        }
+        label={`W / L${g.draws ? ` · ${g.draws}D` : ''}`}
+      />
+      <Stat value={wr === null ? '—' : `${wr}%`} label="Win rate" />
+    </div>
+  );
+}
+
+/** Rating and record in every game. */
+export function TopicRatings({ data }: { data: ProfileData }) {
+  return (
+    <>
       <h2 className="label mt-7 mb-2">By topic</h2>
       <div className="card divide-y divide-line">
         {DOMAIN_LIST.map((d) => {
@@ -132,14 +166,21 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
           );
         })}
       </div>
+    </>
+  );
+}
 
+/** The last duels with their result and rating change. */
+export function RecentDuels({ recent, error, empty }: { recent: ProfileResponse['recent'] | null; error: boolean; empty: string }) {
+  return (
+    <>
       <h2 className="label mt-7 mb-2">Recent duels</h2>
-      {error && <p className="text-sm text-red">Couldn’t load your history.</p>}
-      {!p && !error && <p className="text-sm text-muted">Loading…</p>}
-      {p && p.recent.length === 0 && <p className="card p-4 text-center text-sm text-muted">No duels yet. Hit Play.</p>}
-      {p && p.recent.length > 0 && (
+      {error && <p className="text-sm text-red">Couldn’t load the history.</p>}
+      {!recent && !error && <p className="text-sm text-muted">Loading…</p>}
+      {recent && recent.length === 0 && <p className="card p-4 text-center text-sm text-muted">{empty}</p>}
+      {recent && recent.length > 0 && (
         <div className="card divide-y divide-line">
-          {p.recent.map((d) => {
+          {recent.map((d) => {
             const delta = Math.round(d.ratingAfter) - Math.round(d.ratingBefore);
             const res = d.result === 'W' ? 'bg-cyan-soft text-cyan-strong' : d.result === 'L' ? 'bg-red-soft text-red-strong' : 'bg-orange-soft text-orange-strong';
             return (
@@ -170,33 +211,18 @@ export function ProfileScreen({ me, onBack, onSignup, onLogin, onLogout, onMeCha
           })}
         </div>
       )}
-
-      {!me.user.guest && (
-        <div className="mt-8 flex justify-center">
-          {confirmLogout ? (
-            <div className="flex items-center gap-3 text-sm">
-              <span className="text-muted">Log out on this device?</span>
-              <button className="font-semibold text-red" onClick={onLogout}>Log out</button>
-              <button className="font-semibold text-muted" onClick={() => setConfirmLogout(false)}>Cancel</button>
-            </div>
-          ) : (
-            <button className="btn btn-ghost text-sm" onClick={() => setConfirmLogout(true)}>
-              <LogOut size={15} strokeWidth={2.5} /> Log out
-            </button>
-          )}
-        </div>
-      )}
-    </Screen>
+    </>
   );
 }
 
 /** Premium: win rate, streak, best and weakest game, win rate per game. Others see a blurred preview. */
-function DetailedStats({ data, premium }: { data: Me & { recent: ProfileResponse['recent'] }; premium: boolean }) {
+export function DetailedStats({ data, premium, mine = true }: { data: ProfileData; premium: boolean; mine?: boolean }) {
   const g = data.ratings.general;
   const winRate = g.games ? Math.round((g.wins / g.games) * 100) : 0;
   let streak = 0;
-  const first = data.recent[0]?.result;
-  if (first === 'W' || first === 'L') for (const d of data.recent) { if (d.result !== first) break; streak++; }
+  const recent = data.recent ?? [];
+  const first = recent[0]?.result;
+  if (first === 'W' || first === 'L') for (const d of recent) { if (d.result !== first) break; streak++; }
   const games = DOMAIN_LIST.map((d) => {
     const r = data.ratings[d.id];
     const played = r.wins + r.losses + r.draws;
@@ -238,7 +264,7 @@ function DetailedStats({ data, premium }: { data: Me & { recent: ProfileResponse
           ))}
         </ul>
       )}
-      {games.length === 0 && <p className="mt-3 text-center text-xs text-muted">Play a few duels to see your stats here.</p>}
+      {games.length === 0 && <p className="mt-3 text-center text-xs text-muted">{mine ? 'Play a few duels to see your stats here.' : 'No duels played yet.'}</p>}
     </div>
   );
 

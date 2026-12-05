@@ -420,6 +420,8 @@ export class GameServer {
   private launch(slots: [SlotInit, SlotInit], plans: RoundPlan[], meta: DuelMeta, opts: { rated?: boolean; practice?: DomainId; daily?: (s: DuelSummary, recs: Map<number, RoundRecording>) => NonNullable<DuelExtra>['daily']; onEnd?: (s: DuelSummary) => void; challenge?: { root: string; vs: string } } = {}) {
     const rated = opts.rated ?? true;
     const id = crypto.randomUUID();
+    // Real registered players (humans and ghosts of them) can be tapped to open their profile.
+    for (const s of slots) if (s.kind !== 'bot' && s.userId !== null && s.profileId === undefined) s.profileId = getUserById(s.userId)?.is_guest === 0 ? s.userId : null;
     const humans = slots.filter((s) => s.kind === 'human').map((s) => s.userId!);
     const startedAt = Date.now();
     const domains = plans.map((p) => p.domain);

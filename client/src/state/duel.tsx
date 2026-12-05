@@ -14,6 +14,8 @@ export interface PlayerInfo {
   rating: number;
   league: League['id'];
   async: boolean;
+  /** registered player: tap to open their profile (null for bots and guests) */
+  id?: number | null;
 }
 
 export interface Found {

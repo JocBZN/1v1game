@@ -107,3 +107,20 @@ describe('change password', () => {
     expect(await r.json()).toEqual({ error: 'not_registered' });
   });
 });
+
+describe("other players' profiles", () => {
+  it('shows their public stats (no account details); guests have no public profile', async () => {
+    const viewer = account('Viewer');
+    const other = account('Other');
+    const guest = auth.createGuest();
+    const r = (await (await call(`/profile/${other.id}`, viewer.token)).json()) as any;
+    expect(r.user.nickname).toBe('Other');
+    expect(r.ratings.general).toBeDefined();
+    expect(Array.isArray(r.recent)).toBe(true);
+    expect(r.daily).toBeUndefined();
+    expect(r.duels).toBeUndefined();
+    expect((await call(`/profile/${guest.id}`, viewer.token)).status).toBe(404);
+    // your own profile keeps everything
+    expect(((await (await call(`/profile/${viewer.id}`, viewer.token)).json()) as any).daily).toBeDefined();
+  });
+});

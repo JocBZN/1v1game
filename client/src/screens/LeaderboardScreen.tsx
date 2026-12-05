@@ -12,6 +12,7 @@ import { PlayerName } from '../components/Frame';
 import { FlagImage } from '../components/Flag';
 import { countryName } from '../lib/countries';
 import { onLangChange } from '../lib/i18n';
+import { PlayerProfileSheet } from '../components/PlayerProfile';
 
 const TABS: { id: RatingTrack; label: string }[] = [
   { id: 'general', label: 'Overall' },
@@ -30,7 +31,7 @@ function record(e: LeaderboardEntry) {
 }
 
 /** Top 3 side by side: 2nd · 1st · 3rd, the winner taller with a crown. */
-function Podium({ rows, myId }: { rows: LeaderboardEntry[]; myId: number }) {
+function Podium({ rows, myId, onOpen }: { rows: LeaderboardEntry[]; myId: number; onOpen: (id: number) => void }) {
   const still = useReducedMotion();
   const order = [rows[1], rows[0], rows[2]];
   return (
@@ -41,8 +42,11 @@ function Podium({ rows, myId }: { rows: LeaderboardEntry[]; myId: number }) {
         const first = e.rank === 1;
         const mine = e.userId === myId;
         return (
-          <motion.div
+          <motion.button
+            type="button"
             key={e.userId}
+            onClick={() => onOpen(e.userId)}
+            aria-label={`${e.nickname}’s profile`}
             initial={{ opacity: 0, y: 30, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 240, damping: 18, delay: first ? 0.25 : col === 0 ? 0.1 : 0.4 }}
@@ -70,21 +74,25 @@ function Podium({ rows, myId }: { rows: LeaderboardEntry[]; myId: number }) {
             >
               {e.rank}
             </span>
-          </motion.div>
+          </motion.button>
         );
       })}
     </div>
   );
 }
 
-function Row({ e, mine, delay, dark }: { e: LeaderboardEntry; mine: boolean; delay: number; dark?: boolean }) {
+function Row({ e, mine, delay, dark, onOpen }: { e: LeaderboardEntry; mine: boolean; delay: number; dark?: boolean; onOpen?: (id: number) => void }) {
   const league = LEAGUE_META[e.league];
   return (
     <motion.div
+      role={onOpen ? 'button' : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={onOpen ? () => onOpen(e.userId) : undefined}
+      onKeyDown={onOpen ? (k) => (k.key === 'Enter' || k.key === ' ') && onOpen(e.userId) : undefined}
       initial={{ opacity: 0, x: -12 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ delay: delay / 1000, type: 'spring', stiffness: 300, damping: 26 }}
-      className={`flex items-center gap-3 rounded-3xl px-3 py-2.5 ${
+      className={`flex items-center gap-3 rounded-3xl px-3 py-2.5 text-left ${onOpen ? 'cursor-pointer transition active:scale-[0.99]' : ''} ${
         dark
           ? 'bg-slate text-cream'
           : mine
@@ -121,6 +129,9 @@ export function LeaderboardScreen({ me, onBack, onSignup, onLogin }: { me: Me; o
   const [data, setData] = useState<LeaderboardResponse | null>(null);
   const [error, setError] = useState(false);
   const myRowRef = useRef<HTMLDivElement>(null);
+  // tap a player: their profile in a sheet (your own row leads to your Profile page)
+  const [viewing, setViewing] = useState<number | null>(null);
+  const open = (id: number) => (id === me.user.id ? (location.hash = '/profil') : setViewing(id));
 
   useEffect(() => {
     let alive = true;
@@ -139,6 +150,7 @@ export function LeaderboardScreen({ me, onBack, onSignup, onLogin }: { me: Me; o
   return (
     <div className="relative min-h-full w-full">
       <FloatingShapes />
+      {viewing !== null && <PlayerProfileSheet userId={viewing} viewerPremium={!!me.user.premium} onClose={() => setViewing(null)} />}
       <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-4 safe-bottom sm:px-6 md:max-w-xl lg:max-w-2xl">
         <motion.header
           initial={{ opacity: 0, y: 10 }}
@@ -239,14 +251,14 @@ export function LeaderboardScreen({ me, onBack, onSignup, onLogin }: { me: Me; o
           )}
           {top.length > 0 && (
             <div className="mt-4" key={`podium-${track}`} ref={top.some((r) => r.userId === me.user.id) ? myRowRef : undefined}>
-              <Podium rows={top} myId={me.user.id} />
+              <Podium rows={top} myId={me.user.id} onOpen={open} />
             </div>
           )}
           {rest.length > 0 && (
             <div className="mt-4 grid gap-2">
               {rest.map((e, i) => (
                 <div key={e.userId} ref={e.userId === me.user.id ? myRowRef : undefined}>
-                  <Row e={e} mine={e.userId === me.user.id} delay={300 + Math.min(i, 15) * 25} />
+                  <Row e={e} mine={e.userId === me.user.id} delay={300 + Math.min(i, 15) * 25} onOpen={open} />
                 </div>
               ))}
             </div>

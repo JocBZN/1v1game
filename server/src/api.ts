@@ -334,8 +334,21 @@ export function createApi() {
     const id = req.params.id === 'me' ? req.user!.id : Number(req.params.id);
     const user = Number.isInteger(id) ? getUserById(id) : undefined;
     if (!user) return res.status(404).json({ error: 'not_found' });
-    const base = me(user);
-    res.json({ ...base, recent: getRecentDuels(user.id, 10) });
+    if (user.id === req.user!.id) return res.json({ ...me(user), recent: getRecentDuels(user.id, 10) });
+    // Someone else: what their own profile shows (no account settings); guests have no public profile.
+    if (user.is_guest) return res.status(404).json({ error: 'not_found' });
+    const ratings = publicRatings(user.id);
+    res.json({
+      user: {
+        id: user.id, nickname: user.nickname, guest: false, avatar: user.avatar_icon ?? null,
+        premium: !!user.premium, frame: user.avatar_frame ?? null,
+        colors: nameColors(user.name_colors, user.premium), bg: null, country: user.country ?? null,
+      },
+      ratings,
+      league: leagueFor(ratings.general.rating),
+      rank: ratings.general.games > 0 ? getRank('general', ratings.general.rating, null) : null,
+      recent: getRecentDuels(user.id, 10),
+    });
   });
 
   return api;

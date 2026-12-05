@@ -197,4 +197,6 @@ export interface RecentDuel {
 
 export interface ProfileResponse extends Me {
   recent: RecentDuel[];
+  /** overall leaderboard position (other players' profiles) */
+  rank?: number | null;
 }
